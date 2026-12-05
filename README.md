@@ -1,25 +1,21 @@
 # UPDRAFT — the queue is the weather
 
-<!-- After the first push, add the live status badges (OWNER/REPO = the GitHub repository):
-[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
--->
+[![CI](https://github.com/UlanSupe/Jet-brains/actions/workflows/ci.yml/badge.svg)](https://github.com/UlanSupe/Jet-brains/actions/workflows/ci.yml)
 
 A 75-second arcade climb for the Cloud9 booth (Cloud9 × JetBrains *Sky's the Limit* 2026, Category 3).
 One fan flies a little sky spirit up through nine cloud layers. **Everyone waiting in line scans a QR code and
 becomes the wind**: Tailwind opens thermals to lift the flyer, Storm brews grumpy thunderclouds to knock them
 down, and every 15 seconds the whole crowd votes on a sky event.
 
-<!-- Uncomment once the hosted relay is live (see "Publish or update the hosted WebGL build"); HOST = Render hostname.
 ## Try it now
 
 | Open | What to do |
 |---|---|
-| [Booth game](https://HOST/play/) | Open on a laptop or TV in Chrome, Edge or Firefox. |
-| [Phone page](https://HOST/?room=BOOTH) | Scan the QR the booth game shows (or open this on a phone) and join Tailwind or Storm. No app, no login. |
-| [Booth dashboard](https://HOST/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |
+| [Booth game](https://updraft-relay.onrender.com/play/) | Open on a laptop or TV in Chrome, Edge or Firefox. |
+| [Phone page](https://updraft-relay.onrender.com/?room=BOOTH) | Scan the QR the booth game shows (or open this on a phone) and join Tailwind or Storm. No app, no login. |
+| [Booth dashboard](https://updraft-relay.onrender.com/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |
 
-The free host sleeps after 15 idle minutes: the first visit can take about a minute, and boards reset on restart.
--->
+Opening the bare link on a computer starts the game; phones land on the join page. The free host sleeps after 15 idle minutes: the first visit can take about a minute, and boards reset on restart.
 
 ![Attract screen](docs/media/attract.png)
 
@@ -140,7 +136,7 @@ blueprint sets `PORT=10000` and `TZ=Etc/UTC`. Change `TZ` there to an
 IANA timezone such as `America/Los_Angeles` if the event's daily board should follow local time (the dashboard
 already asks for the booth browser's own date, so `TZ` is only the fallback). Do not attach a persistent disk on the
 free demo tier: Render's free service sleeps after 15 idle minutes (the first request then takes about a minute) and
-`data/runs.jsonl` is lost on sleep, restart or redeploy. Once it's live, uncomment *Try it now* at the top.
+`data/runs.jsonl` is lost on sleep, restart or redeploy.
 
 ## Run it (booth PC)
 

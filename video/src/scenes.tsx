@@ -388,7 +388,7 @@ export const Built: React.FC<SceneProps> = ({ s, vo }) => {
 
 // ---------------------------------------------------------------- 9 · outro
 
-export const PLAY_URL = ''; // TODO: public relay URL once card 1 (deploy) is done, e.g. https://updraft.example/play/
+export const PLAY_URL = 'updraft-relay.onrender.com';
 
 export const Outro: React.FC<SceneProps> = ({ s, vo, dur }) => {
   const f = useCurrentFrame();
