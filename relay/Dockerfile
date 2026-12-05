@@ -12,6 +12,7 @@ RUN apt-get update \
     && apt-get install --yes --no-install-recommends ca-certificates curl unzip \
     && rm -rf /var/lib/apt/lists/*
 COPY webgl-release-url.txt /tmp/webgl-release-url.txt
+# unzip exit 1 is only a warning: a ZIP from Windows PowerShell 5.1 stores "Build\x" paths, which unzip still extracts right.
 RUN set -eu; \
     release_url="$(tr -d '\r\n' < /tmp/webgl-release-url.txt)"; \
     case "$release_url" in \
@@ -20,8 +21,9 @@ RUN set -eu; \
     esac; \
     curl --fail --location --retry 3 --silent --show-error "$release_url" --output /tmp/updraft-webgl.zip; \
     mkdir -p /app/publish/wwwroot/play; \
-    unzip -q /tmp/updraft-webgl.zip -d /app/publish/wwwroot/play; \
-    test -f /app/publish/wwwroot/play/index.html
+    unzip -q /tmp/updraft-webgl.zip -d /app/publish/wwwroot/play || [ "$?" -eq 1 ]; \
+    test -f /app/publish/wwwroot/play/index.html; \
+    test -f /app/publish/wwwroot/play/Build/play.loader.js
 
 FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
 WORKDIR /app
