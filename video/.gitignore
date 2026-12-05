@@ -1,0 +1,5 @@
+node_modules/
+build/
+out/
+# 75 MB of recorded gameplay: re-record with UPDRAFT.exe -record (see SCRIPT.md)
+public/footage/
