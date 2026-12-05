@@ -1,0 +1,71 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  relay-build-and-test:
+    name: Relay build and tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Build relay
+        run: dotnet build relay/Updraft.Relay.csproj --configuration Release
+      - name: Test relay
+        run: dotnet test relay.Tests/Updraft.Relay.Tests.csproj --configuration Release
+
+  qodana:
+    name: Qodana
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Qodana Scan
+        uses: JetBrains/qodana-action@v2026.2
+        env:
+          QODANA_TOKEN: ${{ secrets.QODANA_TOKEN }}
+        with:
+          upload-result: true
+          use-annotations: false
+          post-pr-comment: false
+
+  relay-http-client:
+    name: Relay HTTP smoke tests
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      # Unity EditMode tests are out of scope: hosted CI does not have a Unity licence.
+      - name: Start relay and run JetBrains HTTP Client suite
+        env:
+          ADMIN_PIN: ci-test-pin
+          PORT: "5080"
+          PUBLIC_URL: http://127.0.0.1:5080
+        run: |
+          dotnet run --project relay/Updraft.Relay.csproj --configuration Release --no-launch-profile > "$RUNNER_TEMP/relay.log" 2>&1 &
+          relay_pid=$!
+          trap 'kill "$relay_pid" 2>/dev/null || true' EXIT
+
+          for attempt in {1..30}; do
+            if curl --fail --silent http://127.0.0.1:5080/stats > /dev/null; then
+              break
+            fi
+            sleep 1
+          done
+
+          if ! curl --fail --silent http://127.0.0.1:5080/stats > /dev/null; then
+            sed -n '1,160p' "$RUNNER_TEMP/relay.log"
+            exit 1
+          fi
+
+          docker run --rm --network host --volume "$GITHUB_WORKSPACE:/workdir" jetbrains/intellij-http-client:latest relay/booth.http

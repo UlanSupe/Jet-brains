@@ -1,0 +1,32 @@
+FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+WORKDIR /src
+
+COPY Updraft.Relay.csproj ./
+RUN dotnet restore "Updraft.Relay.csproj"
+
+COPY . .
+RUN dotnet publish "Updraft.Relay.csproj" --configuration Release --no-restore --output /app/publish /p:UseAppHost=false
+
+FROM build AS webgl
+RUN apt-get update \
+    && apt-get install --yes --no-install-recommends ca-certificates curl unzip \
+    && rm -rf /var/lib/apt/lists/*
+COPY webgl-release-url.txt /tmp/webgl-release-url.txt
+RUN set -eu; \
+    release_url="$(tr -d '\r\n' < /tmp/webgl-release-url.txt)"; \
+    case "$release_url" in \
+        https://github.com/*/releases/download/*) ;; \
+        *) echo "Set relay/webgl-release-url.txt to a versioned GitHub Release ZIP URL." >&2; exit 1 ;; \
+    esac; \
+    curl --fail --location --retry 3 --silent --show-error "$release_url" --output /tmp/updraft-webgl.zip; \
+    mkdir -p /app/publish/wwwroot/play; \
+    unzip -q /tmp/updraft-webgl.zip -d /app/publish/wwwroot/play; \
+    test -f /app/publish/wwwroot/play/index.html
+
+FROM mcr.microsoft.com/dotnet/aspnet:10.0 AS final
+WORKDIR /app
+COPY --from=build /app/publish ./
+COPY --from=webgl /app/publish/wwwroot/play ./wwwroot/play
+
+EXPOSE 5080
+ENTRYPOINT ["dotnet", "Updraft.Relay.dll"]

@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: updraft-relay
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerfilePath: ./relay/Dockerfile
+    dockerContext: ./relay
+    healthCheckPath: /dashboard
+    envVars:
+      - key: PORT
+        value: "10000"
+      - key: TZ
+        value: Etc/UTC
+      - key: PUBLIC_URL
+        sync: false
+      - key: ADMIN_PIN
+        sync: false

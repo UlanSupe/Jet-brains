@@ -1,0 +1,4 @@
+version: "1.0"
+linter: qodana-cdnet
+dotnet:
+  project: relay/Updraft.Relay.csproj

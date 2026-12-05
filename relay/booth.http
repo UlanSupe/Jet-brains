@@ -1,0 +1,80 @@
+@host = http://localhost:5080
+
+### Room statistics
+GET {{host}}/stats
+
+> {%
+client.test("GET /stats returns a room list", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected a JSON array");
+});
+%}
+
+### Phone join URL
+GET {{host}}/join-url?room=CI
+
+> {%
+client.test("GET /join-url returns a URL for the requested room", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(String(response.body).includes("room=CI"), "Expected the join URL to include room=CI");
+});
+%}
+
+### Room QR code
+GET {{host}}/qr?room=CI
+
+> {%
+client.test("GET /qr returns a PNG image", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(response.contentType.mimeType === "image/png", "Expected image/png content type");
+});
+%}
+
+### Daily leaderboard
+GET {{host}}/api/top?room=CI
+
+> {%
+client.test("GET /api/top returns the leaderboard", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body.flyers), "Expected a flyers array");
+    client.assert(Array.isArray(response.body.winds), "Expected a winds array");
+});
+%}
+
+### Recent runs
+GET {{host}}/api/runs?room=CI
+
+> {%
+client.test("GET /api/runs returns a run list", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(Array.isArray(response.body), "Expected a JSON array");
+});
+%}
+
+### Booth dashboard
+GET {{host}}/dashboard
+
+> {%
+client.test("GET /dashboard serves the booth dashboard", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(response.contentType.mimeType === "text/html", "Expected an HTML response");
+    client.assert(String(response.body).includes("UPDRAFT"), "Expected the dashboard page");
+});
+%}
+
+### Wrong staff PIN is rejected
+POST {{host}}/api/admin
+Content-Type: application/json
+
+{
+  "pin": "wrong-pin",
+  "cmd": "announce",
+  "room": "CI",
+  "text": "CI smoke test"
+}
+
+> {%
+client.test("POST /api/admin rejects an incorrect PIN", function () {
+    client.assert(response.status === 401, "Expected HTTP 401 for a wrong PIN");
+});
+%}
