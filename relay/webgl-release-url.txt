@@ -1,1 +1,1 @@
-REPLACE_WITH_PUBLIC_GITHUB_RELEASE_ASSET_URL
+https://github.com/UlanSupe/Jet-brains/releases/download/v1.0.0/updraft-webgl.zip
