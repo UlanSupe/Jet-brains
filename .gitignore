@@ -1,0 +1,31 @@
+# Unity
+Updraft/[Ll]ibrary/
+Updraft/[Tt]emp/
+Updraft/[Oo]bj/
+Updraft/[Ll]ogs/
+Updraft/[Bb]uilds/
+Updraft/[Uu]ser[Ss]ettings/
+Updraft/*.csproj
+Updraft/*.sln
+Updraft/*.slnx
+*.pidb.meta
+*.pdb.meta
+crashlytics-build.properties
+
+# .NET relay
+relay/bin/
+relay/obj/
+relay.Tests/bin/
+relay.Tests/obj/
+
+# IDE: keep .idea/.junie/.air as build evidence (the hackathon asks for it), drop per-machine state
+**/.idea/**/workspace.xml
+**/.idea/**/shelf/
+**/.idea/**/usage.statistics.xml
+.DS_Store
+
+# relay run history (player callsigns)
+relay/data/
+
+# WebGL build output (rebuild with Updraft > Build WebGL)
+relay/wwwroot/play/

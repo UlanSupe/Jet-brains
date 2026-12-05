@@ -1,0 +1,12 @@
+{
+    "name": "Updraft.Editor",
+    "rootNamespace": "Updraft.Editor",
+    "references": [
+        "Updraft",
+        "Unity.TextMeshPro",
+        "Unity.RenderPipelines.Universal.Runtime",
+        "Unity.RenderPipelines.Universal.2D.Runtime",
+        "Unity.RenderPipelines.Core.Runtime"
+    ],
+    "includePlatforms": ["Editor"]
+}

@@ -1,0 +1,3 @@
+Drop sound files here, named after their key: flap.wav, ring.ogg, music_base.ogg ...
+Numbered variants (flap_1.wav, flap_2.wav) are picked at random. Missing files fall back to synth placeholders.
+Full list of keys + generation prompts: docs/SOUND_PROMPTS.md

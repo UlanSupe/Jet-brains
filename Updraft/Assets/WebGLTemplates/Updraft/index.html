@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#070b1c">
+<title>{{{ PRODUCT_NAME }}} · play in your browser</title>
+<style>
+  html, body { margin:0; height:100%; background:#070b1c; color:#eef3ff; overflow:hidden;
+    font:600 16px/1.35 "Segoe UI Variable","Segoe UI",-apple-system,system-ui,sans-serif; }
+  body { display:grid; place-items:center;
+    background:radial-gradient(120% 90% at 20% 0%, rgba(94,225,255,.18), transparent 60%),
+               radial-gradient(120% 90% at 90% 100%, rgba(199,125,255,.2), transparent 60%),
+               linear-gradient(180deg, #0b0a26, #16245a 70%, #2e4f93); }
+  /* 16:9 stage that always fits the window */
+  #stage { position:relative; width:min(100vw, 177.78vh); height:min(100vh, 56.25vw); }
+  #unity-canvas { width:100%; height:100%; display:block; background:#0b0a26; border-radius:min(1.2vw, 14px); box-shadow:0 30px 120px -30px rgba(94,225,255,.35); outline:none; }
+  #loader { position:absolute; inset:0; display:grid; place-content:center; justify-items:center; gap:22px; text-align:center; transition:opacity .5s; }
+  .wordmark { font-weight:900; font-size:clamp(44px, 8vw, 110px); letter-spacing:.12em; line-height:1;
+    background:linear-gradient(100deg, #cdf8ff 10%, #fff 45%, #ecd6ff 90%); -webkit-background-clip:text; background-clip:text; color:transparent;
+    filter:drop-shadow(0 0 30px rgba(94,225,255,.45)); }
+  .bar { width:min(420px, 60vw); height:8px; border-radius:8px; background:rgba(255,255,255,.1); overflow:hidden; }
+  .bar i { display:block; height:100%; width:0; border-radius:8px; background:linear-gradient(90deg, #5ee1ff, #c77dff); box-shadow:0 0 16px #5ee1ff; transition:width .2s; }
+  .tip { color:#9aa6d6; font-weight:500; max-width:520px; }
+  .tip b { color:#5ee1ff; }
+  #err { color:#ff9aa2; display:none; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="unity-canvas" tabindex="-1"></canvas>
+  <div id="loader">
+    <div class="wordmark">UPDRAFT</div>
+    <div class="bar"><i id="progress"></i></div>
+    <div class="tip">Space / W / ↑ to flap · hold to glide · A / D to steer.<br>Grab your phone and <b>scan the QR</b> on screen to become the wind.</div>
+    <div id="err"></div>
+  </div>
+</div>
+<script>
+  const canvas = document.getElementById('unity-canvas');
+  const config = {
+    arguments: [],
+    dataUrl: "Build/{{{ DATA_FILENAME }}}",
+    frameworkUrl: "Build/{{{ FRAMEWORK_FILENAME }}}",
+#if USE_THREADS
+    workerUrl: "Build/{{{ WORKER_FILENAME }}}",
+#endif
+#if USE_WASM
+    codeUrl: "Build/{{{ CODE_FILENAME }}}",
+#endif
+#if SYMBOLS_FILENAME
+    symbolsUrl: "Build/{{{ SYMBOLS_FILENAME }}}",
+#endif
+    streamingAssetsUrl: "StreamingAssets",
+    companyName: {{{ JSON.stringify(COMPANY_NAME) }}},
+    productName: {{{ JSON.stringify(PRODUCT_NAME) }}},
+    productVersion: {{{ JSON.stringify(PRODUCT_VERSION) }}},
+    matchWebGLToCanvasSize: true,
+    devicePixelRatio: Math.min(window.devicePixelRatio || 1, 2),
+  };
+  const script = document.createElement('script');
+  script.src = "Build/{{{ LOADER_FILENAME }}}";
+  script.onload = () => {
+    createUnityInstance(canvas, config, p => document.getElementById('progress').style.width = (p * 100) + '%')
+      .then(() => { const l = document.getElementById('loader'); l.style.opacity = 0; setTimeout(() => l.remove(), 500); canvas.focus(); })
+      .catch(e => { const el = document.getElementById('err'); el.style.display = 'block'; el.textContent = e; });
+  };
+  document.body.appendChild(script);
+  canvas.addEventListener('pointerdown', () => canvas.focus());
+</script>
+</body>
+</html>

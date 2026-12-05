@@ -1,0 +1,205 @@
+# UPDRAFT — the queue is the weather
+
+<!-- After the first push, add the live status badges (OWNER/REPO = the GitHub repository):
+[![CI](https://github.com/OWNER/REPO/actions/workflows/ci.yml/badge.svg)](https://github.com/OWNER/REPO/actions/workflows/ci.yml)
+-->
+
+A 75-second arcade climb for the Cloud9 booth (Cloud9 × JetBrains *Sky's the Limit* 2026, Category 3).
+One fan flies a little sky spirit up through nine cloud layers. **Everyone waiting in line scans a QR code and
+becomes the wind**: Tailwind opens thermals to lift the flyer, Storm brews grumpy thunderclouds to knock them
+down, and every 15 seconds the whole crowd votes on a sky event.
+
+<!-- Uncomment once the hosted relay is live (see "Publish or update the hosted WebGL build"); HOST = Render hostname.
+## Try it now
+
+| Open | What to do |
+|---|---|
+| [Booth game](https://HOST/play/) | Open on a laptop or TV in Chrome, Edge or Firefox. |
+| [Phone page](https://HOST/?room=BOOTH) | Scan the QR the booth game shows (or open this on a phone) and join Tailwind or Storm. No app, no login. |
+| [Booth dashboard](https://HOST/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |
+
+The free host sleeps after 15 idle minutes: the first visit can take about a minute, and boards reset on restart.
+-->
+
+![Attract screen](docs/media/attract.png)
+
+## The booth problem it solves
+
+At a booth one person plays and fifteen people wait, bored, and drift away. UPDRAFT turns the queue into
+players with their own side bet, their own leaderboard, and their name written into the sky. The events
+team gets a live dashboard of how many people actually engaged.
+
+| | |
+|---|---|
+| ![Run](docs/media/run.png) | ![Results](docs/media/results.png) |
+| **During the run:** time ring, altimeter with the crowd's *win line*, live crowd meters, Crowd Call votes, a mini QR so late arrivals join mid-flight. | **Results:** score and daily rank, ghost comparison, crowd verdict + MVP, and a QR to the player's **flight card**. |
+
+## What's in it
+
+- **Flyer** — tap to flap (costs energy), hold to glide, steer. Nine layers from *Mistfield* to *Cloud Nine*,
+  each with its own sky, weather and hazards (rain, gales, telegraphed lightning, hail, aurora, stars).
+- **Crowd on phones** — no app, no login: scan, pick a side, tap GUST. A team's meter fills and spawns a
+  thermal or storm cloud *tagged with the tapper's name*. Crowd Calls: Thermal Column / Lightning Barrage,
+  Golden Rings / Headwind, Calm Skies / Fog Bank. Bigger teams need more taps, so the crowd stays fair.
+- **Flight card** — every run gets a shareable 1080×1350 card (altitude curve vs. the win line, rank, crowd verdict),
+  downloadable or shared from the phone. Served by the relay itself: no cloud bucket needed.
+- **Daily boards** — Top Flyers *and* Top Winds (the crowd scores too), rotating on the attract screen.
+- **Ghosts** — race today's best run; staff press **F1** to record a Cloud9 pro's run as the PRO ghost.
+- **FINAL GUST** — the last 10 seconds hand the flyer to the crowd: every phone becomes one big button and
+  Tailwind vs Storm play tug-of-war with the flyer's altitude (per-capita, so the smaller team can still win).
+- **Specials** — a phone that taps 25 gusts unlocks one hero moment per flight: Tailwind calls a golden
+  **Jet Stream**, Storm unleashes a **Twister** that sweeps the sky. The caller's name goes up in lights.
+- **Reactions** — 🔥 😱 ❤️ ⭐ from phones float up the booth screen with names; 8 in 3 seconds and
+  *THE CROWD GOES WILD* (confetti, banner, sound).
+- **Combo & close calls** — chaining rings within 4 s builds a x5 combo (the trail heats from cyan to gold to pink);
+  skimming past a storm cloud or a lightning bolt scores a CLOSE CALL. Style points add to altitude.
+- **Badges** — Cloud Nine, Ghostbuster, Untouchable, Combo King, Thermal Surfer, Daredevil, Storm Survivor,
+  Crowd Favourite: shown on the results screen and printed on the flight card.
+- **CALL IT** — during the countdown every phone predicts how high the flyer will get (Layer 1–3 / 4–5 / 6–7 / 8–9);
+  the right call is worth +20 and a *PROPHET* shout-out on the results screen and the phone.
+- **Today's Sky** — each event day rolls its own modifier: *Golden Hour* (golden thermals, double style),
+  *Storm Season* (angrier skies, altitude x1.25) or *Feather Day* (lighter air). A three-day booth plays three different games.
+- **Pick your wisp** — four colours (Sky, Sunburst, Blossom, Mint) after the callsign, plus **Assist**: one-button play
+  where the game steers toward thermals and the player just flaps. Kids and first-timers get a real flight.
+- **Booth controls** — the dashboard has a PIN-protected staff panel (PIN printed by the relay on start, or `ADMIN_PIN`):
+  switch today's sky live, make the next run the PRO ghost, put an announcement on the big screen, reset the day.
+- **Today's Golden Feather** — one feather hidden against a wall somewhere in layers 3–7, in the same spot all day.
+  +100 style and a *Feather Finder* badge; by the afternoon the whole queue is shouting where it is.
+- **Secret callsigns** — enter `BIG`, `TNY` or `RGB` as your callsign for big-head, tiny or rainbow mode
+  (cosmetic only, same hitbox and score). Pure booth rumour material; the demo bot uses them too.
+- **Slow-mo beats** — hit-stop on impacts, a slow-motion beat on close calls, the x5 combo, the feather and the summit.
+- **Sky announcer** — a commentary ticker calls the big moments ("Inches from the thunder!", "Kite unleashed a TWISTER!").
+- **Sky Director** — a flyer far behind pace gets an extra thermal, so a rough start still has a story.
+- **Booth dashboard** (`/dashboard`) — live flights, phones joined, peak crowd, crowd per flight, flights per hour,
+  top flyers/winds, recent flights with card links. Its one-day Booth report includes crowd interactions, summit rate,
+  busiest hour and top-five lists; download one CSV row per flight plus a summary JSON, or print a one-page summary.
+  `/api/report?day=YYYY-MM-DD&room=ABCD` serves the same report. Phone and interaction counters are in memory and reset
+  when the relay restarts; reports disclose when those daily counters are unavailable. The dashboard auto-refreshes live metrics every 5 s.
+- **Feel** — a looping soundtrack that swells as the flyer climbs, 26 sound cues with variants for the frequent ones
+  (each a drop-in file, see [docs/SOUND_PROMPTS.md](docs/SOUND_PROMPTS.md)), screen shake, sparks,
+  speed lines, a capped lightning flash (no full-white strobes), haptics and reduced-motion support on phones.
+- **Original everything** — all art is drawn by code in [`tools/make_art.py`](tools/make_art.py) (Pillow, 4×
+  supersampled); no Riot or Cloud9 assets.
+
+| Pick your wisp (+ Assist) | CALL IT during the countdown |
+|---|---|
+| ![Wisp picker](docs/media/wisp-picker.png) | ![Call it](docs/media/call-it.png) |
+
+| Final Gust on the booth screen | …and on every phone |
+|---|---|
+| ![Final Gust](docs/media/final-gust.png) | ![Phone final](docs/media/phone-final.jpg) |
+
+| Phone | Flight card | Dashboard |
+|---|---|---|
+| ![Phone](docs/media/phone-play.jpg) | ![Card](docs/media/flight-card.jpg) | ![Dashboard](docs/media/dashboard.jpg) |
+
+## Compared with last year's event-game winner
+
+*Junie's Arcade* (2025/26 winner) proved what judges liked: a tournament feel, a fair leaderboard, an achievement
+card with a QR, and a booth-first UX. Its own "what's next" list asked for **spectator mode, team tournaments and
+daily resets**. UPDRAFT starts there:
+
+| Junie's Arcade | UPDRAFT |
+|---|---|
+| 3 separate mini-games, one player at a time | one tight game where **the whole queue plays at once** |
+| spectators watch | spectators *are* the weather, in two teams, with their own board |
+| achievement card via S3 | flight card with the run's altitude curve, served by the relay |
+| global leaderboard | daily Flyers + Winds boards, best/PRO ghosts |
+| (planned) spectator & team modes | shipped: crowd teams, Crowd Calls, live booth dashboard |
+
+## Play it in a browser (local)
+
+Build the WebGL player with **Updraft → Build WebGL** (writes into `relay/wwwroot/play`), then run the relay with
+`cd relay && dotnet run`. The local relay serves the phone page and the booth build from one origin:
+
+| Open | What it is |
+|---|---|
+| `http://localhost:5080/play/` | the booth screen, playable in Chrome/Edge/Firefox (keyboard or gamepad) |
+| scan the QR it shows | the phone page: join Tailwind or Storm and play along |
+| `http://localhost:5080/dashboard` | the events team's live booth metrics |
+
+URL options: `/play/?room=ABCD`, `/play/?autopilot` (bot flies the demo loop). The browser build uses the browser's
+own WebSocket (`Plugins/WebGL/UpdraftSocket.jslib`) and the relay serves the pre-gzipped files with the right headers.
+
+## Publish or update the hosted WebGL build
+
+The Docker image downloads the WebGL files from a public, versioned GitHub Release ZIP; generated build output stays
+out of `main`.
+
+1. Build WebGL from **Updraft → Build WebGL**. Zip the *contents* of `relay/wwwroot/play` so `index.html` is at the
+   archive root (alongside Unity's `Build/` and `TemplateData/` files).
+2. Attach the ZIP as `updraft-webgl.zip` to a public GitHub Release with a version tag.
+3. Set `relay/webgl-release-url.txt` to that asset's exact URL, for example
+   `https://github.com/OWNER/REPOSITORY/releases/download/v1.0.0/updraft-webgl.zip`, then push the pointer update.
+   Render will rebuild the Docker image and download that asset into `/play/`.
+
+Create the service from the root `render.yaml`. On the initial Blueprint setup, provide `PUBLIC_URL` using the
+service's assigned `https://…onrender.com` origin and set the secret `ADMIN_PIN` to a private, non-default staff
+value in the Render dashboard; configured PINs are not printed to relay logs and must never be committed. The
+blueprint sets `PORT=10000` and `TZ=Etc/UTC`. Change `TZ` there to an
+IANA timezone such as `America/Los_Angeles` if the event's daily board should follow local time (the dashboard
+already asks for the booth browser's own date, so `TZ` is only the fallback). Do not attach a persistent disk on the
+free demo tier: Render's free service sleeps after 15 idle minutes (the first request then takes about a minute) and
+`data/runs.jsonl` is lost on sleep, restart or redeploy. Once it's live, uncomment *Try it now* at the top.
+
+## Run it (booth PC)
+
+```
+cd relay && dotnet run                     # relay + phone page on http://0.0.0.0:5080
+Updraft/Builds/Windows/UPDRAFT.exe         # or press Play in Unity on Scenes/Main
+```
+
+Phones on the same Wi-Fi scan the QR on the attract screen (allow port 5080 through the Windows firewall once).
+Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot plays: soak test / demo loop) ·
+`-shots <dir>` (saves stills). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
+
+| Who | Controls |
+|---|---|
+| Flyer | **Tap** Space / W / ↑ / pad A = flap · **Hold** = glide · A/D / ←→ / stick = steer |
+| Crowd | Pick a side · tap **GUST** · vote in **Crowd Calls** |
+| Staff | **F1** = next run records the PRO ghost · `/dashboard` on any laptop |
+
+## How it fits together
+
+```mermaid
+flowchart LR
+  P["Phones<br/>relay/wwwroot/index.html"] -- "join · gust · vote" --> R["Relay<br/>ASP.NET Core · relay/Program.cs"]
+  R -- "stamped crowd events" --> G["Booth game<br/>Unity 6 · URP 2D"]
+  G -- "state · crowd calls · results" --> R
+  R -- "live state" --> P
+  G -- "POST /api/run" --> R
+  R --> C["/card/:id<br/>flight card"]
+  R --> D["/dashboard<br/>booth metrics"]
+```
+
+The game is the authority (physics, meters, votes, scoring); the relay stamps phone messages with id/name/team,
+rate-limits taps, stores runs (`relay/data/runs.jsonl`) and serves the web pages and QR codes.
+
+- `Updraft/Assets/Updraft/Scripts` — `Game` (state machine + booth flow), `World` (seeded sky, hazards, sky rig),
+  `Player`, `Crowd` (pure C#: meters, votes, crowd scoring), `Leaderboard` (daily board + ghosts, atomic save),
+  `Relay`, `Ui` (all screens), `Fx`, `Sfx` (SFX + procedural music), `Art` (sprite + font loading).
+- All gameplay numbers live in `Tuning.cs`.
+- Tests: Unity Test Runner → EditMode (`Assets/Updraft/Tests`), or
+  `Unity.exe -batchmode -projectPath Updraft -runTests -testPlatform EditMode`.
+- Menu **Updraft → Rebuild Main Scene / Build Windows Player** (also runnable with `-executeMethod`).
+- Art: `python tools/make_art.py` regenerates every sprite into `Assets/Updraft/Resources/Art`; a hand-painted PNG with
+  the same name replaces it. Shot list and prompts: [docs/ART_PROMPTS.md](docs/ART_PROMPTS.md).
+- Sound effects were generated from those prompts with ElevenLabs Sound Effects (a few cues still from Mirelo via
+  Higgsfield) and mastered by a small script (trim to the transient, fade, per-cue level, numbered variants for the
+  frequent ones). The music is an ElevenLabs Music track cut into a beat-aligned 120 s loop (`music.wav`).
+- Audio: drop `<key>.wav/.ogg` into `Assets/Updraft/Resources/Audio` (variants `flap_1`, `flap_2`…). Keys, specs and
+  generation prompts for every sound and the music stems: [docs/SOUND_PROMPTS.md](docs/SOUND_PROMPTS.md).
+
+## JetBrains tools
+
+- **Rider** — the whole C# side: Unity game, editor tooling (scene builder, art importer), tests and the ASP.NET Core relay.
+- **WebStorm** — phone page, flight card (canvas renderer) and booth dashboard.
+- **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
+- **JetBrains Air + Junie** — agent work is scoped in [docs/JUNIE_TASKS.md](docs/JUNIE_TASKS.md), guided by
+  [.junie/guidelines.md](.junie/guidelines.md), and written up session by session in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
+- `.idea` / `.junie` / `.air` folders are committed as evidence.
+
+## Not done yet
+
+Provision the first hosted relay and publish its WebGL release asset ·
+real-crowd balance test.

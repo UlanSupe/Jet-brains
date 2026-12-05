@@ -1,0 +1,550 @@
+// UPDRAFT relay: phones <-> booth game over WebSockets, one room per booth screen.
+// The game is the authority (scores, votes); the relay only stamps phone messages with id/name/team,
+// rate-limits taps and fans game messages out to phones.
+using System.Collections.Concurrent;
+using System.Globalization;
+using System.Net;
+using System.Net.NetworkInformation;
+using System.Net.Sockets;
+using System.Net.WebSockets;
+using System.Text;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using QRCoder;
+
+var port = Environment.GetEnvironmentVariable("PORT") ?? "5080";
+var builder = WebApplication.CreateBuilder(args);
+builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ?? $"http://0.0.0.0:{port}");
+var app = builder.Build();
+
+var rooms = new ConcurrentDictionary<string, Room>(StringComparer.OrdinalIgnoreCase);
+var nextId = 0;
+// Staff PIN for /api/admin: ADMIN_PIN env var, or a fresh 4-digit PIN printed on start.
+var adminPin = Environment.GetEnvironmentVariable("ADMIN_PIN");
+if (string.IsNullOrWhiteSpace(adminPin))
+{
+    adminPin = Random.Shared.Next(1000, 10000).ToString();
+    Console.WriteLine($"UPDRAFT staff PIN: {adminPin}  (dashboard -> Booth controls)");
+}
+else Console.WriteLine("UPDRAFT staff PIN supplied through ADMIN_PIN (dashboard -> Booth controls).");
+var runs = new RunStore(Path.Combine(app.Environment.ContentRootPath, "data", "runs.jsonl"));
+
+app.UseWebSockets(new WebSocketOptions { KeepAliveInterval = TimeSpan.FromSeconds(15) });
+app.UseDefaultFiles();
+app.UseStaticFiles(new StaticFileOptions
+{
+    // The WebGL build in wwwroot/play ships pre-gzipped (*.js.gz, *.wasm.gz, *.data.gz): serve those as-is
+    // with Content-Encoding so the browser inflates them, and the real type of the file inside.
+    ContentTypeProvider = UnityContentTypes(),
+    OnPrepareResponse = ctx =>
+    {
+        var name = ctx.File.Name;
+        if (!name.EndsWith(".gz")) return;
+        ctx.Context.Response.Headers.ContentEncoding = "gzip";
+        ctx.Context.Response.ContentType = name[..^3] switch
+        {
+            var n when n.EndsWith(".js") => "application/javascript",
+            var n when n.EndsWith(".wasm") => "application/wasm",
+            _ => "application/octet-stream"
+        };
+    }
+});
+
+// Base URL phones should open. PUBLIC_URL wins (hosted deploy); otherwise the booth PC's LAN address.
+string PublicBase(HttpContext ctx) =>
+    (Environment.GetEnvironmentVariable("PUBLIC_URL") ?? $"http://{LanIp()}:{ctx.Connection.LocalPort}").TrimEnd('/');
+
+string JoinUrl(HttpContext ctx, string room) => $"{PublicBase(ctx)}/?room={Uri.EscapeDataString(room)}";
+string CardUrl(HttpContext ctx, string id) => $"{PublicBase(ctx)}/card/{Uri.EscapeDataString(id)}";
+
+app.MapGet("/join-url", (HttpContext ctx, string room) => Results.Text(JoinUrl(ctx, room)));
+
+// QR for the join page (?room=) or for a finished run's flight card (?card=).
+app.MapGet("/qr", (HttpContext ctx, string? room, string? card) =>
+{
+    var url = card != null ? CardUrl(ctx, card) : JoinUrl(ctx, room ?? "BOOTH");
+    using var gen = new QRCodeGenerator();
+    using var data = gen.CreateQrCode(url, QRCodeGenerator.ECCLevel.M);
+    var png = new PngByteQRCode(data).GetGraphic(12, [10, 14, 30, 255], [255, 255, 255, 255]);
+    return Results.File(png, "image/png");
+});
+
+// ---- flight cards + boards (the game posts each finished run) ----
+app.MapPost("/api/run", async (HttpContext ctx) =>
+{
+    if (ctx.Request.ContentLength is null or > 64_000) return Results.StatusCode(413);
+    JsonObject? run;
+    try { run = (await JsonNode.ParseAsync(ctx.Request.Body))?.AsObject(); } catch (JsonException) { return Results.BadRequest(); }
+    var room = Clean(run?["room"]?.GetValue<string>(), 8).ToUpperInvariant();
+    // Only a room with a live booth screen may post: keeps a public relay from being stuffed with fake scores.
+    if (run == null || !rooms.TryGetValue(room, out var r) || r.Game == null) return Results.StatusCode(403);
+    run["name"] = Clean(run["name"]?.GetValue<string>(), 12);
+    run["room"] = room;
+    return Results.Json(new { id = runs.Add(run) });
+});
+
+// Booth controls from the dashboard: switch today's sky, record a PRO ghost, put a message on screen, reset the day.
+app.MapPost("/api/admin", async (HttpContext ctx) =>
+{
+    JsonObject? body;
+    try { body = (await JsonNode.ParseAsync(ctx.Request.Body))?.AsObject(); } catch (JsonException) { return Results.BadRequest(); }
+    var pin = body?["pin"]?.GetValue<string>() ?? "";
+    if (!System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(pin), Encoding.UTF8.GetBytes(adminPin)))
+    {
+        await Task.Delay(400);   // slow down guessing
+        return Results.StatusCode(401);
+    }
+    var cmd = body!["cmd"]?.GetValue<string>() ?? "";
+    if (cmd is not ("sky:GOLDEN HOUR" or "sky:STORM SEASON" or "sky:FEATHER DAY" or "pro" or "reset" or "announce")) return Results.BadRequest();
+    // Announcements land on the booth screen: no rich-text tags, short.
+    var text = new string((body["text"]?.GetValue<string>() ?? "").Where(c => c is not ('<' or '>') && !char.IsControl(c)).Take(60).ToArray()).Trim();
+    var room = Clean(body["room"]?.GetValue<string>(), 8).ToUpperInvariant();
+    if (!rooms.TryGetValue(room, out var r) || r.Game == null) return Results.NotFound();
+    await r.Game.Send(JsonSerializer.Serialize(new { t = "admin", cmd, text }));
+    return Results.Ok();
+});
+
+app.MapGet("/api/run/{id}", (string id) => runs.Get(id) is { } run ? Results.Text(run.ToJsonString(), "application/json") : Results.NotFound());
+app.MapGet("/api/runs", (string? room, int? limit) => Results.Text(new JsonArray(runs.Recent(room, limit ?? 50).Select(r => (JsonNode)r.DeepClone()).ToArray()).ToJsonString(), "application/json"));
+// `day` = the booth's own date (the dashboard sends the browser's); without it the board falls back to TZ.
+app.MapGet("/api/top", (string? room, string? day) =>
+    day != null && !DateOnly.TryParseExact(day, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _)
+        ? Results.BadRequest(new { error = "day must use YYYY-MM-DD" })
+        : Results.Json(runs.Top(room, day)));
+app.MapGet("/card/{id}", () => Results.File(Path.Combine(app.Environment.WebRootPath, "card.html"), "text/html"));
+app.MapGet("/dashboard", () => Results.File(Path.Combine(app.Environment.WebRootPath, "dashboard.html"), "text/html"));
+
+// Booth metrics for the events team: how many runs, how many phones, peak crowd.
+app.MapGet("/stats", () => Results.Json(rooms.Values.Select(r => new
+{
+    room = r.Code, online = r.Game != null, runs = r.Runs, phonesEver = r.PhonesEver, phonesNow = r.Phones.Count, peakCrowd = r.PeakCrowd,
+    gusts = r.Gusts, votes = r.Votes, reactions = r.Reactions, specials = r.Specials, since = r.Created
+})));
+
+app.MapGet("/api/report", (string? day, string? room) =>
+{
+    var timeZoneId = Environment.GetEnvironmentVariable("TZ");
+    var reportDay = day ?? BoardDay.For(DateTimeOffset.UtcNow, timeZoneId);
+    if (!DateOnly.TryParseExact(reportDay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
+        return Results.BadRequest(new { error = "day must use YYYY-MM-DD" });
+    var roomCode = room == null ? null : Clean(room, 8).ToUpperInvariant();
+    if (room != null && roomCode!.Length == 0) return Results.BadRequest(new { error = "room is invalid" });
+    return Results.Json(runs.Report(reportDay, roomCode, rooms.Values, timeZoneId));
+});
+
+app.Map("/ws", async (HttpContext ctx) =>
+{
+    if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
+    var code = Clean(ctx.Request.Query["room"], 8).ToUpperInvariant();
+    if (code.Length == 0) { ctx.Response.StatusCode = 400; return; }
+    var room = rooms.GetOrAdd(code, c => new Room(c));
+    var ws = new Conn(await ctx.WebSockets.AcceptWebSocketAsync());
+
+    if (ctx.Request.Query["role"] == "game") await RunGame(room, ws);
+    else await RunPhone(room, ws, Interlocked.Increment(ref nextId));
+});
+
+app.Run();
+
+async Task RunGame(Room room, Conn ws)
+{
+    var old = room.Game;
+    room.Game = ws;
+    if (old != null) await old.Close();
+    // Replay current crowd so a restarted game sees phones that joined earlier.
+    foreach (var p in room.Phones.Values.Where(p => p.Joined))
+        await ws.Send(Stamp("join", p));
+    await Broadcast(room, """{"t":"host_online"}""");
+
+    await foreach (var msg in ws.Receive())
+    {
+        if (msg.Contains("\"run_end\"")) room.Runs++;
+        await Broadcast(room, msg);
+    }
+    if (room.Game == ws)
+    {
+        room.Game = null;
+        await Broadcast(room, """{"t":"host_offline"}""");
+    }
+}
+
+async Task RunPhone(Room room, Conn ws, int id)
+{
+    var p = new Phone(id, ws);
+    room.Phones[id] = p;
+    room.PhoneConnected(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+    await ws.Send($$"""{"t":"welcome","id":{{id}},"host":{{(room.Game != null ? "true" : "false")}}}""");
+
+    await foreach (var raw in ws.Receive())
+    {
+        JsonNode? n;
+        try { n = JsonNode.Parse(raw); } catch (JsonException) { continue; }
+        var t = n?["t"]?.GetValue<string>();
+        switch (t)
+        {
+            case "join":
+                p.Name = Clean(n!["name"]?.GetValue<string>(), 12);
+                if (p.Name.Length == 0) p.Name = $"Wind{id}";
+                p.Team = n["team"]?.GetValue<string>() == "storm" ? "storm" : "tail";
+                p.Joined = true;
+                await SendGame(room, Stamp("join", p));
+                break;
+            case "team" when p.Joined:
+                p.Team = n!["team"]?.GetValue<string>() == "storm" ? "storm" : "tail";
+                await SendGame(room, Stamp("team", p));
+                break;
+            case "gust" when p.Joined && p.AllowGust():
+                room.RecordGust(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                await SendGame(room, Stamp("gust", p));
+                break;
+            case "predict" when p.Joined:
+                var pick = n!["opt"]?.GetValue<int>() ?? -1;
+                if (pick is < 0 or > 3) break;
+                await SendGame(room, Stamp("predict", p, $",\"opt\":{pick}"));
+                break;
+            case "special" when p.Joined && p.AllowSlow(ref p.LastSpecial, 1000):
+                room.RecordSpecial(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                await SendGame(room, Stamp("special", p));
+                break;
+            case "react" when p.Joined && p.AllowSlow(ref p.LastReact, 600):
+                var r = n!["r"]?.GetValue<string>();
+                if (r is not ("fire" or "wow" or "heart" or "star")) break;
+                room.RecordReaction(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                await SendGame(room, Stamp("react", p, $",\"r\":\"{r}\""));
+                break;
+            case "vote" when p.Joined:
+                room.RecordVote(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                var vid = n!["vid"]?.GetValue<int>() ?? 0;
+                var opt = n["opt"]?.GetValue<int>() == 1 ? 1 : 0;
+                await SendGame(room, Stamp("vote", p, $",\"vid\":{vid},\"opt\":{opt}"));
+                break;
+        }
+    }
+    room.Phones.TryRemove(id, out _);
+    if (p.Joined) await SendGame(room, Stamp("leave", p));
+}
+
+static Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider UnityContentTypes()
+{
+    var p = new Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider();
+    p.Mappings[".data"] = "application/octet-stream";
+    p.Mappings[".wasm"] = "application/wasm";
+    p.Mappings[".gz"] = "application/gzip";
+    return p;
+}
+
+static string Stamp(string t, Phone p, string extra = "") =>
+    $"{{\"t\":\"{t}\",\"id\":{p.Id},\"name\":{JsonSerializer.Serialize(p.Name)},\"team\":\"{p.Team}\"{extra}}}";
+
+static async Task SendGame(Room room, string msg)
+{
+    if (room.Game is { } g) await g.Send(msg);
+}
+
+static async Task Broadcast(Room room, string msg)
+{
+    foreach (var p in room.Phones.Values) await p.Ws.Send(msg);
+}
+
+// Letters, digits, space, - and _ only: names are shown on the booth screen.
+static string Clean(string? s, int max) =>
+    new string((s ?? "").Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').Take(max).ToArray()).Trim();
+
+// Prefer a private Wi-Fi/LAN address (192.168/10/172.16-31) on an adapter with a gateway: VPN adapters
+// (Radmin, Hamachi, ZeroTier) often grab other ranges and phones on the booth Wi-Fi can't reach them.
+static string LanIp() =>
+    NetworkInterface.GetAllNetworkInterfaces()
+        .Where(n => n.OperationalStatus == OperationalStatus.Up && n.NetworkInterfaceType != NetworkInterfaceType.Loopback)
+        .SelectMany(n => n.GetIPProperties().UnicastAddresses.Select(a => (a.Address, gw: n.GetIPProperties().GatewayAddresses.Count > 0)))
+        .Where(x => x.Address.AddressFamily == AddressFamily.InterNetwork && !IPAddress.IsLoopback(x.Address))
+        .OrderByDescending(x => IsPrivate(x.Address))
+        .ThenByDescending(x => x.gw)
+        .Select(x => x.Address.ToString())
+        .FirstOrDefault() ?? "localhost";
+
+static bool IsPrivate(IPAddress ip)
+{
+    var b = ip.GetAddressBytes();
+    return b[0] == 10 || (b[0] == 192 && b[1] == 168) || (b[0] == 172 && b[1] is >= 16 and <= 31);
+}
+
+// Finished runs, kept in memory and appended to a JSONL file so a relay restart keeps the day's cards and boards.
+class RunStore
+{
+    readonly ConcurrentDictionary<string, JsonObject> _byId = new();
+    readonly List<JsonObject> _all = new();
+    readonly string _file;
+    readonly object _lock = new();
+
+    public RunStore(string file)
+    {
+        _file = file;
+        Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        if (!File.Exists(file)) return;
+        foreach (var line in File.ReadLines(file))
+        {
+            try { if (JsonNode.Parse(line) is JsonObject o && o["id"]?.GetValue<string>() is { } id) { _byId[id] = o; _all.Add(o); } }
+            catch (JsonException) { /* skip a torn last line */ }
+        }
+    }
+
+    public string Add(JsonObject run)
+    {
+        var id = Convert.ToHexString(Guid.NewGuid().ToByteArray(), 0, 5).ToLowerInvariant();
+        run["id"] = id;
+        run["ts"] = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        lock (_lock)
+        {
+            _byId[id] = run;
+            _all.Add(run);
+            File.AppendAllText(_file, run.ToJsonString() + Environment.NewLine);
+        }
+        return id;
+    }
+
+    public JsonObject? Get(string id) => _byId.TryGetValue(id, out var r) ? r : null;
+
+    public List<JsonObject> Recent(string? room, int limit)
+    {
+        lock (_lock) return _all.Where(r => room == null || Str(r, "room") == room.ToUpperInvariant()).TakeLast(Math.Clamp(limit, 1, 500)).Reverse().ToList();
+    }
+
+    public object Report(string day, string? room, IEnumerable<Room> rooms, string? timeZoneId)
+    {
+        List<JsonObject> flights;
+        lock (_lock)
+            flights = _all.Where(r => Str(r, "day") == day && (room == null || Str(r, "room").Equals(room, StringComparison.OrdinalIgnoreCase)))
+                .OrderBy(r => Long(r, "ts")).ToList();
+
+        var roomCounters = rooms.Where(r => room == null || r.Code.Equals(room, StringComparison.OrdinalIgnoreCase))
+            .Select(r => r.DailyCounters(day)).Where(c => c != null).Select(c => c!).ToArray();
+        var hours = new int[24];
+        var timeZone = BoardDay.Resolve(timeZoneId);
+        foreach (var flight in flights)
+        {
+            try { hours[TimeZoneInfo.ConvertTime(DateTimeOffset.FromUnixTimeMilliseconds(Long(flight, "ts")), timeZone).Hour]++; }
+            catch (ArgumentOutOfRangeException) { }
+        }
+
+        var summitCount = flights.Count(r => Bool(r, "summit"));
+        var busiestHour = flights.Count == 0 ? null : new
+        {
+            hour = $"{Array.IndexOf(hours, hours.Max()):D2}:00",
+            flights = hours.Max()
+        };
+        var topFlyers = flights.GroupBy(r => Str(r, "name"), StringComparer.OrdinalIgnoreCase)
+            .Select(g => g.OrderByDescending(r => Int(r, "score")).First())
+            .OrderByDescending(r => Int(r, "score")).Take(5)
+            .Select(r => new { name = Str(r, "name"), score = Int(r, "score"), meters = Int(r, "meters"), layer = Int(r, "layer"), flights = flights.Count(f => Str(f, "name").Equals(Str(r, "name"), StringComparison.OrdinalIgnoreCase)) });
+        var topWinds = flights.SelectMany(r => r["winds"]?.AsArray() ?? [])
+            .OfType<JsonObject>()
+            .GroupBy(w => Str(w, "name"), StringComparer.OrdinalIgnoreCase)
+            .Select(g => new { name = Str(g.Last(), "name"), team = Str(g.Last(), "team"), total = g.Max(w => Int(w, "total")) })
+            .OrderByDescending(w => w.total).Take(5);
+        var crowdTotal = flights.Sum(r => Int(r, "crowd"));
+
+        return new
+        {
+            day,
+            room,
+            timeZone = timeZone.Id,
+            counterDataAvailable = roomCounters.Length > 0,
+            counterNote = "Phone and interaction counters are held in memory and reset when the relay restarts.",
+            summary = new
+            {
+                flights = flights.Count,
+                uniqueFlyers = flights.Select(r => Str(r, "name")).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
+                phonesJoined = roomCounters.Sum(c => c!.PhonesJoined),
+                peakCrowd = roomCounters.Length == 0 ? 0 : roomCounters.Max(c => c!.PeakCrowd),
+                averageCrowdPerFlight = flights.Count == 0 ? 0 : (double)crowdTotal / flights.Count,
+                gusts = roomCounters.Sum(c => c!.Gusts),
+                votes = roomCounters.Sum(c => c!.Votes),
+                reactions = roomCounters.Sum(c => c!.Reactions),
+                specials = roomCounters.Sum(c => c!.Specials),
+                summitRate = flights.Count == 0 ? 0 : (double)summitCount / flights.Count * 100,
+                busiestHour
+            },
+            topFlyers,
+            topWinds,
+            flights = flights.Select(r => r.DeepClone()).ToArray()
+        };
+    }
+
+    // Today's best flyers (best run per name) and best winds (latest day total per phone name).
+    public object Top(string? room, string? boardDay = null)
+    {
+        var today = boardDay ?? BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ"));
+        List<JsonObject> day;
+        lock (_lock) day = _all.Where(r => Str(r, "day") == today && (room == null || Str(r, "room") == room.ToUpperInvariant())).ToList();
+        var flyers = day.GroupBy(r => Str(r, "name"))
+            .Select(g => g.OrderByDescending(r => Int(r, "score")).First())
+            .OrderByDescending(r => Int(r, "score")).Take(10)
+            .Select(r => new { name = Str(r, "name"), score = Int(r, "score"), meters = Int(r, "meters"), layer = Int(r, "layer"), id = Str(r, "id") });
+        var winds = day.SelectMany(r => r["winds"]?.AsArray() ?? [])
+            .OfType<JsonObject>()
+            .GroupBy(w => Str(w, "name"))
+            .Select(g => new { name = g.Key, team = Str(g.Last(), "team"), total = g.Max(w => Int(w, "total")) })
+            .OrderByDescending(w => w.total).Take(10);
+        return new { flyers, winds, runs = day.Count };
+    }
+
+    static string Str(JsonObject o, string k) => o[k]?.GetValue<string>() ?? "";
+    static int Int(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<int>(out var i) ? i : 0;
+    static long Long(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<long>(out var i) ? i : 0;
+    static bool Bool(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
+}
+
+class Room(string code)
+{
+    readonly ConcurrentDictionary<string, DailyRoomCounters> _daily = new(StringComparer.Ordinal);
+    public string Code { get; } = code;
+    public DateTime Created { get; } = DateTime.UtcNow;
+    public Conn? Game;
+    public readonly ConcurrentDictionary<int, Phone> Phones = new();
+    public int Runs, PhonesEver, PeakCrowd, Gusts, Votes, Reactions, Specials;
+
+    public void PhoneConnected(string day)
+    {
+        Interlocked.Increment(ref PhonesEver);
+        var crowd = Phones.Count;
+        UpdatePeak(ref PeakCrowd, crowd);
+        Daily(day).PhoneConnected(crowd);
+    }
+
+    public void RecordGust(string day) { Interlocked.Increment(ref Gusts); Daily(day).Gust(); }
+    public void RecordVote(string day) { Interlocked.Increment(ref Votes); Daily(day).Vote(); }
+    public void RecordReaction(string day) { Interlocked.Increment(ref Reactions); Daily(day).Reaction(); }
+    public void RecordSpecial(string day) { Interlocked.Increment(ref Specials); Daily(day).Special(); }
+    public DailyRoomSnapshot? DailyCounters(string day) => _daily.TryGetValue(day, out var counters) ? counters.Snapshot() : null;
+
+    DailyRoomCounters Daily(string day) => _daily.GetOrAdd(day, _ => new DailyRoomCounters());
+
+    static void UpdatePeak(ref int location, int value)
+    {
+        var current = Volatile.Read(ref location);
+        while (value > current)
+        {
+            var observed = Interlocked.CompareExchange(ref location, value, current);
+            if (observed == current) return;
+            current = observed;
+        }
+    }
+}
+
+record DailyRoomSnapshot(int PhonesJoined, int PeakCrowd, int Gusts, int Votes, int Reactions, int Specials);
+
+class DailyRoomCounters
+{
+    int _phonesJoined, _peakCrowd, _gusts, _votes, _reactions, _specials;
+
+    public void PhoneConnected(int crowd)
+    {
+        Interlocked.Increment(ref _phonesJoined);
+        var current = Volatile.Read(ref _peakCrowd);
+        while (crowd > current)
+        {
+            var observed = Interlocked.CompareExchange(ref _peakCrowd, crowd, current);
+            if (observed == current) break;
+            current = observed;
+        }
+    }
+
+    public void Gust() => Interlocked.Increment(ref _gusts);
+    public void Vote() => Interlocked.Increment(ref _votes);
+    public void Reaction() => Interlocked.Increment(ref _reactions);
+    public void Special() => Interlocked.Increment(ref _specials);
+
+    public DailyRoomSnapshot Snapshot() => new(
+        Volatile.Read(ref _phonesJoined), Volatile.Read(ref _peakCrowd), Volatile.Read(ref _gusts),
+        Volatile.Read(ref _votes), Volatile.Read(ref _reactions), Volatile.Read(ref _specials));
+}
+
+class Phone(int id, Conn ws)
+{
+    public int Id { get; } = id;
+    public Conn Ws { get; } = ws;
+    public string Name = "", Team = "tail";
+    public bool Joined;
+    public long LastSpecial, LastReact;
+
+    // At most one message per `gapMs` for slow actions (specials, reactions).
+    public bool AllowSlow(ref long last, int gapMs)
+    {
+        var now = Environment.TickCount64;
+        if (now - last < gapMs) return false;
+        last = now;
+        return true;
+    }
+    long _windowStart;
+    int _inWindow;
+
+    // ponytail: fixed 8 taps/sec per phone; tune if fast tappers feel throttled.
+    public bool AllowGust()
+    {
+        var now = Environment.TickCount64;
+        if (now - _windowStart > 1000) { _windowStart = now; _inWindow = 0; }
+        return ++_inWindow <= 8;
+    }
+}
+
+class Conn(WebSocket ws)
+{
+    readonly SemaphoreSlim _lock = new(1, 1);
+
+    public async Task Send(string msg)
+    {
+        if (ws.State != WebSocketState.Open) return;
+        await _lock.WaitAsync();
+        try { await ws.SendAsync(Encoding.UTF8.GetBytes(msg), WebSocketMessageType.Text, true, CancellationToken.None); }
+        catch (WebSocketException) { }
+        finally { _lock.Release(); }
+    }
+
+    public async Task Close()
+    {
+        try { await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "replaced", CancellationToken.None); }
+        catch (WebSocketException) { }
+    }
+
+    public async IAsyncEnumerable<string> Receive()
+    {
+        var buf = new byte[4096];
+        while (ws.State == WebSocketState.Open)
+        {
+            WebSocketReceiveResult r;
+            var sb = new StringBuilder();
+            try
+            {
+                do
+                {
+                    r = await ws.ReceiveAsync(buf, CancellationToken.None);
+                    if (r.MessageType == WebSocketMessageType.Close) yield break;
+                    sb.Append(Encoding.UTF8.GetString(buf, 0, r.Count));
+                    if (sb.Length > 64_000) yield break; // game state frames are small; drop abusers
+                } while (!r.EndOfMessage);
+            }
+            catch (WebSocketException) { yield break; }
+            yield return sb.ToString();
+        }
+    }
+}
+
+public static class BoardDay
+{
+    public static TimeZoneInfo Resolve(string? timeZoneId)
+    {
+        var timeZone = TimeZoneInfo.Utc;
+        if (!string.IsNullOrWhiteSpace(timeZoneId))
+        {
+            try { timeZone = TimeZoneInfo.FindSystemTimeZoneById(timeZoneId); }
+            catch (TimeZoneNotFoundException) { }
+            catch (InvalidTimeZoneException) { }
+        }
+        return timeZone;
+    }
+
+    public static string For(DateTimeOffset utcNow, string? timeZoneId) =>
+        TimeZoneInfo.ConvertTime(utcNow, Resolve(timeZoneId)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
+
+public partial class Program { }

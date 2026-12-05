@@ -1,0 +1,345 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UPDRAFT · booth dashboard</title>
+<link rel="stylesheet" href="/style.css?v=4">
+<style>
+  body { user-select:text; -webkit-user-select:text; }
+  main { max-width:1280px; margin:0 auto; padding:32px 28px 48px; display:grid; gap:20px; }
+  header { display:flex; align-items:flex-end; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+  header .wordmark { font-size:40px; } header .wordmark::after { margin-left:0; width:100%; }
+  header p { margin:6px 0 0; color:var(--dim); font-weight:500; }
+  .live { display:inline-flex; align-items:center; gap:8px; color:var(--dim); font-size:13px; }
+  .live::before { content:""; width:8px; height:8px; border-radius:50%; background:#4ade80; box-shadow:0 0 10px #4ade80; }
+  .kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(170px, 1fr)); gap:14px; }
+  .kpi { padding:18px 20px; }
+  .kpi small { color:var(--dim); font-size:12px; letter-spacing:.14em; font-weight:700; }
+  .kpi b { display:block; font-size:40px; font-weight:900; margin-top:6px; font-variant-numeric:tabular-nums; }
+  .kpi span { color:var(--dim); font-size:13px; font-weight:500; }
+  .grid { display:grid; grid-template-columns:1.6fr 1fr; gap:20px; }
+  @media (max-width:900px) { .grid { grid-template-columns:1fr; } }
+  section { padding:20px 22px; }
+  section h2 { margin:0 0 4px; font-size:15px; letter-spacing:.12em; }
+  section .sub { color:var(--dim); font-size:13px; font-weight:500; margin-bottom:14px; }
+  #chart { position:relative; height:240px; }
+  #chart svg { width:100%; height:100%; overflow:visible; }
+  .tip { position:absolute; pointer-events:none; padding:8px 10px; border-radius:10px; background:#0d1430; border:1px solid var(--line); font-size:13px; white-space:nowrap; transform:translate(-50%, -110%); opacity:0; transition:opacity .1s; }
+  table { width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums; }
+  td, th { padding:9px 6px; text-align:left; border-bottom:1px solid rgba(255,255,255,.06); font-size:15px; }
+  th { color:var(--dim); font-size:12px; letter-spacing:.12em; font-weight:700; }
+  td.num, th.num { text-align:right; }
+  .rank { width:34px; color:var(--dim); }
+  .team { display:inline-flex; align-items:center; gap:6px; font-size:13px; color:var(--dim); }
+  .team svg { width:14px; height:14px; }
+  .team.tail svg { color:var(--cyan); } .team.storm svg { color:var(--violet); }
+  a { color:var(--cyan); text-decoration:none; }
+  .empty { color:var(--dim); font-weight:500; padding:12px 0; }
+  .controls .row { display:flex; gap:10px; flex-wrap:wrap; margin-top:12px; }
+  .controls select, .controls input { font:inherit; font-size:14px; padding:10px 12px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink); }
+  .controls input#cText { flex:1; min-width:220px; }
+  .controls button { font:inherit; font-size:14px; font-weight:700; padding:10px 14px; border-radius:12px; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--ink); }
+  .controls button.skybtn { border-color:rgba(255,209,90,.5); color:var(--gold); }
+  .controls button.danger { border-color:rgba(255,120,140,.5); color:#ff9aa2; }
+  #cStatus { margin-top:10px; color:var(--dim); font-size:13px; min-height:18px; }
+  .toggle { float:right; background:none; border:1px solid var(--line); color:var(--dim); border-radius:10px; font:inherit; font-size:12px; padding:4px 10px; }
+  #reportPanel h2 { margin:0 0 4px; font-size:17px; letter-spacing:.12em; }
+  .report-controls { display:flex; align-items:end; gap:10px; flex-wrap:wrap; margin:16px 0; }
+  .report-controls label { display:grid; gap:5px; color:var(--dim); font-size:12px; font-weight:700; letter-spacing:.08em; }
+  .report-controls input, .report-controls select { min-height:40px; font:inherit; font-size:14px; padding:8px 10px; border-radius:10px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink); }
+  .report-controls button { min-height:40px; font:inherit; font-size:14px; font-weight:700; padding:8px 14px; border-radius:10px; border:1px solid var(--line); background:rgba(255,255,255,.08); color:var(--ink); }
+  .report-kpis { display:grid; grid-template-columns:repeat(auto-fit, minmax(130px, 1fr)); gap:10px; }
+  .report-metric { min-width:0; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:rgba(255,255,255,.035); }
+  .report-metric small { display:block; color:var(--dim); font-size:10px; letter-spacing:.08em; font-weight:700; }
+  .report-metric b { display:block; margin-top:4px; font-size:24px; font-variant-numeric:tabular-nums; }
+  .report-lists { display:grid; grid-template-columns:1fr 1fr; gap:16px; margin-top:16px; }
+  .report-lists h3 { margin:0 0 8px; font-size:12px; letter-spacing:.1em; }
+  .report-lists ol { margin:0; padding-left:24px; }
+  .report-lists li { padding:3px 0; }
+  .report-note { margin:12px 0 0; color:var(--dim); font-size:12px; }
+  .report-detail { margin-top:14px; }
+  .report-detail summary { cursor:pointer; color:var(--cyan); }
+  .report-detail table { margin-top:8px; }
+  #reportStatus { min-height:18px; color:var(--dim); font-size:13px; }
+  @media (max-width:640px) { .report-lists { grid-template-columns:1fr; } }
+  @media print {
+    @page { size:letter portrait; margin:.45in; }
+    html, body { background:#fff!important; color:#172033!important; min-height:0; }
+    body { overflow:visible; }
+    .sky { display:none!important; }
+    main { display:block; max-width:none; padding:0; }
+    main > :not(#reportPanel) { display:none!important; }
+    #reportPanel { display:block; padding:0; border:0; border-radius:0; color:#172033; background:#fff; box-shadow:none; backdrop-filter:none; }
+    #reportPanel h2, #reportPanel h3, #reportPanel strong, #reportPanel li { color:#172033!important; }
+    #reportPanel .sub, #reportPanel .report-note, #reportPanel .report-metric small { color:#45516a!important; }
+    .report-controls, #reportStatus, .report-detail { display:none!important; }
+    .report-kpis { grid-template-columns:repeat(4, 1fr); gap:6px; }
+    .report-metric { padding:7px 9px; border-color:#cbd2df; background:#fff; break-inside:avoid; }
+    .report-metric b { font-size:17px; }
+    .report-lists { grid-template-columns:1fr 1fr; gap:16px; margin-top:12px; font-size:10pt; }
+    .report-lists li { padding:2px 0; }
+    .report-lists .team { color:#172033!important; }
+    #reportPanel .report-note { margin-top:8px; font-size:9pt; }
+  }
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<main>
+  <header>
+    <div><div class="wordmark">UPDRAFT</div><p>Booth dashboard · <span id="roomLbl">all screens</span></p></div>
+    <div class="live" id="live">live · updated just now</div>
+  </header>
+
+  <div class="kpis">
+    <div class="glass kpi"><small>FLIGHTS TODAY</small><b id="kRuns">0</b><span>finished runs</span></div>
+    <div class="glass kpi"><small>PHONES JOINED</small><b id="kPhones">0</b><span>people who scanned</span></div>
+    <div class="glass kpi"><small>PEAK CROWD</small><b id="kPeak">0</b><span>phones at once</span></div>
+    <div class="glass kpi"><small>CROWD PER FLIGHT</small><b id="kPer">0</b><span>avg winds playing along</span></div>
+    <div class="glass kpi"><small>GUSTS · VOTES</small><b id="kTaps">0</b><span id="kVotes">0 votes</span></div>
+    <div class="glass kpi"><small>HYPE</small><b id="kHype">0</b><span id="kSpecials">0 specials fired</span></div>
+  </div>
+
+  <section class="glass" id="reportPanel" aria-labelledby="reportHeading">
+    <h2 id="reportHeading">BOOTH REPORT</h2>
+    <div class="sub" id="reportMeta">One-day summary · select a date and screen, then download the flight CSV and summary JSON.</div>
+    <div class="report-controls">
+      <label for="reportDay">REPORT DAY<input id="reportDay" type="date"></label>
+      <label for="reportRoom">BOOTH SCREEN<select id="reportRoom"><option value="">All screens</option></select></label>
+      <button id="downloadReport" type="button">Download report</button>
+      <button id="printReport" type="button">Print summary</button>
+    </div>
+    <div id="reportStatus" role="status" aria-live="polite"></div>
+    <div id="reportView" aria-live="polite">
+      <div class="report-kpis" id="reportMetrics"></div>
+      <div class="report-lists">
+        <div><h3>TOP FLYERS</h3><ol id="reportFlyers"></ol></div>
+        <div><h3>TOP WINDS</h3><ol id="reportWinds"></ol></div>
+      </div>
+      <p class="report-note" id="reportCounterNote"></p>
+      <details class="report-detail"><summary id="flightDetailSummary">Flight details</summary>
+        <div style="overflow-x:auto"><table><thead><tr><th>TIME</th><th>SCREEN</th><th>FLYER</th><th class="num">SCORE</th><th class="num">ALTITUDE</th><th class="num">LAYER</th><th class="num">CROWD</th><th>SUMMIT</th></tr></thead><tbody id="reportFlights"></tbody></table></div>
+      </details>
+    </div>
+  </section>
+
+  <div class="grid">
+    <section class="glass">
+      <button class="toggle" id="tableBtn">Table</button>
+      <h2>FLIGHTS PER HOUR</h2>
+      <div class="sub">Finished runs today, by hour of day</div>
+      <div id="chart"><svg id="svg" role="img" aria-label="Flights per hour"></svg><div class="tip" id="tip"></div></div>
+      <table id="hourTable" hidden><thead><tr><th>HOUR</th><th class="num">FLIGHTS</th></tr></thead><tbody></tbody></table>
+    </section>
+    <section class="glass">
+      <h2>TOP FLYERS</h2>
+      <div class="sub">Best run per callsign today</div>
+      <table><thead><tr><th></th><th>FLYER</th><th class="num">SCORE</th><th class="num">CARD</th></tr></thead><tbody id="flyers"></tbody></table>
+    </section>
+  </div>
+
+  <div class="grid">
+    <section class="glass">
+      <h2>RECENT FLIGHTS</h2>
+      <div class="sub">Newest first · verdict is the crowd's bet</div>
+      <table><thead><tr><th>TIME</th><th>FLYER</th><th class="num">ALTITUDE</th><th>CROWD WON</th><th class="num">WINDS</th></tr></thead><tbody id="recent"></tbody></table>
+    </section>
+    <section class="glass">
+      <h2>TOP WINDS</h2>
+      <div class="sub">The crowd's own leaderboard</div>
+      <table><thead><tr><th></th><th>WIND</th><th>SIDE</th><th class="num">POINTS</th></tr></thead><tbody id="winds"></tbody></table>
+    </section>
+  </div>
+  <section class="glass controls">
+    <h2>BOOTH CONTROLS</h2>
+    <div class="sub">Staff only · the PIN is printed in the relay console when it starts</div>
+    <div class="row">
+      <select id="cRoom" aria-label="Booth screen"></select>
+      <input id="cPin" type="password" inputmode="numeric" placeholder="PIN" maxlength="8" aria-label="Staff PIN">
+    </div>
+    <div class="row">
+      <button class="skybtn" data-cmd="sky:GOLDEN HOUR">☀ Golden Hour</button>
+      <button class="skybtn" data-cmd="sky:STORM SEASON">⚡ Storm Season</button>
+      <button class="skybtn" data-cmd="sky:FEATHER DAY">🪶 Feather Day</button>
+      <button data-cmd="pro">Next run = PRO ghost</button>
+      <button class="danger" data-cmd="reset">Reset today's boards</button>
+    </div>
+    <div class="row">
+      <input id="cText" maxlength="60" placeholder="Message for the booth screen, e.g. Pro signing at 3 PM!">
+      <button data-cmd="announce">Announce</button>
+    </div>
+    <div id="cStatus" role="status"></div>
+  </section>
+</main>
+<script>
+const room = new URLSearchParams(location.search).get('room');
+const q = room ? '?room=' + encodeURIComponent(room) : '';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+const ICON = { tail:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"><path d="M5 15l7-6 7 6"/></svg>Tailwind',
+               storm:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 5 14h6l-1.5 8L19 9.5h-6.2z"/></svg>Storm' };
+if (room) $('roomLbl').textContent = 'screen ' + room;
+let last = Date.now();
+// The game stamps runs with the booth PC's local date; this browser sits at the booth too, so ask for its day.
+const today = () => new Date().toLocaleDateString('sv');
+let reportRoomsInitialized = false;
+let reportData = null;
+$('tableBtn').onclick = () => { const t = $('hourTable'); t.hidden = !t.hidden; $('chart').hidden = !t.hidden; $('tableBtn').textContent = t.hidden ? 'Table' : 'Chart'; };
+
+async function refresh() {
+  try {
+    const [stats, top, recent] = await Promise.all([fetch('/stats').then(r => r.json()), fetch('/api/top' + (q ? q + '&' : '?') + 'day=' + today()).then(r => r.json()), fetch('/api/runs' + (q ? q + '&' : '?') + 'limit=300').then(r => r.json())]);
+    const rs = room ? stats.filter(s => s.room === room.toUpperCase()) : stats;
+    const sel = $('cRoom'), keep = sel.value;
+    sel.innerHTML = [...stats].sort((a, b) => b.online - a.online).map(s => `<option value="${esc(s.room)}">Screen ${esc(s.room)} · ${s.online ? s.phonesNow + ' phones' : 'offline'}</option>`).join('') || '<option value="">No screen online</option>';
+    if ([...sel.options].some(o => o.value === keep)) sel.value = keep;
+    const reportSel = $('reportRoom'), reportKeep = reportSel.value;
+    reportSel.innerHTML = '<option value="">All screens</option>' + [...stats].sort((a, b) => a.room.localeCompare(b.room)).map(s => `<option value="${esc(s.room)}">Screen ${esc(s.room)}</option>`).join('');
+    if (!reportRoomsInitialized) {
+      reportSel.value = room ? room.toUpperCase() : '';
+      if (room && ![...reportSel.options].some(o => o.value === room.toUpperCase())) reportSel.add(new Option('Screen ' + room.toUpperCase(), room.toUpperCase()));
+      reportRoomsInitialized = true;
+    } else if ([...reportSel.options].some(o => o.value === reportKeep)) reportSel.value = reportKeep;
+    const sum = k => rs.reduce((a, s) => a + s[k], 0);
+    const day = recent.filter(r => r.day === today());
+    $('kRuns').textContent = top.runs;
+    $('kPhones').textContent = sum('phonesEver');
+    $('kPeak').textContent = Math.max(0, ...rs.map(s => s.peakCrowd));
+    $('kPer').textContent = day.length ? (day.reduce((a, r) => a + (r.crowd || 0), 0) / day.length).toFixed(1) : '0';
+    $('kTaps').textContent = sum('gusts').toLocaleString('en');
+    $('kVotes').textContent = sum('votes').toLocaleString('en') + ' votes';
+    $('kHype').textContent = sum('reactions').toLocaleString('en');
+    $('kSpecials').textContent = sum('specials') + ' specials fired';
+
+    $('flyers').innerHTML = top.flyers.length ? top.flyers.map((f, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(f.name)}</td><td class="num">${f.score.toLocaleString('en')}</td><td class="num"><a href="/card/${esc(f.id)}" target="_blank">open</a></td></tr>`).join('') : '<tr><td colspan="4" class="empty">No flights yet today.</td></tr>';
+    $('winds').innerHTML = top.winds.length ? top.winds.map((w, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(w.name)}</td><td><span class="team ${w.team === 'storm' ? 'storm' : 'tail'}">${ICON[w.team === 'storm' ? 'storm' : 'tail']}</span></td><td class="num">${w.total}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No crowd points yet.</td></tr>';
+    $('recent').innerHTML = recent.slice(0, 8).map(r => `<tr><td>${new Date(r.ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })}</td><td>${esc(r.name)}</td><td class="num">${(r.meters || 0).toLocaleString('en')} m</td><td><span class="team ${r.verdict === 'storm' ? 'storm' : 'tail'}">${ICON[r.verdict === 'storm' ? 'storm' : 'tail']}</span></td><td class="num">${r.crowd || 0}</td></tr>`).join('') || '<tr><td colspan="5" class="empty">Waiting for the first flight.</td></tr>';
+
+    const hours = Array(24).fill(0);
+    day.forEach(r => hours[new Date(r.ts).getHours()]++);
+    drawChart(hours);
+    $('hourTable').querySelector('tbody').innerHTML = hours.map((n, h) => n ? `<tr><td>${String(h).padStart(2, '0')}:00</td><td class="num">${n}</td></tr>` : '').join('');
+    last = Date.now();
+  } catch { /* relay restarting: keep the last numbers on screen */ }
+}
+
+async function loadReport() {
+  const params = new URLSearchParams();
+  if (!$('reportDay').value) $('reportDay').value = today();
+  if ($('reportDay').value) params.set('day', $('reportDay').value);
+  if ($('reportRoom').value) params.set('room', $('reportRoom').value);
+  $('reportStatus').textContent = 'Loading report…';
+  try {
+    const response = await fetch('/api/report?' + params);
+    if (!response.ok) throw new Error(response.status === 400 ? 'Choose a valid report day and screen.' : 'The report could not be loaded.');
+    reportData = await response.json();
+    if (!$('reportDay').value) $('reportDay').value = reportData.day;
+    renderReport(reportData);
+    $('reportStatus').textContent = `${reportData.summary.flights} flights · ${reportData.room || 'all screens'} · ${reportData.day}`;
+    return reportData;
+  } catch (error) {
+    $('reportStatus').textContent = error.message || 'Relay unreachable';
+    return null;
+  }
+}
+
+function renderReport(report) {
+  const s = report.summary;
+  const metrics = [
+    ['FLIGHTS', s.flights], ['UNIQUE FLYERS', s.uniqueFlyers], ['PHONES JOINED', s.phonesJoined],
+    ['PEAK CROWD', s.peakCrowd], ['AVG CROWD / FLIGHT', s.averageCrowdPerFlight.toFixed(1)],
+    ['GUSTS', s.gusts], ['VOTES', s.votes], ['REACTIONS', s.reactions], ['SPECIALS', s.specials],
+    ['SUMMIT RATE', s.summitRate.toFixed(1) + '%'], ['BUSIEST HOUR', s.busiestHour ? `${s.busiestHour.hour} · ${s.busiestHour.flights}` : '—']
+  ];
+  $('reportMeta').textContent = `${report.day} · ${report.room || 'All screens'} · ${report.timeZone}`;
+  $('reportMetrics').innerHTML = metrics.map(([label, value]) => `<div class="report-metric"><small>${esc(label)}</small><b>${esc(typeof value === 'number' ? value.toLocaleString('en') : value)}</b></div>`).join('');
+  $('reportFlyers').innerHTML = report.topFlyers.length ? report.topFlyers.map(f => `<li><strong>${esc(f.name)}</strong> · ${f.score.toLocaleString('en')} pts · ${f.meters.toLocaleString('en')} m · ${f.flights} flights</li>`).join('') : '<li>No flights recorded.</li>';
+  $('reportWinds').innerHTML = report.topWinds.length ? report.topWinds.map(w => {
+    const team = w.team === 'storm' ? 'storm' : 'tail';
+    return `<li><strong>${esc(w.name)}</strong> · <span class="team ${team}">${ICON[team]}${team === 'storm' ? 'Storm' : 'Tailwind'}</span> · ${w.total.toLocaleString('en')} pts</li>`;
+  }).join('') : '<li>No wind totals recorded.</li>';
+  $('reportCounterNote').textContent = report.counterDataAvailable
+    ? report.counterNote
+    : 'Daily phone and interaction counters are unavailable for this date (the relay may have restarted or no room connected).';
+  $('flightDetailSummary').textContent = `Flight details · ${report.flights.length}`;
+  $('reportFlights').innerHTML = report.flights.map(f => `<tr><td>${new Date(f.ts).toLocaleTimeString([], { hour:'2-digit', minute:'2-digit' })}</td><td>${esc(f.room)}</td><td>${esc(f.name)}</td><td class="num">${Number(f.score || 0).toLocaleString('en')}</td><td class="num">${Number(f.meters || 0).toLocaleString('en')} m</td><td class="num">${Number(f.layer || 0)}</td><td class="num">${Number(f.crowd || 0)}</td><td>${f.summit ? 'Yes' : 'No'}</td></tr>`).join('') || '<tr><td colspan="8" class="empty">No flights for this selection.</td></tr>';
+}
+
+function downloadFile(filename, content, type) {
+  const url = URL.createObjectURL(new Blob([content], { type }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function csvCell(value) {
+  let text = String(value ?? '');
+  if (typeof value === 'string' && /^[\s]*[=+\-@]/.test(text)) text = "'" + text;
+  return '"' + text.replace(/"/g, '""') + '"';
+}
+
+function reportCsv(report) {
+  const columns = ['day', 'timestamp', 'room', 'flyer', 'score', 'meters', 'layer', 'summit', 'crowd', 'verdict', 'mvp', 'sky', 'assist', 'rank', 'winds'];
+  const rows = report.flights.map(f => [
+    f.day, new Date(f.ts).toISOString(), f.room, f.name, f.score, f.meters, f.layer, f.summit, f.crowd,
+    f.verdict, f.mvp, f.sky, f.assist, f.rank,
+    (f.winds || []).map(w => `${w.name} (${w.team}, ${w.total})`).join('; ')
+  ]);
+  return '\uFEFF' + [columns, ...rows].map(row => row.map(csvCell).join(',')).join('\r\n');
+}
+
+$('reportDay').addEventListener('change', loadReport);
+$('reportRoom').addEventListener('change', loadReport);
+$('downloadReport').addEventListener('click', async () => {
+  const report = await loadReport();
+  if (!report) return;
+  const scope = (report.room || 'all-screens').toLowerCase();
+  downloadFile(`updraft-${report.day}-${scope}.csv`, reportCsv(report), 'text/csv;charset=utf-8');
+  const summary = {
+    day: report.day, room: report.room, timeZone: report.timeZone,
+    counterDataAvailable: report.counterDataAvailable, counterNote: report.counterNote,
+    summary: report.summary, topFlyers: report.topFlyers, topWinds: report.topWinds
+  };
+  downloadFile(`updraft-${report.day}-${scope}-summary.json`, JSON.stringify(summary, null, 2), 'application/json;charset=utf-8');
+});
+$('printReport').addEventListener('click', async () => { if (await loadReport()) window.print(); });
+
+// Single-series bar chart: thin bars, 4px rounded tops anchored to the baseline, recessive grid, hover tooltip.
+function drawChart(hours) {
+  const svg = $('svg'), W = svg.clientWidth || 700, H = 240, pad = { l:34, r:6, t:10, b:26 };
+  const first = Math.max(0, Math.min(8, hours.findIndex(n => n > 0))), span = hours.slice(first);
+  const max = Math.max(4, ...span), step = (W - pad.l - pad.r) / span.length, bw = Math.max(6, step * 0.62);
+  const y = v => pad.t + (H - pad.t - pad.b) * (1 - v / max);
+  let s = '';
+  for (let k = 0; k <= 4; k++) { const v = Math.round(max * k / 4), yy = y(v); s += `<line x1="${pad.l}" x2="${W - pad.r}" y1="${yy}" y2="${yy}" stroke="rgba(255,255,255,.07)"/><text x="${pad.l - 8}" y="${yy + 4}" fill="#9aa6d6" font-size="11" text-anchor="end">${v}</text>`; }
+  span.forEach((n, i) => {
+    const h = first + i, x = pad.l + i * step + (step - bw) / 2, top = y(n), base = y(0), r = Math.min(4, (base - top) / 2);
+    if (n > 0) s += `<path d="M${x},${base} V${top + r} Q${x},${top} ${x + r},${top} H${x + bw - r} Q${x + bw},${top} ${x + bw},${top + r} V${base} Z" fill="#1A9CC9"/>`;
+    s += `<rect x="${pad.l + i * step}" y="${pad.t}" width="${step}" height="${H - pad.t - pad.b}" fill="transparent" data-h="${h}" data-n="${n}"/>`;
+    if (i % 2 === 0) s += `<text x="${x + bw / 2}" y="${H - 6}" fill="#9aa6d6" font-size="11" text-anchor="middle">${String(h).padStart(2, '0')}</text>`;
+  });
+  svg.setAttribute('viewBox', `0 0 ${W} ${H}`);
+  svg.innerHTML = s;
+  svg.querySelectorAll('rect[data-h]').forEach(r => {
+    r.onmouseenter = () => { const t = $('tip'); t.innerHTML = `<b>${r.dataset.n}</b> flights · ${r.dataset.h.padStart(2, '0')}:00–${r.dataset.h.padStart(2, '0')}:59`; t.style.left = (+r.getAttribute('x') + step / 2) / W * 100 + '%'; t.style.top = y(+r.dataset.n) + 'px'; t.style.opacity = 1; };
+    r.onmouseleave = () => $('tip').style.opacity = 0;
+  });
+}
+
+document.querySelectorAll('.controls button').forEach(b => b.onclick = async () => {
+  const cmd = b.dataset.cmd;
+  if (cmd === 'reset' && !confirm("Reset today's flyer and wind boards on this screen? This can't be undone.")) return;
+  const res = await fetch('/api/admin', { method:'POST', headers:{ 'Content-Type':'application/json' },
+    body: JSON.stringify({ room:$('cRoom').value, pin:$('cPin').value, cmd, text:$('cText').value }) }).catch(() => null);
+  $('cStatus').textContent = !res ? 'Relay unreachable' : res.ok ? `Sent: ${b.textContent.trim()}` : res.status === 401 ? 'Wrong PIN' : res.status === 404 ? 'That screen is offline' : 'Not sent';
+  if (res && res.ok && cmd === 'announce') $('cText').value = '';
+});
+
+setInterval(() => { const s = Math.round((Date.now() - last) / 1000); $('live').textContent = s < 8 ? 'live · updated just now' : `last update ${s}s ago`; }, 1000);
+refresh().then(loadReport); setInterval(refresh, 5000);
+</script>
+</body>
+</html>

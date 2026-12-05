@@ -1,0 +1,35 @@
+/* UPDRAFT shared web tokens: phone page, flight card, booth dashboard. Mirrors Tuning.cs colours. */
+:root {
+  --ink:#eef3ff; --dim:#9aa6d6; --line:rgba(255,255,255,.12);
+  --cyan:#5ee1ff; --violet:#c77dff; --gold:#ffd15a; --team:var(--cyan);
+  --glass:rgba(16,24,58,.58); --bg:#070b1c;
+  color-scheme:dark;
+}
+* { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+html { background:var(--bg); }
+html, body { margin:0; min-height:100%; color:var(--ink);
+  font:600 16px/1.35 "Segoe UI Variable", "Segoe UI", -apple-system, BlinkMacSystemFont, Inter, Roboto, system-ui, sans-serif; }
+body { overflow-x:hidden; user-select:none; -webkit-user-select:none; }
+
+/* layered dawn-to-space sky with slow drifting light */
+.sky { position:fixed; inset:0; z-index:-1; overflow:hidden;
+  background:linear-gradient(180deg, #0b0a26 0%, #16245a 45%, #2e4f93 80%, #5d86c9 120%); }
+.sky::before, .sky::after { content:""; position:absolute; width:140vmax; height:140vmax; border-radius:50%; filter:blur(60px); opacity:.35; }
+.sky::before { left:-60vmax; top:-70vmax; background:radial-gradient(closest-side, #5ee1ff, transparent); animation:drift 18s ease-in-out infinite alternate; }
+.sky::after { right:-70vmax; bottom:-80vmax; background:radial-gradient(closest-side, #c77dff, transparent); animation:drift 22s ease-in-out infinite alternate-reverse; }
+@keyframes drift { to { transform:translate(8vmax, 6vmax) scale(1.08); } }
+@media (prefers-reduced-motion: reduce) { .sky::before, .sky::after { animation:none; } }
+
+.glass { background:var(--glass); border:1px solid var(--line); border-radius:22px;
+  backdrop-filter:blur(16px) saturate(1.2); -webkit-backdrop-filter:blur(16px) saturate(1.2);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.08), 0 10px 40px -20px rgba(0,0,0,.6); }
+
+.wordmark { font-weight:900; font-size:clamp(40px, 13vw, 64px); letter-spacing:.12em; line-height:1;
+  background:linear-gradient(100deg, #cdf8ff 10%, #fff 45%, #ecd6ff 90%); -webkit-background-clip:text; background-clip:text; color:transparent;
+  filter:drop-shadow(0 0 22px rgba(94,225,255,.45)); }
+.wordmark::after { content:""; display:block; height:4px; margin:10px auto 0; width:62%; border-radius:4px;
+  background:linear-gradient(90deg, var(--cyan), var(--violet)); box-shadow:0 0 16px var(--violet); }
+
+button { cursor:pointer; }
+.btn { border:0; border-radius:16px; padding:14px 18px; font:inherit; font-weight:800; letter-spacing:.06em; color:#071026; background:var(--cyan); }
+.btn.ghost { background:rgba(255,255,255,.08); color:var(--ink); border:1px solid var(--line); }

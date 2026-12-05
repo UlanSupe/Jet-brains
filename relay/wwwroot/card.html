@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#070b1c">
+<title>UPDRAFT · flight card</title>
+<link rel="stylesheet" href="/style.css?v=3">
+<style>
+  main { max-width:520px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); display:grid; gap:16px; }
+  h1 { margin:0; text-align:center; font-size:14px; letter-spacing:.24em; color:var(--dim); }
+  img { width:100%; border-radius:24px; box-shadow:0 30px 80px -30px rgba(94,225,255,.5); -webkit-user-select:auto; user-select:auto; }
+  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .hint { text-align:center; color:var(--dim); font-size:13px; font-weight:500; }
+  #err { text-align:center; color:var(--dim); padding:40px 0; }
+</style>
+</head>
+<body>
+<div class="sky" aria-hidden="true"></div>
+<main>
+  <h1>YOUR FLIGHT CARD</h1>
+  <img id="card" alt="Flight card" hidden>
+  <div id="err">Loading your flight…</div>
+  <div class="row" id="actions" hidden>
+    <button class="btn" id="save">Save image</button>
+    <button class="btn ghost" id="share">Share</button>
+  </div>
+  <div class="hint">On iPhone you can also press and hold the card to save it.</div>
+</main>
+<canvas id="c" width="1080" height="1350" hidden></canvas>
+<script>
+const id = location.pathname.split('/').pop();
+const LAYERS = ['MISTFIELD','DRIZZLE DECK','CUMULUS REACH','GALE SHELF','THUNDERHEAD','HAIL SPIRE','AURORA VEIL','STRATOS','CLOUD NINE'];
+const SKY = ['#9fc4e8','#7fa8d8','#5e87c9','#4a68b5','#3b4a94','#2f3577','#2a2360','#1a1640','#0d0b24'];
+const FONT = '"Segoe UI Black","Segoe UI",-apple-system,system-ui,sans-serif';
+
+fetch('/api/run/' + encodeURIComponent(id)).then(r => r.ok ? r.json() : Promise.reject()).then(draw).catch(() => $('err').textContent = 'This flight card could not be found.');
+function $(x) { return document.getElementById(x); }
+
+function draw(run) {
+  const c = $('c'), g = c.getContext('2d'), W = 1080, H = 1350, layer = Math.max(1, Math.min(9, run.layer || 1));
+  // sky: from the layer they reached down to dawn
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, SKY[Math.min(8, layer + 1)]); bg.addColorStop(.6, SKY[layer - 1]); bg.addColorStop(1, SKY[Math.max(0, layer - 3)]);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = (x, y, r, col, a) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'transparent'); g.globalAlpha = a; g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+  glow(160, 120, 700, '#5ee1ff', .35); glow(980, 1250, 760, '#c77dff', .35);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 90; i++) { g.globalAlpha = rnd() * .7 * Math.min(1, layer / 6); g.fillStyle = '#fff'; g.beginPath(); g.arc(rnd() * W, rnd() * 700, rnd() * 2.4, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+
+  // glass panel
+  roundRect(g, 60, 60, W - 120, H - 120, 56); g.fillStyle = 'rgba(8,12,34,.55)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.stroke();
+
+  g.textAlign = 'center';
+  g.fillStyle = '#eef3ff'; g.font = `900 64px ${FONT}`; spaced(g, 'UPDRAFT', W / 2, 170, 14);
+  g.fillStyle = '#9aa6d6'; g.font = `700 26px ${FONT}`; spaced(g, 'FLIGHT CARD · ' + (run.day || '') + (run.sky ? ' · ' + run.sky : ''), W / 2, 220, 6);
+
+  g.fillStyle = '#ffd15a'; g.font = `800 40px ${FONT}`; spaced(g, run.name || '???', W / 2, 330, 18);
+  g.fillStyle = '#ffffff'; g.font = `900 190px ${FONT}`;
+  g.shadowColor = 'rgba(94,225,255,.6)'; g.shadowBlur = 40; g.fillText(run.summit ? 'SUMMIT' : (run.meters || 0).toLocaleString('en') + ' m', W / 2, 520); g.shadowBlur = 0;
+  g.fillStyle = '#c9d4ff'; g.font = `700 34px ${FONT}`; spaced(g, `LAYER ${layer} · ${LAYERS[layer - 1]}`, W / 2, 585, 4);
+
+  // flight path
+  const path = run.path || [], gx = 140, gy = 660, gw = W - 280, gh = 300, top = run.top || 5400, par = run.par || 2700;
+  roundRect(g, gx - 30, gy - 30, gw + 60, gh + 70, 30); g.fillStyle = 'rgba(255,255,255,.05)'; g.fill();
+  for (let l = 1; l < 9; l++) { const y = gy + gh - l / 9 * gh; g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2; g.beginPath(); g.moveTo(gx, y); g.lineTo(gx + gw, y); g.stroke(); }
+  const py = gy + gh - par / top * gh;
+  g.setLineDash([14, 10]); g.strokeStyle = '#ffd15a'; g.lineWidth = 3; g.beginPath(); g.moveTo(gx, py); g.lineTo(gx + gw, py); g.stroke(); g.setLineDash([]);
+  g.textAlign = 'right'; g.fillStyle = '#ffd15a'; g.font = `700 20px ${FONT}`; g.fillText('TAILWIND LINE', gx + gw, py - 12);
+  if (path.length > 1) {
+    const pts = path.map((m, i) => [gx + i / (path.length - 1) * gw, gy + gh - Math.min(1, m / top) * gh]);
+    const fill = g.createLinearGradient(0, gy, 0, gy + gh); fill.addColorStop(0, 'rgba(94,225,255,.45)'); fill.addColorStop(1, 'rgba(94,225,255,0)');
+    g.beginPath(); g.moveTo(pts[0][0], gy + gh); pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(pts.at(-1)[0], gy + gh); g.fillStyle = fill; g.fill();
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = '#5ee1ff'; g.lineWidth = 6; g.lineJoin = 'round'; g.shadowColor = '#5ee1ff'; g.shadowBlur = 18; g.stroke(); g.shadowBlur = 0;
+    const last = pts.reduce((a, b) => (b[1] < a[1] ? b : a)); g.fillStyle = '#fff'; g.beginPath(); g.arc(last[0], last[1], 10, 0, 7); g.fill();
+  }
+  g.textAlign = 'left'; g.fillStyle = '#9aa6d6'; g.font = `700 20px ${FONT}`; g.fillText('0s', gx, gy + gh + 30); g.textAlign = 'right'; g.fillText('75s', gx + gw, gy + gh + 30);
+
+  // stats
+  g.textAlign = 'center';
+  stat(g, W * .2, 1060, (run.score || 0).toLocaleString('en'), 'SCORE');
+  stat(g, W * .4, 1060, '+' + (run.style || 0).toLocaleString('en'), 'STYLE');
+  stat(g, W * .6, 1060, '#' + (run.rank || '–'), 'TODAY');
+  stat(g, W * .8, 1060, String(run.crowd || 0), 'WINDS');
+
+  // badges as gold pills, centred on one row
+  const badges = (run.badges || []).slice(0, 4);
+  if (badges.length) {
+    g.font = `800 22px ${FONT}`;
+    const pad = 22, gap = 14, widths = badges.map(b => g.measureText(b).width + pad * 2 + b.length * 2);
+    let x = W / 2 - (widths.reduce((a, b) => a + b, 0) + gap * (badges.length - 1)) / 2;
+    badges.forEach((b, i) => {
+      roundRect(g, x, 1128, widths[i], 46, 23); g.fillStyle = 'rgba(255,209,90,.16)'; g.fill(); g.strokeStyle = 'rgba(255,209,90,.6)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#ffd15a'; g.textAlign = 'center'; spaced(g, b, x + widths[i] / 2, 1159, 2);
+      x += widths[i] + gap;
+    });
+  }
+  const tail = run.verdict === 'tail';
+  g.fillStyle = tail ? '#5ee1ff' : '#c77dff'; g.font = `800 32px ${FONT}`;
+  spaced(g, (tail ? '▲ TAILWIND WON THE SKY' : '⚡ STORM WON THE SKY') + (run.mvp ? ` · MVP ${run.mvp}` : ''), W / 2, 1222, 3);
+  g.fillStyle = '#9aa6d6'; g.font = `600 22px ${FONT}`; g.fillText('Flown live at the booth — the queue was the weather.', W / 2, 1262);
+
+  const url = c.toDataURL('image/png');
+  $('card').src = url; $('card').hidden = false; $('err').hidden = true; $('actions').hidden = false;
+  $('save').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = `updraft-${run.name || 'flight'}.png`; a.click(); };
+  $('share').onclick = async () => {
+    const blob = await (await fetch(url)).blob();
+    const file = new File([blob], 'updraft.png', { type: 'image/png' });
+    if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: 'My UPDRAFT flight' });
+    else if (navigator.share) navigator.share({ url: location.href, title: 'My UPDRAFT flight' });
+    else { navigator.clipboard?.writeText(location.href); $('share').textContent = 'Link copied'; }
+  };
+}
+
+function stat(g, x, y, v, label) { g.fillStyle = '#fff'; g.font = `900 64px ${FONT}`; g.fillText(v, x, y); g.fillStyle = '#9aa6d6'; g.font = `700 22px ${FONT}`; spaced(g, label, x, y + 42, 6); }
+function spaced(g, text, x, y, sp) { if ('letterSpacing' in g) { g.letterSpacing = sp + 'px'; g.fillText(text, x, y); g.letterSpacing = '0px'; } else g.fillText(text, x, y); }
+function roundRect(g, x, y, w, h, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+</script>
+</body>
+</html>
