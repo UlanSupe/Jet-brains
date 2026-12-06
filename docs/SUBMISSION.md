@@ -9,7 +9,7 @@ Category 3 (Event Mini Game). Deadline: January 12, 2027, 11:00 am Pacific.
 | Repository | https://github.com/UlanSupe/Jet-brains |
 | Working demo | https://updraft-relay.onrender.com (a computer opens the game; phones join from its QR) |
 | Judge build (Windows) | https://github.com/UlanSupe/Jet-brains/releases/latest |
-| Video | *YouTube link, public* |
+| Video | https://youtu.be/bPJiPvgVlTU |
 | Bonus prize write-up | https://github.com/UlanSupe/Jet-brains/blob/main/docs/AI_WORKFLOW.md |
 
 ## Tagline
@@ -42,6 +42,51 @@ the other code was written with Claude Code and reviewed in Rider. The `.idea` a
 
 **Tested under load:** 100 simulated phones on the hosted relay, 14,702 taps, none lost, about 10 ms added over a
 single phone.
+
+## About the project (Devpost story)
+
+## Inspiration
+At an esports booth one person plays and fifteen people stand in line staring at their phones. Most booth games
+are a solo aim test with a leaderboard to keep people around. We wanted the line itself to play.
+
+## What it does
+One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone in the queue
+scans a QR code (no app, no login) and becomes the wind. **Tailwind** taps GUST to open thermals that lift the
+flyer; **Storm** brews thunderclouds to knock them down, and every spawn carries the tapper's name. Every 15 seconds
+the crowd votes on a sky event, and in the last 10 seconds, FINAL GUST, every phone becomes one big button in a
+tug-of-war over the flyer's altitude. The run ends with a flight card on the player's phone, daily boards for
+flyers *and* winds, and a dashboard that tells the events team how many people actually engaged.
+
+## How we built it
+- **Unity 6 (URP 2D)** booth game, the authority for physics, scores and votes; Windows and WebGL builds.
+- **ASP.NET Core (.NET 10)** relay: WebSockets to the phones and the game, run storage, flight cards, the
+  dashboard and a one-day booth report.
+- Plain HTML/JS phone pages, so joining takes seconds.
+- **Rider** for everything, **Junie** for the relay's integration tests, CI with **Qodana** and a **JetBrains HTTP
+  Client** suite, the Docker/Render deploy and the booth report. Most other code was written with Claude Code and
+  reviewed in Rider.
+
+## Challenges
+- **Fairness:** a big team could drown a small one, so gust costs scale with team size and taps are capped at
+  8 per second per phone.
+- **Load:** a hundred phones and hundreds of taps a second. The relay drops excess messages instead of kicking,
+  never waits on a slow phone, and caps phones per room. Load test on the hosted relay: 100 phones, 14,702 taps,
+  none lost.
+- **Real booths:** venue Wi-Fi shares one IP (so no per-IP limits), people walk away mid-screen (the game resets
+  to attract after 30 s), and the free host sleeps (a scheduled ping keeps it awake during judging).
+
+## What we learned
+Give the crowd agency that matters, but keep the flyer in control. And agents are fastest when each task has a
+written outcome and someone reads every diff before it lands.
+
+## Built with
+
+Unity, C#, URP 2D, ASP.NET Core, .NET 10, WebSockets, JavaScript, HTML, CSS, Docker, Render, GitHub Actions,
+Qodana, JetBrains HTTP Client, Rider, Junie, xUnit, Remotion, ElevenLabs
+
+## AI tools
+
+Junie (in Rider), Claude Code, ElevenLabs (voice-over, sound effects and Eleven Music).
 
 ## Methodology write-up
 
