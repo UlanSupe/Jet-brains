@@ -45,10 +45,10 @@ const Queue: React.FC<{ top: number; appear: number; lit?: number; dimAt?: numbe
 export const Cold: React.FC<SceneProps> = ({ dur }) => {
   const f = useCurrentFrame();
   const shots = [
-    { at: 40, zoom: 1.5, focus: [0.5, 0.4] as [number, number] },   // the crowd goes wild
-    { at: 28.4, zoom: 1.6, focus: [0.6, 0.45] as [number, number] }, // twister
-    { at: 44.3, zoom: 1.6, focus: [0.45, 0.3] as [number, number] }, // jet stream
-    { at: 66, zoom: 1.7, focus: [0.45, 0.5] as [number, number] },   // combo x5
+    { at: 35.3, zoom: 1.5, focus: [0.5, 0.4] as [number, number] },   // the crowd goes wild
+    { at: 27.3, zoom: 1.6, focus: [0.42, 0.5] as [number, number] }, // twister
+    { at: 20.8, zoom: 1.6, focus: [0.45, 0.3] as [number, number] }, // jet stream
+    { at: 66, zoom: 1.7, focus: [0.6, 0.55] as [number, number] },   // combo x5
     { at: 86, zoom: 1.35, focus: [0.5, 0.35] as [number, number] },  // final gust
   ];
   const len = Math.floor(dur / shots.length);
@@ -148,7 +148,7 @@ export const How: React.FC<SceneProps> = ({ s, vo }) => {
       <Sky tone={0.35} />
       <Screen width={w} style={{ left, top }}>
         <Clip at={12} />
-        <Sequence from={names}><Clip at={52} zoom={1.7} focus={[0.42, 0.32]} /></Sequence>
+        <Sequence from={names}><Clip at={24.2} zoom={1.6} focus={[0.52, 0.45]} /></Sequence>
       </Screen>
       <Pop at={Math.round(s.lead * FPS) + 8} style={{ left: left + 30, top: top + (w * 9) / 16 - 90, opacity: interpolate(f, [split - 10, split], [1, 0], clamp) }}>
         <div style={{ display: 'flex', gap: 16 }}><Chip text="1 player" size={26} /><Chip text="75 seconds" size={26} color={C.gold} /><Chip text="9 skies" size={26} color={C.violet} /></div>
@@ -179,12 +179,12 @@ export const Montage: React.FC<SceneProps> = ({ s, vo, dur }) => {
   const f = useCurrentFrame();
   const b = (w: string, n = 0) => beat(s, vo, w, n);
   const cuts = [
-    { at: 0, clip: 21.5, zoom: 1.0, focus: [0.5, 0.5] as [number, number], title: 'CROWD CALL', sub: 'the queue votes every 15 s', color: C.gold, phone: 'phone/vote.jpg', phoneLeft: 1040, sfx: 'vote_open' },
-    { at: b('fill'), clip: 44, zoom: 1.35, focus: [0.45, 0.3] as [number, number], title: 'JET STREAM', sub: "Tailwind's hero move", color: C.gold, phone: 'phone/special.jpg', sfx: 'jet' },
-    { at: b('twister'), clip: 27.6, zoom: 1.4, focus: [0.62, 0.42] as [number, number], title: 'TWISTER', sub: 'Storm strikes back', color: C.violet, sfx: 'twister' },
-    { at: b('chain'), clip: 64, zoom: 1.45, focus: [0.45, 0.55] as [number, number], rate: 0.6, title: 'COMBO ×5', sub: 'and close calls, in slow motion', color: C.pink, sfx: 'ring' },
+    { at: 0, clip: 29.3, zoom: 1.0, focus: [0.5, 0.5] as [number, number], title: 'CROWD CALL', sub: 'the queue votes every 15 s', color: C.gold, phone: 'phone/vote.jpg', phoneLeft: 1040, sfx: 'vote_open' },
+    { at: b('fill'), clip: 20.8, zoom: 1.35, focus: [0.45, 0.3] as [number, number], title: 'JET STREAM', sub: "Tailwind's hero move", color: C.gold, phone: 'phone/special.jpg', sfx: 'jet' },
+    { at: b('twister'), clip: 24.2, zoom: 1.4, focus: [0.5, 0.4] as [number, number], title: 'TWISTER', sub: 'Storm strikes back', color: C.violet, sfx: 'twister' },
+    { at: b('chain'), clip: 50.5, zoom: 1.45, focus: [0.55, 0.6] as [number, number], rate: 0.6, title: 'COMBO ×5', sub: 'and close calls, in slow motion', color: C.pink, sfx: 'ring' },
     { at: b('and', 1), clip: 76, zoom: 1.2, focus: [0.5, 0.45] as [number, number], title: 'THE LINE TAKES OVER', color: C.cyan, sfx: 'wild' },
-    { at: b('final'), clip: 84, zoom: 1.15, focus: [0.45, 0.5] as [number, number], title: 'FINAL GUST', sub: 'tug-of-war for the last 10 s', color: C.gold, phone: 'phone/final.jpg', sfx: 'final' },
+    { at: b('final'), clip: 84.6, zoom: 1.15, focus: [0.45, 0.5] as [number, number], title: 'FINAL GUST', sub: 'tug-of-war for the last 10 s', color: C.gold, phone: 'phone/final.jpg', sfx: 'final' },
   ];
   return (
     <AbsoluteFill style={{ background: '#000' }}>
@@ -359,7 +359,7 @@ export const Built: React.FC<SceneProps> = ({ s, vo }) => {
           </Pop>
         ))}
         <Pop at={noStore} style={{ left: 0, right: 0, top: 640, display: 'flex', justifyContent: 'center', gap: 20 }}>
-          <Chip text="No app store" size={26} color={C.ink} /><Chip text="No cloud bill" size={26} color={C.ink} />
+          <Chip text="No app store" size={26} color={C.ink} /><Chip text="No cloud bill" size={26} color={C.ink} /><Chip text="100 phones · 0 taps lost" size={26} color={C.gold} />
         </Pop>
       </AbsoluteFill>
       {f >= junie - 6 && (
