@@ -419,6 +419,8 @@ export const Outro: React.FC<SceneProps> = ({ s, vo, dur }) => {
       <Words text="Everybody plays." at={every} size={84} accent={{ plays: C.gold }} style={{ position: 'absolute', top: 700, width: '100%' }} />
       <Words text="Cloud9 × JetBrains · Sky's the Limit 2026 · Category 3" at={every + 24} stagger={1} size={26} font="body" weight={600} color={C.dim}
         style={{ position: 'absolute', top: 930, width: '100%' }} />
+      <Words text="Voice, sound effects and music (Eleven Music) made with elevenlabs.io" at={every + 28} stagger={1} size={20} font="body" weight={500} color={C.dim}
+        style={{ position: 'absolute', top: 985, width: '100%' }} />
       {PLAY_URL && <Pop at={every + 30} style={{ left: 0, right: 0, top: 840, display: 'flex', justifyContent: 'center' }}><Chip text={`Play it now · ${PLAY_URL}`} size={26} color={C.gold} /></Pop>}
       <AbsoluteFill style={{ background: '#000', opacity: interpolate(f, [dur - 24, dur], [0, 1], clamp) }} />
       {rings.map((y, i) => <Sfx key={i} name="ring" game at={Math.round((logo * (1150 - y)) / 1030)} volume={0.4} />)}

@@ -220,6 +220,16 @@ load. On a relay running on the booth PC over local Wi-Fi the same test with 50 
 node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
 ```
 
+## Credits and licences
+
+- Code: MIT ([LICENSE](LICENSE)). The relay uses [QRCoder](https://github.com/codebude/QRCoder) (MIT).
+- Art: every sprite is drawn by [tools/make_art.py](tools/make_art.py) for this project.
+- Audio: sound effects, the music (Eleven Music) and the video's voice-over were generated with
+  [elevenlabs.io](https://elevenlabs.io); a few game cues with Mirelo via Higgsfield.
+- Fonts: Liberation Sans in the game (SIL OFL, file in `Updraft/Assets/TextMesh Pro/Fonts`); Inter and Sora in the
+  video (SIL OFL, Google Fonts).
+- Video: made in code with [Remotion](https://www.remotion.dev) ([video/](video/)).
+
 ## Not done yet
 
 A playtest with a real crowd. Balance (team meters, spawn costs, the 75-second run) is tuned with bots and solo
