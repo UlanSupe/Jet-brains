@@ -8,7 +8,7 @@ Category 3 (Event Mini Game). Deadline: January 12, 2027, 11:00 am Pacific.
 |---|---|
 | Repository | https://github.com/UlanSupe/Jet-brains |
 | Working demo | https://updraft-relay.onrender.com (a computer opens the game; phones join from its QR) |
-| Judge build (Windows) | https://github.com/UlanSupe/Jet-brains/releases/tag/v1.0.0 |
+| Judge build (Windows) | https://github.com/UlanSupe/Jet-brains/releases/latest |
 | Video | *YouTube link, public* |
 | Bonus prize write-up | https://github.com/UlanSupe/Jet-brains/blob/main/docs/AI_WORKFLOW.md |
 

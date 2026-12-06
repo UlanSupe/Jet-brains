@@ -146,6 +146,9 @@ Updraft/Builds/Windows/UPDRAFT.exe         # or press Play in Unity on Scenes/Ma
 ```
 
 Phones on the same Wi-Fi scan the QR on the attract screen (allow port 5080 through the Windows firewall once).
+No venue Wi-Fi? Any Wi-Fi router or phone hotspot will do: the PC and the phones only need to share one network,
+nothing goes to the internet. If the relay can't be reached the game still plays solo, and a callsign screen left
+alone for 30 seconds returns to attract for the next fan.
 Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot plays: soak test / demo loop) ·
 `-shots <dir>` (saves stills). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
 

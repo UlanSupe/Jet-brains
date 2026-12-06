@@ -45,7 +45,7 @@ namespace Updraft
 
         string _relayBase = "http://localhost:5080", _room, _shotDir;
         int _seed;
-        float _camY, _stateT, _runT, _nextVote, _voteEnds, _sendT, _recT, _bannerT, _fogT, _flashT, _attractT, _boardT, _directorT, _botCooldown;
+        float _camY, _stateT, _runT, _nextVote, _voteEnds, _sendT, _recT, _bannerT, _fogT, _flashT, _attractT, _boardT, _directorT, _botCooldown, _idleT;
         int _votePair, _voteId, _shotN;
         bool _summit, _recordPro, _autopilot, _showWinds;
         readonly char[] _initials = { 'A', 'A', 'A' };
@@ -202,7 +202,11 @@ namespace Updraft
             switch (_state)
             {
                 case State.Attract: TickAttract(dt); break;
-                case State.Initials: TickInitials(); break;
+                case State.Initials:
+                    // Walk-away guard: a callsign screen nobody touches for 30 s goes back to attract for the next fan.
+                    _idleT = AnyPressed ? 0 : _idleT + dt;
+                    if (_idleT > 30) EnterAttract(); else TickInitials();
+                    break;
                 case State.Countdown: TickCountdown(); break;
                 case State.Run: TickRun(dt); break;
                 case State.Results: TickResults(dt); break;
@@ -295,7 +299,7 @@ namespace Updraft
         void EnterInitials()
         {
             _state = State.Initials;
-            _stateT = 0;
+            _stateT = _idleT = 0;
             _initialPos = 0;
             _skin = 0;
             _assist = false;
@@ -1026,6 +1030,10 @@ namespace Updraft
                 return Mathf.Clamp(s, -1, 1);
             }
         }
+
+        static bool AnyPressed =>
+            Keyboard.current?.anyKey.wasPressedThisFrame == true
+            || Gamepad.current is { } gp && gp.allControls.Any(c => c is UnityEngine.InputSystem.Controls.ButtonControl b && b.wasPressedThisFrame);
 
         static bool Pressed(Key key, Func<Gamepad, UnityEngine.InputSystem.Controls.ButtonControl> pad) =>
             Keyboard.current?[key].wasPressedThisFrame == true || Gamepad.current is { } gp && pad(gp).wasPressedThisFrame;
