@@ -1,0 +1,21 @@
+# The free Render instance sleeps after 15 idle minutes and takes about a minute to wake. A ping every 10 minutes
+# from the submission deadline to the end of judging keeps the demo instant for judges (750 free hours a month
+# covers one always-on service). Run it by hand to wake the relay right now.
+name: Keep demo awake
+
+on:
+  schedule:
+    - cron: '*/10 * * 1,2 *'
+  workflow_dispatch:
+
+jobs:
+  ping:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ping the relay
+        run: |
+          today=$(date -u +%Y%m%d)
+          if [ "${{ github.event_name }}" = schedule ] && { [ "$today" -lt 20270112 ] || [ "$today" -gt 20270204 ]; }; then
+            echo "Outside 2027-01-12 .. 2027-02-04, nothing to do"; exit 0
+          fi
+          curl -fsS --retry 3 --retry-delay 20 --max-time 120 -o /dev/null -w '%{http_code} in %{time_total}s\n' https://updraft-relay.onrender.com/stats
