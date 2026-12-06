@@ -1,45 +1,88 @@
 # How AI built UPDRAFT — workflow story
 
-*Bonus prize entry (Best AI-Powered Workflow Story). Fill this in as you work through
-[JUNIE_TASKS.md](JUNIE_TASKS.md): write each entry right after the session, while you still remember the details.*
+*Bonus prize entry (Best AI-Powered Workflow Story).*
 
 ## The setup
 
-- Solo developer, ~6 weeks, Unity 6 + ASP.NET Core + vanilla web.
+- Solo developer, Unity 6 + ASP.NET Core + vanilla web.
 - IDE: **JetBrains Rider**: reviewing changes, fixing errors, writing code by hand, terminal for builds and tests.
 - Agent: **Junie** inside Rider for scoped tasks (relay tests, CI + Qodana, Docker/Render deploy, booth report).
 - Outside JetBrains: most of the code was written with **Claude Code**; Rider is where it was reviewed, fixed and run.
 
+Two agents, one rule: neither one's work ships unchecked. Claude Code built the game, relay and pages; Junie took
+the jobs that make it a product (tests, CI, deploy, the events-team report); Claude Code and I reviewed Junie's
+diffs, and Junie's tests now guard Claude Code's relay.
+
 ## How I work with an agent
 
-*(3–5 bullets: how you write a task, what you let the agent decide, what you always review yourself, how
-`.junie/guidelines.md` keeps it on the project's rules.)*
+- **One card, one outcome.** Each task is a card in [JUNIE_TASKS.md](JUNIE_TASKS.md): the files in play, what
+  "done" means, and the checks I'll run myself. The prompt is the card, pasted as is.
+- **Constraints in the prompt, not after the fact.** "Don't change game rules or the phone page behaviour",
+  "use a temp directory for runs.jsonl so tests never touch relay/data", "Unity tests are out of scope for CI,
+  say so in a comment". Fences are cheaper than reverts.
+- **The agent decides the how, I decide the trade-offs.** Junie picked the host after comparing three; it stopped
+  and asked me only where the choice was mine (how the WebGL build gets into the image).
+- **Every diff is read in Rider before it lands**, and the tests are run by me, not just reported as green.
+- **[.junie/guidelines.md](../.junie/guidelines.md)** keeps Junie on the project's rules without repeating them
+  in every prompt: the game is the authority, the relay is the trust boundary (rate limits, PIN check), no new
+  dependencies, never commit build output or secrets, and "done" means it builds, tests pass, new logic has a test
+  and the README says how to use it.
 
 ## Sessions
 
-Copy this block per card.
-
-### Card N · <title> — <Junie / Air>
+### Card 1 + 2 · Public relay and its integration tests — Junie
 
 | | |
 |---|---|
-| **Asked** | the prompt, or one line summarising it |
-| **Agent's plan** | what it proposed before editing; what you changed in the plan |
-| **What it built** | files, tests, commits (`git log --oneline` range) |
-| **What I fixed** | where it was wrong or over-built, and how you caught it |
-| **Time** | your estimate by hand vs. actual time with the agent |
-| **Recording** | link or file name |
+| **Asked** | Make the relay deployable as a public demo: multi-stage Dockerfile, WebGL build in the image without committing it, a free Docker + WebSocket host, daily boards on a `TZ` env var, `ADMIN_PIN` from a host secret, a "Try it now" README section. Then an xUnit + `WebApplicationFactory` test project with real WebSocket clients. |
+| **Agent's plan** | Read the relay, `.gitignore` and the Unity build script first; found the WebGL output is gitignored, so a Docker build can't just copy it. Compared Render, Koyeb and Fly.io on free-tier limits, cold starts and WebSockets, with sources, and recommended Render (free, WebSockets, sleeps after 15 idle minutes). Asked one question: GitHub Release asset or deploy branch? I picked the Release. Wrote a four-step plan to [.junie/plans/](../.junie/plans/deploy-updraft-public-demo.md). The session was interrupted mid-way and resumed from that plan. |
+| **What it built** | `relay/Dockerfile` (SDK build, runtime image, downloads the pinned Release ZIP into `/play/`), `.dockerignore`, `render.yaml`, the release-pointer file, board day from `TZ` with UTC fallback, PIN no longer printed to logs, `relay.Tests/` and `UPDRAFT.sln`. 10 tests green: stamping, the 8 gusts/s limit, run auth and storage, admin PIN and sanitising, QR, stats, timezone boundaries. |
+| **What I fixed** | Junie said plainly that Docker and `/play/` were unverified (no Docker locally, no Release yet); the first real Render build then failed. The ZIP I'd made with Windows PowerShell stores `Build\x` paths, `unzip` exits 1 on that warning and `set -e` stopped the build. Fixed by treating exit 1 as a warning and checking `Build/play.loader.js` exists (`f1c93e3`). The README "Try it now" links pointed at a placeholder host, so I hid them until the relay was live. |
+
+### Card 3 · CI on every push — Junie
+
+| | |
+|---|---|
+| **Asked** | GitHub Actions on push and PR: relay build + tests, Qodana for .NET (community linter), and the JetBrains HTTP Client suite `relay/booth.http` against a running relay, with `client.test` assertions. |
+| **What it built** | `.github/workflows/ci.yml` (three jobs), `qodana.yaml` (`qodana-cdnet` on the relay), `relay/booth.http` covering `/stats`, `/join-url`, `/qr`, `/api/top`, `/api/runs`, `/dashboard` and a wrong-PIN 401. |
+| **What I fixed** | It couldn't run the HTTP Client suite locally (no Docker, Java below 17) and said so, choosing JetBrains' Docker image on the GitHub runner instead. It added badges for a repository that didn't exist yet (`OWNER/REPO`), so I held them back. After the first push I enabled Actions; all three jobs went green on the first run, and the real CI badge went into the README. |
+
+### Card 4 · Booth report for the events team — Junie
+
+| | |
+|---|---|
+| **Asked** | `GET /api/report?day=&room=` plus a dashboard section: flights, unique flyers, phones joined, peak crowd, interactions, summit rate, busiest hour, top 5; CSV + JSON download and a one-page print view, in the existing style and accessibility rules. |
+| **What it built** | The endpoint with date and room validation, per-day counter snapshots alongside the existing `/stats`, the dashboard section with downloads and print styles, and an integration test (11 green). It flagged that live counters reset when the relay restarts and documented it. |
+| **What I fixed** | Review caught a day mismatch: the leaderboard used the server's `TZ` day while the dashboard and report used the booth browser's date, so near midnight they showed different days. `/api/top` now takes `day=` from the dashboard, with validation and a test (12 green). A mutation check confirmed the suite has teeth: deleting the rate-limit line turns the gust test red. |
 
 ## What worked, what didn't
 
-*(The honest part judges remember: where the agent saved hours, where it needed a tight leash, what you'd do
-differently.)*
+**Worked**
+- Junie read before it wrote, and asked one question instead of guessing on the one decision that was mine.
+- Its reports were honest about limits: "Docker image and /play/ verification remain blocked", "a live demo is
+  not claimed". That told me exactly where to look first.
+- Tests use real WebSocket clients and a temp run store, so they test the relay as phones use it.
+- Agents reviewing agents: Claude Code found the timezone mismatch in Junie's code; Junie's tests now catch
+  regressions in Claude Code's relay.
+
+**Didn't**
+- What no one could run locally broke first: the Docker step failed on Render over a ZIP path quirk. A CI job that
+  builds the image would have caught it before the deploy.
+- Placeholders (`HOST`, `OWNER/REPO`) went into the README as if live; the prompt asked for links before a host
+  existed.
+- One long session (deploy + tests) was interrupted; the written plan in `.junie/plans/` is what made it
+  resumable.
+
+**Next time:** ask for a Docker build job in CI along with the Dockerfile, and give each card a "what you can't
+verify, list it" line so the gaps arrive as a checklist.
 
 ## Numbers
 
 | | |
 |---|---|
-| Agent sessions | |
-| Commits by agent sessions | |
-| Tests added by agents | |
-| Time saved (estimate) | |
+| Agent sessions (Junie) | 4 cards, 4 prompts |
+| Junie's commit | `23ab2f8`: 11 files, +784 lines (the report and `TZ` code landed inside `a6654d2`) |
+| Tests added by Junie | 11 of the relay's 12 |
+| CI | 3 jobs (tests, Qodana, HTTP Client), green on the first run |
+| Bugs found in review / on deploy | 3: board-day mismatch, README placeholders, Docker `unzip` exit code |
+| Load test (after) | 100 simulated phones on the hosted relay, 0 taps lost — see the README |
