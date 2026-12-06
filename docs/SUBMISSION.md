@@ -19,6 +19,7 @@ The queue is the weather: one fan flies, everyone in line plays along from their
 ## Text description
 
 At a Cloud9 booth one person plays and fifteen people wait. UPDRAFT turns the whole queue into players.
+Most booth games are a solo aim test with a leaderboard to keep people around; in UPDRAFT the line itself plays.
 
 One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone waiting scans
 a QR code (no app, no login) and becomes the wind: **Tailwind** taps GUST to open thermals that lift the flyer,
