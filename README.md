@@ -219,6 +219,13 @@ A hundred phones cost about 10 ms over one: nothing is lost, and the delay is th
 load. On a relay running on the booth PC over local Wi-Fi the same test with 50 phones gives 1 ms (p50) and 4 ms
 (p95). The 8-taps-a-second cap holds, so one auto-clicker can't swing a team.
 
+The relay also guards against what a crowd or a script can do beyond tapping: each phone may send 20 messages a
+second of any kind (extra ones are dropped, nobody is kicked), a phone on bad Wi-Fi can't stall the others (at most
+32 messages wait for it, and a send stuck for 5 s drops that phone), and a room takes 300 phones, a relay 100 rooms.
+Past a cap the phone says the booth is full and retries every 10 s; a booth screen can always open its room. There
+is deliberately no per-IP limit: at a booth every phone shares the venue Wi-Fi's one address. With these limits the
+100-phone test on a local relay still loses nothing (p50 1 ms tap to game).
+
 ```
 node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
 ```

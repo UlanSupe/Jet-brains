@@ -8,6 +8,7 @@
 
   <ItemGroup>
     <PackageReference Include="QRCoder" Version="1.9.0" />
+    <InternalsVisibleTo Include="Updraft.Relay.Tests" />
   </ItemGroup>
 
 </Project>

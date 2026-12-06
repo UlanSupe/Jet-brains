@@ -139,6 +139,94 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
+    public async Task Phone_messages_beyond_twenty_a_second_are_dropped()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        using var phone = await ConnectPhoneAsync(room);
+        using var welcome = await ReceiveJsonAsync(phone);
+
+        await SendJsonAsync(phone, new { t = "join", name = "Spammy", team = "tail" });
+        using var joined = await ReceiveJsonAsync(game);
+
+        var timer = Stopwatch.StartNew();
+        for (var i = 0; i < 40; i++) await SendJsonAsync(phone, new { t = "team", team = i % 2 == 0 ? "storm" : "tail" });
+        Assert.True(timer.Elapsed < TimeSpan.FromSeconds(1), "The burst must fit inside one budget window.");
+
+        for (var i = 0; i < 19; i++)
+        {
+            using var team = await ReceiveJsonAsync(game);
+            Assert.Equal("team", team.RootElement.GetProperty("t").GetString());
+        }
+        Assert.False(await ReceivesWithinAsync(game, TimeSpan.FromMilliseconds(300)), "Messages past the 20/s budget must be dropped.");
+    }
+
+    [Fact]
+    public async Task Phone_past_the_room_cap_is_told_the_booth_is_full()
+    {
+        var room = NewRoom();
+        var phones = new List<WebSocket>();
+        try
+        {
+            for (var i = 0; i < 300; i++)
+            {
+                var phone = await ConnectPhoneAsync(room);
+                phones.Add(phone);
+                using var welcome = await ReceiveJsonAsync(phone);
+                Assert.Equal("welcome", welcome.RootElement.GetProperty("t").GetString());
+            }
+
+            using (var extra = await ConnectPhoneAsync(room))
+                await AssertFullAsync(extra);
+
+            await phones[0].CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "left the line", CancellationToken.None);
+            await WaitForRoomAsync(room, state => state.GetProperty("phonesNow").GetInt32() == 299);
+            using var next = await ConnectPhoneAsync(room);
+            using var nextWelcome = await ReceiveJsonAsync(next);
+            Assert.Equal("welcome", nextWelcome.RootElement.GetProperty("t").GetString());
+        }
+        finally
+        {
+            foreach (var phone in phones) phone.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task New_rooms_past_the_relay_cap_are_refused_but_a_game_still_gets_in()
+    {
+        using var factory = new RelayFactory();
+        using var client = factory.CreateClient();
+        var phones = new List<WebSocket>();
+        try
+        {
+            for (var i = 0; i < 100; i++)
+            {
+                var phone = await factory.Server.CreateWebSocketClient().ConnectAsync(new Uri($"ws://localhost/ws?room={NewRoom()}"), CancellationToken.None);
+                phones.Add(phone);
+                using var welcome = await ReceiveJsonAsync(phone);
+                Assert.Equal("welcome", welcome.RootElement.GetProperty("t").GetString());
+            }
+
+            using (var refused = await factory.Server.CreateWebSocketClient().ConnectAsync(new Uri($"ws://localhost/ws?room={NewRoom()}"), CancellationToken.None))
+                await AssertFullAsync(refused);
+
+            var boothRoom = NewRoom();
+            using var game = await factory.Server.CreateWebSocketClient().ConnectAsync(new Uri($"ws://localhost/ws?room={boothRoom}&role=game"), CancellationToken.None);
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            while (true)
+            {
+                var stats = await client.GetFromJsonAsync<JsonElement>("/stats", timeout.Token);
+                if (stats.EnumerateArray().Any(r => r.GetProperty("room").GetString() == boothRoom && r.GetProperty("online").GetBoolean())) break;
+                await Task.Delay(20, timeout.Token);
+            }
+        }
+        finally
+        {
+            foreach (var phone in phones) phone.Dispose();
+        }
+    }
+
+    [Fact]
     public async Task Dashboard_route_serves_the_dashboard_page()
     {
         using var response = await _client.GetAsync("/dashboard");
@@ -393,7 +481,68 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         return JsonDocument.Parse(buffer.ToArray());
     }
 
+    static async Task AssertFullAsync(WebSocket socket)
+    {
+        using var full = await ReceiveJsonAsync(socket);
+        Assert.Equal("full", full.RootElement.GetProperty("t").GetString());
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+        var closing = await socket.ReceiveAsync(new ArraySegment<byte>(new byte[64]), timeout.Token);
+        Assert.Equal(WebSocketMessageType.Close, closing.MessageType);
+    }
+
+    static async Task<bool> ReceivesWithinAsync(WebSocket socket, TimeSpan wait)
+    {
+        using var timeout = new CancellationTokenSource(wait);
+        try
+        {
+            await socket.ReceiveAsync(new ArraySegment<byte>(new byte[4096]), timeout.Token);
+            return true;
+        }
+        catch (OperationCanceledException) { return false; }
+    }
+
     static string NewRoom() => "R" + Guid.NewGuid().ToString("N")[..7].ToUpperInvariant();
 
     public void Dispose() => _client.Dispose();
+}
+
+public sealed class ConnTests
+{
+    // A phone on dead Wi-Fi: every send hangs until the relay gives up on it.
+    sealed class StuckSocket : WebSocket
+    {
+        WebSocketState _state = WebSocketState.Open;
+        public int SendCalls;
+        public override WebSocketCloseStatus? CloseStatus => null;
+        public override string? CloseStatusDescription => null;
+        public override WebSocketState State => _state;
+        public override string? SubProtocol => null;
+        public override void Abort() => _state = WebSocketState.Aborted;
+        public override Task CloseAsync(WebSocketCloseStatus closeStatus, string? statusDescription, CancellationToken cancellationToken) => Task.CompletedTask;
+        public override Task CloseOutputAsync(WebSocketCloseStatus closeStatus, string? statusDescription, CancellationToken cancellationToken) => Task.CompletedTask;
+        public override void Dispose() { }
+        public override Task<WebSocketReceiveResult> ReceiveAsync(ArraySegment<byte> buffer, CancellationToken cancellationToken) => Task.Delay(Timeout.Infinite, cancellationToken).ContinueWith(_ => new WebSocketReceiveResult(0, WebSocketMessageType.Close, true));
+        public override Task SendAsync(ArraySegment<byte> buffer, WebSocketMessageType messageType, bool endOfMessage, CancellationToken cancellationToken)
+        {
+            Interlocked.Increment(ref SendCalls);
+            return Task.Delay(Timeout.Infinite, cancellationToken);
+        }
+    }
+
+    [Fact]
+    public async Task Post_never_waits_on_a_phone_that_stops_reading()
+    {
+        var socket = new StuckSocket();
+        var conn = new Conn(socket, TimeSpan.FromMilliseconds(200));
+
+        var timer = Stopwatch.StartNew();
+        for (var i = 0; i < 100; i++) conn.Post("""{"t":"state"}""");
+        Assert.True(timer.Elapsed < TimeSpan.FromMilliseconds(100), "Posting must not wait for the phone.");
+
+        var deadline = Stopwatch.StartNew();
+        while (socket.State != WebSocketState.Aborted && deadline.Elapsed < TimeSpan.FromSeconds(2)) await Task.Delay(20);
+        Assert.Equal(WebSocketState.Aborted, socket.State);
+        await Task.Delay(100);
+        Assert.Equal(1, socket.SendCalls);
+    }
 }

@@ -18,6 +18,9 @@ builder.WebHost.UseUrls(Environment.GetEnvironmentVariable("ASPNETCORE_URLS") ??
 var app = builder.Build();
 
 var rooms = new ConcurrentDictionary<string, Room>(StringComparer.OrdinalIgnoreCase);
+// Caps for a public relay. Never per IP: at a booth every phone shares the venue Wi-Fi's one address.
+// ponytail: checked before joining, so a burst of simultaneous joins can overshoot by a few; fine for a soft cap.
+const int MaxPhonesPerRoom = 300, MaxRooms = 100;
 var nextId = 0;
 // Staff PIN for /api/admin: ADMIN_PIN env var, or a fresh 4-digit PIN printed on start.
 var adminPin = Environment.GetEnvironmentVariable("ADMIN_PIN");
@@ -137,10 +140,17 @@ app.Map("/ws", async (HttpContext ctx) =>
     if (!ctx.WebSockets.IsWebSocketRequest) { ctx.Response.StatusCode = 400; return; }
     var code = Clean(ctx.Request.Query["room"], 8).ToUpperInvariant();
     if (code.Length == 0) { ctx.Response.StatusCode = 400; return; }
+    var isGame = ctx.Request.Query["role"] == "game";
+    // A booth screen may always open its room; phones can't create rooms past the cap or crowd a full one.
+    if (!isGame && ((!rooms.ContainsKey(code) && rooms.Count >= MaxRooms) || (rooms.TryGetValue(code, out var known) && known.Phones.Count >= MaxPhonesPerRoom)))
+    {
+        await RefuseFull(ctx);
+        return;
+    }
     var room = rooms.GetOrAdd(code, c => new Room(c));
     var ws = new Conn(await ctx.WebSockets.AcceptWebSocketAsync());
 
-    if (ctx.Request.Query["role"] == "game") await RunGame(room, ws);
+    if (isGame) await RunGame(room, ws);
     else await RunPhone(room, ws, Interlocked.Increment(ref nextId));
 });
 
@@ -154,17 +164,17 @@ async Task RunGame(Room room, Conn ws)
     // Replay current crowd so a restarted game sees phones that joined earlier.
     foreach (var p in room.Phones.Values.Where(p => p.Joined))
         await ws.Send(Stamp("join", p));
-    await Broadcast(room, """{"t":"host_online"}""");
+    Broadcast(room, """{"t":"host_online"}""");
 
     await foreach (var msg in ws.Receive())
     {
         if (msg.Contains("\"run_end\"")) room.Runs++;
-        await Broadcast(room, msg);
+        Broadcast(room, msg);
     }
     if (room.Game == ws)
     {
         room.Game = null;
-        await Broadcast(room, """{"t":"host_offline"}""");
+        Broadcast(room, """{"t":"host_offline"}""");
     }
 }
 
@@ -177,6 +187,7 @@ async Task RunPhone(Room room, Conn ws, int id)
 
     await foreach (var raw in ws.Receive())
     {
+        if (!p.AllowMessage()) continue;
         JsonNode? n;
         try { n = JsonNode.Parse(raw); } catch (JsonException) { continue; }
         var t = n?["t"]?.GetValue<string>();
@@ -233,6 +244,14 @@ static Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider UnityCo
     return p;
 }
 
+// The phone page shows "booth is full" and retries slowly.
+static async Task RefuseFull(HttpContext ctx)
+{
+    using var ws = await ctx.WebSockets.AcceptWebSocketAsync();
+    await ws.SendAsync("{\"t\":\"full\"}"u8.ToArray(), WebSocketMessageType.Text, true, CancellationToken.None);
+    await ws.CloseOutputAsync(WebSocketCloseStatus.EndpointUnavailable, "full", CancellationToken.None);
+}
+
 static string Stamp(string t, Phone p, string extra = "") =>
     $"{{\"t\":\"{t}\",\"id\":{p.Id},\"name\":{JsonSerializer.Serialize(p.Name)},\"team\":\"{p.Team}\"{extra}}}";
 
@@ -241,9 +260,9 @@ static async Task SendGame(Room room, string msg)
     if (room.Game is { } g) await g.Send(msg);
 }
 
-static async Task Broadcast(Room room, string msg)
+static void Broadcast(Room room, string msg)
 {
-    foreach (var p in room.Phones.Values) await p.Ws.Send(msg);
+    foreach (var p in room.Phones.Values) p.Ws.Post(msg);
 }
 
 // Letters, digits, space, - and _ only: names are shown on the booth screen.
@@ -475,29 +494,53 @@ class Phone(int id, Conn ws)
         last = now;
         return true;
     }
-    long _windowStart;
-    int _inWindow;
+    long _gustStart, _msgStart;
+    int _gusts, _msgs;
 
     // ponytail: fixed 8 taps/sec per phone; tune if fast tappers feel throttled.
-    public bool AllowGust()
+    public bool AllowGust() => Allow(ref _gustStart, ref _gusts, 8);
+
+    // Every message type together: extra ones are dropped, never kicked, so an eager thumb loses nothing it needs.
+    public bool AllowMessage() => Allow(ref _msgStart, ref _msgs, 20);
+
+    static bool Allow(ref long windowStart, ref int count, int perSecond)
     {
         var now = Environment.TickCount64;
-        if (now - _windowStart > 1000) { _windowStart = now; _inWindow = 0; }
-        return ++_inWindow <= 8;
+        if (now - windowStart > 1000) { windowStart = now; count = 0; }
+        return ++count <= perSecond;
     }
 }
 
-class Conn(WebSocket ws)
+class Conn(WebSocket ws, TimeSpan? sendTimeout = null)
 {
+    // A phone on bad Wi-Fi may hold this many messages in flight; past that its copies are dropped (the next state frame
+    // follows 250 ms later). A send stuck for longer than the timeout aborts the socket, and its loop cleans up.
+    public const int MaxPending = 32;
+    readonly TimeSpan _sendTimeout = sendTimeout ?? TimeSpan.FromSeconds(5);
     readonly SemaphoreSlim _lock = new(1, 1);
+    int _pending;
 
     public async Task Send(string msg)
     {
         if (ws.State != WebSocketState.Open) return;
         await _lock.WaitAsync();
-        try { await ws.SendAsync(Encoding.UTF8.GetBytes(msg), WebSocketMessageType.Text, true, CancellationToken.None); }
+        try
+        {
+            if (ws.State != WebSocketState.Open) return;
+            using var timeout = new CancellationTokenSource(_sendTimeout);
+            await ws.SendAsync(Encoding.UTF8.GetBytes(msg), WebSocketMessageType.Text, true, timeout.Token);
+        }
+        catch (OperationCanceledException) { ws.Abort(); }
         catch (WebSocketException) { }
+        catch (ObjectDisposedException) { }
         finally { _lock.Release(); }
+    }
+
+    // Fan-out: never wait on one phone, never queue without end.
+    public void Post(string msg)
+    {
+        if (Interlocked.Increment(ref _pending) > MaxPending) { Interlocked.Decrement(ref _pending); return; }
+        _ = Send(msg).ContinueWith(_ => Interlocked.Decrement(ref _pending), TaskScheduler.Default);
     }
 
     public async Task Close()

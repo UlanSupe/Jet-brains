@@ -231,16 +231,18 @@ function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function buzz(p) { if (!reduceMotion) navigator.vibrate?.(p); }
 function toast(s) { $('toast').textContent = s; clearTimeout(toast.t); toast.t = setTimeout(() => $('toast').textContent = '', 1800); }
 
+let full = false;
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone&room=${encodeURIComponent(room)}`);
   ws.onopen = () => { $('joinStatus').textContent = 'Connected · room ' + room; if (joined) send({ t:'join', name, team }); };
-  ws.onclose = () => { $('joinStatus').textContent = 'Reconnecting…'; setTimeout(connect, 1500); };
+  ws.onclose = () => { if (!full) $('joinStatus').textContent = 'Reconnecting…'; setTimeout(connect, full ? 10000 : 1500); };
   ws.onmessage = e => on(JSON.parse(e.data));
 }
 
 function on(m) {
   switch (m.t) {
-    case 'welcome': myId = m.id; if (!m.host) $('joinStatus').textContent = 'Booth screen is offline — you can still join'; break;
+    case 'full': full = true; $('joinStatus').textContent = 'The booth is full — trying again in a moment'; break;
+    case 'welcome': full = false; myId = m.id; if (!m.host) $('joinStatus').textContent = 'Booth screen is offline — you can still join'; break;
     case 'state': {
       const run = m.phase === 'run';
       $('phaseLbl').textContent = run ? 'NOW FLYING' : m.phase === 'results' ? 'JUST LANDED' : 'NEXT FLYER';
