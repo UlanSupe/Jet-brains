@@ -3,6 +3,10 @@
 Real remaining work for UPDRAFT, each sized for one agent session in Rider. Each card says which tool to use, why it
 matters for the judging, the prompt to paste, how to check the result, and what to keep as evidence.
 
+> **How it went:** all four cards ended up done by Junie inside Rider (tests, CI and deploy in commit `23ab2f8`, the
+> booth report inside the first commit); Air and WebStorm, planned
+> below for cards 1 and 4, were not used.
+
 ## How to run a card
 
 1. Open the repo root in **Rider**, then open Junie (or Air). Junie reads [`.junie/guidelines.md`](../.junie/guidelines.md)

@@ -188,14 +188,40 @@ rate-limits taps, stores runs (`relay/data/runs.jsonl`) and serves the web pages
 
 ## JetBrains tools
 
-- **Rider** — the whole C# side: Unity game, editor tooling (scene builder, art importer), tests and the ASP.NET Core relay.
-- **WebStorm** — phone page, flight card (canvas renderer) and booth dashboard.
+- **Rider** — the main IDE: reading and reviewing every change, fixing errors, writing code by hand, and running
+  the builds and tests from its terminal.
+- **Junie** — the agent inside Rider, a second pair of hands on scoped tasks: the relay integration tests
+  (`relay.Tests/`), the CI workflow and Qodana setup, the Docker/Render deploy (commit `23ab2f8`), and the one-day
+  booth report with its board timezone (in `relay/Program.cs` and the dashboard). Its rules live in [.junie/guidelines.md](.junie/guidelines.md), its deploy plan in
+  [.junie/plans/](.junie/plans/), and the task cards it worked from in [docs/JUNIE_TASKS.md](docs/JUNIE_TASKS.md).
 - **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
-- **JetBrains Air + Junie** — agent work is scoped in [docs/JUNIE_TASKS.md](docs/JUNIE_TASKS.md), guided by
-  [.junie/guidelines.md](.junie/guidelines.md), and written up session by session in [docs/AI_WORKFLOW.md](docs/AI_WORKFLOW.md).
-- `.idea` / `.junie` / `.air` folders are committed as evidence.
+- The `.idea` and `.junie` folders are committed as they were used.
+- Outside JetBrains: most of the code was written with Claude Code (as the commit messages say); Rider is where it
+  was reviewed, fixed and run.
+
+## Load test: can a whole queue play at once?
+
+[`tools/load-test.mjs`](tools/load-test.mjs) connects simulated phones and a stand-in game to a relay, in a room of
+their own. Every phone taps GUST 5 times a second for 30 s, one extra phone hammers 22 taps a second, and the game
+pings every phone 4 times a second. Run on 2026-12-06 against the hosted relay (Render free tier, Oregon) from one
+PC; the latencies include the trip there and back.
+
+| Phones | Connected | Gusts sent → reached the game | Tap → game p50 / p95 | Game → phones p50 / p95 | Spammer let through |
+|---|---|---|---|---|---|
+| 1 | 1/1 | 73 → 73 | 253 / 257 ms | 269 / 276 ms | 8.0/s |
+| 50 | 50/50 | 7,350 → 7,350 | 265 / 336 ms | 259 / 319 ms | 7.8/s |
+| 100 | 100/100 | 14,702 → 14,702 | 263 / 329 ms | 249 / 283 ms | 7.9/s |
+
+A hundred phones cost about 10 ms over one: nothing is lost, and the delay is the distance to the host, not the
+load. On a relay running on the booth PC over local Wi-Fi the same test with 50 phones gives 1 ms (p50) and 4 ms
+(p95). The 8-taps-a-second cap holds, so one auto-clicker can't swing a team.
+
+```
+node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
+```
 
 ## Not done yet
 
-Provision the first hosted relay and publish its WebGL release asset ·
-real-crowd balance test.
+A playtest with a real crowd. Balance (team meters, spawn costs, the 75-second run) is tuned with bots and solo
+runs, not yet with a queue of strangers. The load test above shows the relay keeps up with a crowd; it can't
+show whether strangers find the game fun.

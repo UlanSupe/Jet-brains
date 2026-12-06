@@ -6,9 +6,9 @@
 ## The setup
 
 - Solo developer, ~6 weeks, Unity 6 + ASP.NET Core + vanilla web.
-- IDE: **JetBrains Rider** (Unity + .NET), **WebStorm** (phone page, card, dashboard).
-- Agents: **Junie** for scoped tasks inside the IDE, **JetBrains Air** for the multi-step deploy.
-- *(Your call: one honest line on any other AI tools used for the early prototype.)*
+- IDE: **JetBrains Rider**: reviewing changes, fixing errors, writing code by hand, terminal for builds and tests.
+- Agent: **Junie** inside Rider for scoped tasks (relay tests, CI + Qodana, Docker/Render deploy, booth report).
+- Outside JetBrains: most of the code was written with **Claude Code**; Rider is where it was reviewed, fixed and run.
 
 ## How I work with an agent
 
