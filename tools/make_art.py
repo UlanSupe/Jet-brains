@@ -10,7 +10,7 @@ import random
 
 from PIL import Image, ImageChops, ImageDraw, ImageFilter, ImageFont
 
-OUT = os.path.join(os.path.dirname(__file__), "..", "Updraft", "Assets", "Updraft", "Resources", "Art")
+OUT = os.environ.get("UPDRAFT_ART_OUT") or os.path.join(os.path.dirname(__file__), "..", "Updraft", "Assets", "Updraft", "Resources", "Art")
 SS = 4  # supersampling factor
 
 # Palette (matches Tuning.cs)
@@ -94,9 +94,19 @@ def shrink(m, px):
     return m.filter(ImageFilter.MinFilter(px * 2 + 1)) if px > 0 else m
 
 
-def save(img, name, w, h):
+def save(img, name, w, h, fade=0):
+    """fade: px at the output size over which alpha ramps to 0 at the border, so a wide glow never ends in a hard
+    rectangle on screen."""
     os.makedirs(OUT, exist_ok=True)
-    img.resize((w, h), Image.LANCZOS).save(os.path.join(OUT, name + ".png"))
+    out = img.resize((w, h), Image.LANCZOS)
+    if fade:
+        ramp = Image.new("L", (w, h), 0)
+        px = ramp.load()
+        for y in range(h):
+            for x in range(w):
+                px[x, y] = int(255 * min(1, min(x, y, w - 1 - x, h - 1 - y) / fade))
+        out.putalpha(ImageChops.multiply(out.getchannel("A"), ramp))
+    out.save(os.path.join(OUT, name + ".png"))
     print("  ", name)
 
 
@@ -108,59 +118,81 @@ def bezier(p0, p1, p2, n=24):
 # ---------------------------------------------------------------- sprites
 
 def flyer(frame):
-    """The Wisp: a little sky spirit with swept wings. frame 0=wings up, 1=mid, 2=down."""
+    """The Wisp: a little sky spirit with three-feather wings. frame 0=wings up, 1=mid, 2=down.
+
+    The body stays near-white because skins tint it by multiplication; contrast comes from shape and shading:
+    scalloped wings, a cool shadow on the lower right, a bright top-left rim, big eyes.
+    """
     W = H = 256
     img = canvas(W, H)
     s = SS
-    wing_lift = [-34, -6, 22][frame]
+    lift = [-34, -6, 22][frame]
+    halo = (175, 232, 255)  # pale glow: stays true under every skin tint
 
-    def wing(d, sx, sc):
-        # leaf-shaped wing from the shoulder outward, tip raised/lowered by frame
-        root = (128 * sc, 118 * sc)
-        tip = ((128 + 104 * sx) * sc, (126 + wing_lift) * sc)
-        top = bezier(root, ((128 + 60 * sx) * sc, (70 + wing_lift * 0.6) * sc), tip)
-        bot = bezier(tip, ((128 + 64 * sx) * sc, (168 + wing_lift * 0.4) * sc), ((128 + 8 * sx) * sc, 160 * sc))
-        d.polygon(top + bot, fill=255)
+    def feather_lobe(d, sc, sx, k):
+        # three overlapping teardrops fanning out from the shoulder; k=0 is the longest, top one
+        root = (128 + 10 * sx, 122)
+        reach = [106, 96, 80][k]
+        drop = [0, 26, 50][k]
+        tip = (128 + reach * sx, 122 + lift * (1 - k * 0.25) + drop)
+        mid = ((root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2)
+        nx, ny = -(tip[1] - root[1]), tip[0] - root[0]
+        n = math.hypot(nx, ny) or 1
+        w = [30, 30, 28][k]
+        c1 = (mid[0] + nx / n * w, mid[1] + ny / n * w)
+        c2 = (mid[0] - nx / n * w, mid[1] - ny / n * w)
+        pts = bezier(root, c1, tip) + bezier(tip, c2, root)
+        d.polygon([(x * sc, y * sc) for x, y in pts], fill=255)
 
     for sx in (-1, 1):
-        wm = mask(W, H, lambda d, sc: wing(d, sx, sc))
-        glow(img, wm, CYAN, 7, 0.9)
-        g = Image.new("RGBA", img.size)
-        g.alpha_composite(rgrad(img.size, (128 * s, 120 * s), 120 * s, (235, 252, 255), (120, 200, 255)))
-        paint(img, wm, g, 0.92)
-        # leading edge highlight
-        edge = ImageChops.subtract(wm, shrink(wm, 3 * s // 2))
-        paint(img, ImageChops.multiply(edge, vgrad(img.size, (255,) * 3, (60,) * 3).getchannel("R")), WHITE, 0.9)
-        # feather lines
-        fm = mask(W, H, lambda d, sc: [d.line([(128 + 20 * sx) * sc, 132 * sc, (128 + (60 + 18 * k) * sx) * sc, (140 + wing_lift * 0.5 + k * 6) * sc],
-                                              fill=255, width=2 * sc) for k in range(3)])
-        paint(img, ImageChops.multiply(fm, wm), CYAN_DEEP, 0.35)
+        for k in (2, 1, 0):  # back to front
+            lm = mask(W, H, lambda d, sc: feather_lobe(d, sc, sx, k))
+            glow(img, lm, halo, 6, 0.7)
+            shade = [(196, 222, 255), (222, 238, 255), (248, 252, 255)][k]
+            paint(img, lm, vgrad(img.size, WHITE, shade), 0.97)
+            edge = ImageChops.subtract(lm, shrink(lm, 2 * s))
+            low = ImageChops.subtract(lm, ImageChops.offset(lm, -3 * s * sx, -4 * s))
+            paint(img, blur(low, 1.2), (70, 120, 200), 0.55)
+            paint(img, blur(edge, 0.8), (90, 140, 215), 0.35)
+            hi = ImageChops.subtract(lm, ImageChops.offset(lm, 2 * s * sx, 3 * s))
+            paint(img, blur(hi, 0.8), WHITE, 0.9)
 
     def body(d, sc):
-        d.ellipse([92 * sc, 64 * sc, 164 * sc, 136 * sc], fill=255)
-        d.polygon(bezier((94 * sc, 108 * sc), (104 * sc, 170 * sc), (128 * sc, 214 * sc)) +
-                  bezier((128 * sc, 214 * sc), (152 * sc, 170 * sc), (162 * sc, 108 * sc)), fill=255)
+        d.ellipse([88 * sc, 56 * sc, 168 * sc, 136 * sc], fill=255)
+        d.polygon(bezier((92 * sc, 110 * sc), (104 * sc, 168 * sc), (128 * sc, 206 * sc)) +
+                  bezier((128 * sc, 206 * sc), (152 * sc, 168 * sc), (164 * sc, 110 * sc)), fill=255)
+
+    # tail: one flame tongue with a bright core
+    tm = mask(W, H, lambda d, sc: d.polygon([(x * sc, y * sc) for x, y in bezier((112, 184), (128, 256), (144, 184))], fill=255))
+    glow(img, tm, halo, 7, 1.0)
+    paint(img, tm, vgrad(img.size, WHITE, (160, 215, 255)), 0.9)
+    core = mask(W, H, lambda d, sc: d.polygon([(x * sc, y * sc) for x, y in bezier((122, 186), (128, 230), (134, 186))], fill=255))
+    paint(img, blur(core, 1.5), WHITE, 0.95)
 
     bm = mask(W, H, body)
-    glow(img, bm, CYAN, 16, 1.2)
-    paint(img, bm, rgrad(img.size, (116 * s, 88 * s), 110 * s, (255, 255, 255), (150, 225, 255)))
-    # rim light on the right, shade on the lower left
-    rim = ImageChops.subtract(bm, ImageChops.offset(bm, -5 * s, 3 * s))
-    paint(img, blur(rim, 1), CYAN, 0.9)
-    shade = ImageChops.subtract(bm, ImageChops.offset(bm, 6 * s, -6 * s))
-    paint(img, blur(shade, 3), (80, 150, 230), 0.35)
-    # tail flame
-    tm = mask(W, H, lambda d, sc: d.polygon(bezier((116 * sc, 190 * sc), (128 * sc, 250 * sc), (140 * sc, 190 * sc)), fill=255))
-    glow(img, tm, CYAN, 6, 1.0)
-    paint(img, tm, vgrad(img.size, (255, 255, 255), CYAN), 0.85)
-    # face: two eyes with highlights, tiny cheeks
-    for ex in (114, 142):
-        em = mask(W, H, lambda d, sc: d.ellipse([(ex - 7) * sc, 92 * sc, (ex + 7) * sc, 110 * sc], fill=255))
+    glow(img, bm, halo, 16, 1.25)
+    paint(img, bm, rgrad(img.size, (112 * s, 82 * s), 120 * s, (255, 255, 255), (214, 236, 255)))
+    shade = ImageChops.subtract(bm, ImageChops.offset(bm, -9 * s, -9 * s))
+    paint(img, blur(shade, 3), (60, 110, 195), 0.55)
+    edge = ImageChops.subtract(bm, shrink(bm, 2 * s))
+    paint(img, blur(edge, 0.8), (80, 130, 210), 0.4)
+    rim = ImageChops.subtract(bm, ImageChops.offset(bm, 4 * s, 5 * s))
+    paint(img, blur(rim, 1), WHITE, 1.0)
+    # specular gleam on the head
+    gm = mask(W, H, lambda d, sc: d.ellipse([100 * sc, 66 * sc, 120 * sc, 80 * sc], fill=255))
+    paint(img, blur(gm, 2), WHITE, 0.9)
+
+    # face: big eyes with two catchlights, pink cheeks, a small smile
+    for ex in (113, 143):
+        em = mask(W, H, lambda d, sc: d.ellipse([(ex - 9) * sc, 86 * sc, (ex + 9) * sc, 110 * sc], fill=255))
         paint(img, em, NAVY)
-        hm = mask(W, H, lambda d, sc: d.ellipse([(ex - 3) * sc, 95 * sc, (ex + 2) * sc, 100 * sc], fill=255))
-        paint(img, hm, WHITE)
-        cm = mask(W, H, lambda d, sc: d.ellipse([(ex - 8) * sc, 112 * sc, (ex + 4) * sc, 118 * sc], fill=255))
-        paint(img, blur(cm, 1.5), (255, 150, 200), 0.55)
+        for hx, hy, r in ((-3, 92, 4), (3, 103, 1.8)):
+            hm = mask(W, H, lambda d, sc: d.ellipse([(ex + hx - r) * sc, (hy - r) * sc, (ex + hx + r) * sc, (hy + r) * sc], fill=255))
+            paint(img, hm, WHITE)
+        cm = mask(W, H, lambda d, sc: d.ellipse([(ex - 10) * sc, 112 * sc, (ex + 6) * sc, 120 * sc], fill=255))
+        paint(img, blur(cm, 1.6), (255, 120, 180), 0.6)
+    sm = mask(W, H, lambda d, sc: d.arc([121 * sc, 108 * sc, 135 * sc, 120 * sc], 20, 160, fill=255, width=3 * sc))
+    paint(img, sm, NAVY, 0.85)
     save(img, f"flyer_{frame}", W, H)
 
 
@@ -230,7 +262,7 @@ def storm_cloud():
         bm = mask(W, H, lambda d, sc: d.line([(x * sc, y * sc) for x, y in bolt], fill=255, width=5 * sc, joint="curve"))
         glow(img, bm, (255, 240, 150), 5, 1.4)
         paint(img, bm, (255, 252, 220))
-    save(img, "storm_cloud", W, H)
+    save(img, "storm_cloud", W, H, fade=10)
 
 
 def puff(i):
@@ -472,7 +504,7 @@ def twister():
         x, y, r = rnd.uniform(40, 216), rnd.uniform(30, 300), rnd.uniform(3, 7)
         dm = mask(W, H, lambda d, sc: d.ellipse([(x - r) * sc, (y - r) * sc, (x + r) * sc, (y + r) * sc], fill=255))
         paint(img, dm, (255, 240, 170) if rnd.random() < 0.3 else (90, 70, 140), 0.9)
-    save(img, "twister", W, H)
+    save(img, "twister", W, H, fade=10)
 
 
 def reaction(name, draw_fn, c1, c2, features=None):
@@ -485,7 +517,7 @@ def reaction(name, draw_fn, c1, c2, features=None):
     paint(img, blur(top, 2), WHITE, 0.5)
     if features:
         paint(img, mask(W, H, features), NAVY)
-    save(img, "react_" + name, W, H)
+    save(img, "react_" + name, W, H, fade=6)
 
 
 def reactions():
@@ -528,7 +560,7 @@ def feather():
     left = bezier((64, 18), (8, 90), (52, 232))
     right = bezier((52, 232), (122, 120), (64, 18))
     vm = mask(W, H, lambda d, sc: d.polygon([(x * sc, y * sc) for x, y in left + right], fill=255))
-    glow(img, vm, GOLD, 16, 1.1)
+    glow(img, vm, GOLD, 13, 1.3)
     paint(img, vm, vgrad(img.size, (255, 240, 170), GOLD_DEEP))
     # barbs: thin darker notches across the vane
     for k in range(9):
@@ -542,6 +574,13 @@ def feather():
     paint(img, sm, (255, 250, 220))
     rim = ImageChops.subtract(vm, ImageChops.offset(vm, 4 * SS, 4 * SS))
     paint(img, blur(rim, 1.5), WHITE, 0.6)
+    # a glossy stripe down the left vane and a twinkle at the tip, so it reads as treasure at a glance
+    gloss = mask(W, H, lambda d, sc: d.line([(x * sc, y * sc) for x, y in bezier((56, 40), (30, 100), (46, 190))], fill=255, width=6 * sc))
+    paint(img, ImageChops.multiply(blur(gloss, 2), vm), WHITE, 0.7)
+    tw = mask(W, H, lambda d, sc: d.polygon([(x * sc, y * sc) for x, y in
+              [(80, 8), (84, 22), (98, 26), (84, 30), (80, 44), (76, 30), (62, 26), (76, 22)]], fill=255))
+    glow(img, tw, (255, 240, 180), 5, 1.4)
+    paint(img, tw, WHITE)
     save(img, "feather", W, H)
 
 
