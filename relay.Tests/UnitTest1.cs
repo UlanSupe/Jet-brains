@@ -24,6 +24,7 @@ public sealed class RelayFactory : WebApplicationFactory<global::Program>
         Directory.CreateDirectory(_contentRoot);
         CopyStaticFiles();
         Environment.SetEnvironmentVariable("ADMIN_PIN", AdminPin);
+        Environment.SetEnvironmentVariable("UPDRAFT_MAX_CLIMB", "1000000000");   // tests fly in microseconds
     }
 
     protected override void ConfigureWebHost(IWebHostBuilder builder) => builder.UseContentRoot(_contentRoot);
@@ -111,6 +112,48 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         Assert.Equal("image/png", qr.Content.Headers.ContentType?.MediaType);
         var png = await qr.Content.ReadAsByteArrayAsync();
         Assert.True(png.AsSpan(0, 8).SequenceEqual(new byte[] { 137, 80, 78, 71, 13, 10, 26, 10 }));
+    }
+
+    [Fact]
+    public async Task Card_plays_reach_the_game_checked_clamped_and_stamped()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        using var phone = await ConnectPhoneAsync(room);
+        using var welcome = await ReceiveJsonAsync(phone);
+        await SendJsonAsync(phone, new { t = "join", name = "Nova", team = "tail" });
+        using var joined = await ReceiveJsonAsync(game);
+
+        await SendJsonAsync(phone, new { t = "play", card = "squall", x = 1.0, y = 9.0 });   // a Storm card from a Tailwind phone
+        await SendJsonAsync(phone, new { t = "play", card = "nuke", x = 1.0, y = 9.0 });
+        await Task.Delay(260);
+        await SendJsonAsync(phone, new { t = "play", card = "thermal", x = 99.0, y = 9.04 });
+
+        using var play = await ReceiveJsonAsync(game);
+        var root = play.RootElement;
+        Assert.Equal("play", root.GetProperty("t").GetString());
+        Assert.Equal("Nova", root.GetProperty("name").GetString());
+        Assert.Equal("thermal", root.GetProperty("card").GetString());
+        Assert.Equal(80, root.GetProperty("x").GetInt32());   // tenths, clamped to the playfield
+        Assert.Equal(90, root.GetProperty("y").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_game_message_for_one_phone_reaches_only_that_phone()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        using var first = await ConnectPhoneAsync(room);
+        using var firstWelcome = await ReceiveJsonAsync(first);
+        using var second = await ConnectPhoneAsync(room);
+        using var secondWelcome = await ReceiveJsonAsync(second);
+        var id = firstWelcome.RootElement.GetProperty("id").GetInt32();
+
+        await SendJsonAsync(game, new { t = "you", id, e = 7, pts = 15, ok = true });
+        using var mine = await ReceiveJsonAsync(first);
+        Assert.Equal("you", mine.RootElement.GetProperty("t").GetString());
+        Assert.Equal(15, mine.RootElement.GetProperty("pts").GetInt32());
+        Assert.False(await ReceivesWithinAsync(second, TimeSpan.FromMilliseconds(300)), "Another phone's message must not be broadcast.");
     }
 
     [Fact]
@@ -253,11 +296,12 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         }
 
         var run = new { room, name = "Pilot", day = "2030-01-01", score = 420, meters = 123, layer = 1 };
-        using var forbidden = await _client.PostAsJsonAsync("/api/run", run);
+        using var forbidden = await PostRunAsync(run);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
 
         using var liveGame = await ConnectGameAsync(room);
-        using var accepted = await _client.PostAsJsonAsync("/api/run", run);
+        await FlyAsync(liveGame, room, 123);
+        using var accepted = await PostRunAsync(run);
         Assert.Equal(HttpStatusCode.OK, accepted.StatusCode);
 
         using var acceptedBody = await JsonDocument.ParseAsync(await accepted.Content.ReadAsStreamAsync());
@@ -270,6 +314,95 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         Assert.Equal(id, storedBody.RootElement.GetProperty("id").GetString());
         Assert.Equal("Pilot", storedBody.RootElement.GetProperty("name").GetString());
         Assert.True(File.Exists(_factory.RunStorePath));
+    }
+
+    [Fact]
+    public async Task Only_a_flight_the_relay_watched_live_can_post_its_score_once()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        var run = new { room, name = "Ace", score = 1200, meters = 900, layer = 2 };
+
+        using (var unwatched = await PostRunAsync(run))
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, unwatched.StatusCode);
+
+        await FlyAsync(game, room, 400);
+        using (var higher = await PostRunAsync(run))
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, higher.StatusCode);   // claims more than the flight reached
+
+        await FlyAsync(game, room, 900);
+        using (var real = await PostRunAsync(run))
+            Assert.Equal(HttpStatusCode.OK, real.StatusCode);
+        using (var again = await PostRunAsync(run))
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, again.StatusCode);   // one card per flight
+
+        // Someone else posting for this booth's flight, without the token the relay gave the booth screen.
+        await FlyAsync(game, room, 900);
+        var stolen = _token;
+        _token = "0123456789ABCDEF0123456789ABCDEF";
+        using (var thief = await PostRunAsync(new { room, name = "Thief", score = 1200, meters = 900, layer = 2 }))
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, thief.StatusCode);
+        _token = stolen;
+        using (var owner = await PostRunAsync(run))
+            Assert.Equal(HttpStatusCode.OK, owner.StatusCode);
+
+        // A flight that reports more at the end than it ever showed while flying.
+        await FlyAsync(game, room, 100, landAt: 5400);
+        using (var jump = await PostRunAsync(new { room, name = "Ace", score = 7000, meters = 5400, layer = 9, summit = true }))
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, jump.StatusCode);
+    }
+
+    [Fact]
+    public async Task A_flight_that_climbs_faster_than_the_wisp_can_fly_is_refused()
+    {
+        var old = Environment.GetEnvironmentVariable("UPDRAFT_MAX_CLIMB");
+        Environment.SetEnvironmentVariable("UPDRAFT_MAX_CLIMB", "250");
+        try
+        {
+            var room = NewRoom();
+            using var game = await ConnectGameAsync(room);
+            await FlyAsync(game, room, 5400);   // the whole sky in a few milliseconds
+            using var forged = await PostRunAsync(new { room, name = "Bot", score = 7000, meters = 5400, layer = 9, summit = true });
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, forged.StatusCode);
+
+            await FlyAsync(game, room, 200);   // a slow start is fine
+            using var real = await PostRunAsync(new { room, name = "Bot", score = 250, meters = 200, layer = 1 });
+            Assert.Equal(HttpStatusCode.OK, real.StatusCode);
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable("UPDRAFT_MAX_CLIMB", old);
+        }
+    }
+
+    [Fact]
+    public async Task A_phone_that_reconnects_keeps_its_id_even_before_its_old_socket_closes()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        var key = Guid.NewGuid().ToString("N");
+        using var phone = await ConnectPhoneAsync(room, key);
+        using var welcome = await ReceiveJsonAsync(phone);
+        var id = welcome.RootElement.GetProperty("id").GetInt32();
+        await SendJsonAsync(phone, new { t = "join", name = "Tunnel", team = "storm" });
+        using (var joined = await ReceiveJsonAsync(game)) Assert.Equal(id, joined.RootElement.GetProperty("id").GetInt32());
+
+        // The phone comes back while its old socket still looks open, then the old one finally drops.
+        using var back = await ConnectPhoneAsync(room, key);
+        using var again = await ReceiveJsonAsync(back);
+        Assert.Equal(id, again.RootElement.GetProperty("id").GetInt32());
+        await phone.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "old socket", CancellationToken.None);
+        await SendJsonAsync(back, new { t = "join", name = "Tunnel", team = "storm" });
+        using (var rejoined = await ReceiveJsonAsync(game))
+        {
+            Assert.Equal("join", rejoined.RootElement.GetProperty("t").GetString());   // no "leave" for the live phone
+            Assert.Equal(id, rejoined.RootElement.GetProperty("id").GetInt32());
+        }
+        await WaitForRoomAsync(room, r => r.GetProperty("phonesNow").GetInt32() == 1);
+
+        using var stranger = await ConnectPhoneAsync(room, Guid.NewGuid().ToString("N"));
+        using var other = await ReceiveJsonAsync(stranger);
+        Assert.NotEqual(id, other.RootElement.GetProperty("id").GetInt32());
     }
 
     [Fact]
@@ -303,14 +436,15 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
             new { room, name = "Text", score = "lots", meters = 100, layer = 1 },
             new { room, name = "Minus", score = -5, meters = 100, layer = 1 }
         ];
+        await FlyAsync(game, room, 5400);
         foreach (var run in impossible)
         {
-            using var refused = await _client.PostAsJsonAsync("/api/run", run);
+            using var refused = await PostRunAsync(run);
             Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
         }
 
         // A summit flight on Storm Season with a big style haul is still a real flight.
-        using var summit = await _client.PostAsJsonAsync("/api/run", new { room, name = "Ace", score = 6750 + 4200 + 3000, meters = 5400, layer = 9, summit = true, style = 4200 });
+        using var summit = await PostRunAsync(new { room, name = "Ace", score = 6750 + 4200 + 3000, meters = 5400, layer = 9, summit = true, style = 4200 });
         Assert.Equal(HttpStatusCode.OK, summit.StatusCode);
     }
 
@@ -343,7 +477,8 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         };
         foreach (var flight in flights)
         {
-            using var saved = await _client.PostAsJsonAsync("/api/run", flight);
+            await FlyAsync(game, room, (int)flight.GetType().GetProperty("meters")!.GetValue(flight)!);
+            using var saved = await PostRunAsync(flight);
             Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
         }
 
@@ -423,7 +558,8 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
             var room = NewRoom();
             using var game = await ConnectGameAsync(room);
             var day = BoardDay.For(DateTimeOffset.UtcNow, timeZoneId);
-            using var saved = await _client.PostAsJsonAsync("/api/run", new { room, name = "Timezone", day, score = 50 });
+            await FlyAsync(game, room, 0);
+            using var saved = await PostRunAsync(new { room, name = "Timezone", day, score = 50 });
             Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
 
             using var top = await _client.GetAsync($"/api/top?room={room}");
@@ -443,7 +579,8 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         // The game stamps runs with the booth PC's local date, which can differ from the relay's TZ day.
         var room = NewRoom();
         using var game = await ConnectGameAsync(room);
-        using var saved = await _client.PostAsJsonAsync("/api/run", new { room, name = "Evening", day = "2030-06-01", score = 70 });
+        await FlyAsync(game, room, 0);
+        using var saved = await PostRunAsync(new { room, name = "Evening", day = "2030-06-01", score = 70 });
         Assert.Equal(HttpStatusCode.OK, saved.StatusCode);
 
         using var top = await _client.GetAsync($"/api/top?room={room}&day=2030-06-01");
@@ -475,6 +612,36 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
 
     async Task<WebSocket> ConnectGameAsync(string room) =>
         await _factory.Server.CreateWebSocketClient().ConnectAsync(new Uri($"ws://localhost/ws?room={room}&role=game"), CancellationToken.None);
+
+    string _token = "";
+
+    // The game's side of one flight, as the relay sees it: take-off (the relay answers with the flight's token),
+    // a climb, landing. Later PostRunAsync calls carry that token, as the game does.
+    async Task FlyAsync(WebSocket game, string room, int meters, int? landAt = null)
+    {
+        var before = (await WaitForRoomAsync(room, _ => true)).GetProperty("runs").GetInt32();
+        await SendJsonAsync(game, new { t = "run_start", player = "Test" });
+        while (true)
+        {
+            using var m = await ReceiveJsonAsync(game);
+            if (m.RootElement.GetProperty("t").GetString() != "flight") continue;
+            _token = m.RootElement.GetProperty("token").GetString()!;
+            break;
+        }
+        await SendJsonAsync(game, new { t = "state", phase = "run", alt = meters });
+        await SendJsonAsync(game, new { t = "run_end", verdict = "tail", player = "Test", alt = landAt ?? meters });
+        await WaitForRoomAsync(room, r => r.GetProperty("runs").GetInt32() > before);
+    }
+
+    Task<HttpResponseMessage> PostRunAsync(object run)
+    {
+        var body = JsonSerializer.SerializeToNode(run)!.AsObject();
+        body["token"] = _token;
+        return _client.PostAsJsonAsync("/api/run", body);
+    }
+
+    async Task<WebSocket> ConnectPhoneAsync(string room, string key) =>
+        await _factory.Server.CreateWebSocketClient().ConnectAsync(new Uri($"ws://localhost/ws?room={room}&key={key}"), CancellationToken.None);
 
     async Task<WebSocket> ConnectPhoneAsync(string room) =>
         await _factory.Server.CreateWebSocketClient().ConnectAsync(new Uri($"ws://localhost/ws?room={room}"), CancellationToken.None);

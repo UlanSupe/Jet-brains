@@ -141,12 +141,17 @@ export const Pop: React.FC<{ at: number; children: React.ReactNode; style?: Reac
       transform: `scale(${interpolate(p, [0, 1], [from, 1])})`, ...style }}>{children}</div>;
   };
 
-export const Phone: React.FC<{ src: string; width?: number; style?: React.CSSProperties; children?: React.ReactNode }> =
-  ({ src, width = 380, style, children }) => (
+// A phone. `src` is a still; `at` instead plays that phone's recorded screen from that second of the booth footage
+// (footage/phone-<team>.mp4 is captured frame for frame against gameplay.mp4, so the two stay in sync).
+export const Phone: React.FC<{ src?: string; at?: number; team?: 'tail' | 'storm'; rate?: number; width?: number; style?: React.CSSProperties; children?: React.ReactNode }> =
+  ({ src, at, team = 'storm', rate = 1, width = 380, style, children }) => (
     <div style={{ position: 'absolute', width, height: width * 2.165, borderRadius: width * 0.15, background: '#04050d',
       padding: width * 0.032, boxShadow: `0 50px 140px rgba(0,0,0,.6), 0 0 0 2px rgba(255,255,255,.14), 0 0 90px ${C.cyan}2a`, ...style }}>
       <div style={{ position: 'relative', width: '100%', height: '100%', borderRadius: width * 0.12, overflow: 'hidden' }}>
-        <Img src={staticFile(src)} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
+        {at !== undefined
+          ? <OffthreadVideo src={staticFile(`footage/phone-${team}.mp4`)} trimBefore={Math.round(at * 30)} playbackRate={rate} muted
+              style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />
+          : <Img src={staticFile(src ?? '')} style={{ width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' }} />}
         {children}
       </div>
       <div style={{ position: 'absolute', top: width * 0.06, left: '50%', width: width * 0.28, height: width * 0.075,

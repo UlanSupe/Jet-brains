@@ -31,7 +31,16 @@ namespace Updraft
 
         public const float FinalSeconds = 10f;   // Final Gust: the crowd's taps push the flyer directly
         public const float FinalMaxLift = 9f;
-        public const int SpecialCharge = 25;     // gusts a phone needs before its Jet Stream / Twister unlocks
+        public const int SpecialPoints = 25;     // wind points a phone earns this flight before its Jet Stream / Twister unlocks
+
+        // THE LINE KNOWS: every phone holds a hand of cards and plays them onto the sky ahead of the flyer.
+        public const float EnergyMax = 10, EnergyStart = 5, EnergyRegen = 0.8f;   // per phone, per second
+        public const float PlayMinAhead = 4.5f, PlayMaxAhead = 17f;              // where cards may land above the flyer
+        public const float PlayHalfWidth = 7.5f, PlaySpacing = 2.2f;
+        public const float SkyBelow = 4f, SkyAbove = 24f;                         // the slice of sky the phones see
+        // Live cards a team may hold at once: a big team can't carpet the sky.
+        // ponytail: tuned against the autopilot and the crowd sim (3 phones a side); retune after a real booth test.
+        public static int TeamCap(int members) => Mathf.Min(6, 2 + members / 2);
 
         // Tailwind wins the crowd bet if the flyer passes half the sky.
         public const float ParY = SummitY * 0.5f;

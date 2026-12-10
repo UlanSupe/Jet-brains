@@ -10,8 +10,11 @@ namespace Updraft
     // and the camera-attached sky rig (gradient, stars, aurora, per-layer weather, speed lines).
     public class World : MonoBehaviour
     {
-        class Ring { public Transform T; public Vector2 P; public bool Gold; public bool Alive = true; }
-        class Cloud { public Transform T; public Vector2 Home; public Vector2 P; public float R, Phase, Amp; public bool Homing, Near, Touched, Rewarded; public bool Alive = true; }
+        // Owner: the phone that played the card (0 = the sky's own). A Fake ring is a Storm mirage.
+        class Ring { public Transform T; public Vector2 P; public bool Gold, Fake, Revealed; public int Owner; public string By; public bool Alive = true; }
+        class Cloud { public Transform T; public Vector2 Home; public Vector2 P; public float R, Phase, Amp; public bool Homing, Near, Touched, Rewarded; public int Owner; public bool Alive = true; }
+        // A card only the phones can see: a Tailwind updraft (Up) or a Storm squall. Shimmers when the flyer is close.
+        class Secret { public Transform T; public SpriteRenderer Shimmer; public Vector2 P; public bool Up, Revealed; public int Owner; public string By; public bool Alive = true; }
         class Twister { public Transform T; public SpriteRenderer Sr; public Vector2 P; public float Dir, Life; public bool Struck; }
         class Strike { public float X, Warn, Flash; public SpriteRenderer Warning, Bolt; public bool Fired; }
         class Decor { public Transform T; public float BaseY, K; }
@@ -24,6 +27,9 @@ namespace Updraft
         public event Action<Vector2> CloseCall;    // skimmed past a storm cloud or a lightning bolt untouched
         public event Action<Vector2> TwisterHit;
         public event Action<Vector2> FeatherTaken;
+        public event Action<int, string, Vector2> CardHit;          // owner, card, pos: a crowd card did its job
+        public event Action<Vector2, bool, string> SecretHit;       // pos, updraft?, by
+        public event Action<Vector2, string> MirageHit;             // pos, by
 
         public Sprite RingSprite, CloudSprite;   // optional inspector overrides
 
@@ -32,6 +38,7 @@ namespace Updraft
         readonly List<Strike> _strikes = new();
         readonly List<Decor> _decor = new();
         readonly List<Twister> _twisters = new();
+        readonly List<Secret> _secrets = new();
         int _seed, _generated, _layer;
         float _time, _naturalStrike, _headwind;
         Random _fxRng = new(1);
@@ -52,7 +59,7 @@ namespace Updraft
         public void ResetSky(int seed)
         {
             foreach (Transform c in transform) Destroy(c.gameObject);
-            _rings.Clear(); _clouds.Clear(); _strikes.Clear(); _decor.Clear(); _twisters.Clear();
+            _rings.Clear(); _clouds.Clear(); _strikes.Clear(); _decor.Clear(); _twisters.Clear(); _secrets.Clear();
             ExtraLift = 0;
             _feather = null;
             _seed = seed; _generated = 0; _layer = 1; _time = 0; _naturalStrike = 6; _headwind = 0;
@@ -88,6 +95,14 @@ namespace Updraft
                     c.Touched = true;
                     player.Hit(Tuning.StunSeconds, 6, 1);
                     CloudHit?.Invoke(pp);
+                    // A crowd card strikes once and bursts, so a few clouds can't pin the flyer in place.
+                    if (c.Owner > 0)
+                    {
+                        c.Alive = false;
+                        c.T.gameObject.SetActive(false);
+                        CardHit?.Invoke(c.Owner, Cards.Cloud, pp);
+                        continue;
+                    }
                 }
                 // Close call: climb past a storm cloud with it right beside you, without touching it.
                 if (dist < c.R * 1.3f) c.Near = true;
@@ -98,13 +113,42 @@ namespace Updraft
             {
                 if (!r.Alive) continue;
                 r.T.localScale = Vector3.one * (2.3f + Mathf.Sin(_time * 4 + r.P.y) * 0.08f);
-                if (player && (pp - r.P).magnitude < 1.3f)
+                if (player && (pp - r.P).magnitude < 1.3f && !(r.Fake && r.Revealed))   // a flared mirage is harmless
                 {
                     r.Alive = false;
                     r.T.gameObject.SetActive(false);
+                    if (r.Fake)
+                    {
+                        player.Hit(Tuning.StunSeconds, 6, 1);
+                        MirageHit?.Invoke(r.P, r.By);
+                        CardHit?.Invoke(r.Owner, Cards.Mirage, r.P);
+                        continue;
+                    }
                     player.Boost();
                     RingTaken?.Invoke(r.P, r.Gold, r.T.name);
+                    if (r.Owner > 0) CardHit?.Invoke(r.Owner, Cards.Thermal, r.P);
                 }
+            }
+
+            foreach (var s in _secrets)
+            {
+                if (!s.Alive) continue;
+                var d = player ? (pp - s.P).magnitude : 99;
+                // Squall and updraft shimmer alike: a sharp flyer gets a hint, never the answer.
+                if (!s.Revealed)
+                {
+                    s.Shimmer.color = new Color(1, 1, 1, Mathf.InverseLerp(4.5f, 1.8f, d) * (0.4f + 0.2f * Mathf.Sin(_time * 9 + s.P.x)));
+                    s.Shimmer.transform.localScale = Vector3.one * (2.2f + Mathf.Sin(_time * 5 + s.P.y) * 0.25f);
+                }
+                else s.T.localScale = Vector3.one * (1 + Mathf.Sin(_time * 4 + s.P.y) * 0.05f);
+                if (d < 4f && player) player.Wary();
+                if (d > 1.5f) continue;
+                s.Alive = false;
+                s.T.gameObject.SetActive(false);
+                if (s.Up) player.Boost(Tuning.RingBoost * 1.45f);
+                else player.Hit(1f, 7, 1);
+                SecretHit?.Invoke(s.P, s.Up, s.By);
+                CardHit?.Invoke(s.Owner, s.Up ? Cards.Updraft : Cards.Squall, s.P);
             }
 
             if (_feather)
@@ -177,6 +221,7 @@ namespace Updraft
             }
 
             _rings.RemoveAll(r => Cull(r.T, r.P.y, focusY));
+            _secrets.RemoveAll(s => Cull(s.T, s.P.y, focusY));
             _clouds.RemoveAll(c => Cull(c.T, c.P.y, focusY));
         }
 
@@ -245,15 +290,102 @@ namespace Updraft
             t.transform.position = new Vector3(0, y + 0.8f, 0);
         }
 
-        public void AddRing(Vector2 p, bool gold, string by)
+        public void AddRing(Vector2 p, bool gold, string by, int owner = 0)
         {
             var sr = Art.Spr(by ?? "", transform, RingSprite ? RingSprite : gold ? Art.GoldRing : Art.Ring, Color.white, 2.3f, 5);
             sr.transform.position = p;
             if (by != null) Tag(sr.transform, by, Tuning.TailColor);
-            _rings.Add(new Ring { T = sr.transform, P = p, Gold = gold });
+            _rings.Add(new Ring { T = sr.transform, P = p, Gold = gold, Owner = owner, By = by });
         }
 
-        public void AddCloud(Vector2 p, float r, float amp, bool homing, string by)
+        // Storm's lie: a ring that looks exactly like a Tailwind thermal, down to a Tailwind player's name on it.
+        public void AddMirage(Vector2 p, string shownName, string by, int owner)
+        {
+            AddRing(p, false, shownName, owner);
+            var r = _rings[^1];
+            r.Fake = true;
+            r.By = by;
+        }
+
+        public void AddSecret(Vector2 p, bool up, string by, int owner)
+        {
+            var root = new GameObject(up ? "SecretUpdraft" : "HiddenSquall").transform;
+            root.SetParent(transform, false);
+            root.position = p;
+            var shimmer = Art.Spr("Shimmer", root, Art.Soft, Color.clear, 2.2f, 4);
+            _secrets.Add(new Secret { T = root, Shimmer = shimmer, P = p, Up = up, Owner = owner, By = by });
+        }
+
+        // Tailwind's Flare: shows the big screen what the phones already see around a spot. Returns how many of
+        // Storm's secrets and mirages it exposed (an exposed mirage is harmless).
+        public int Flare(Vector2 at, float radius)
+        {
+            var exposed = 0;
+            foreach (var s in _secrets)
+            {
+                if (!s.Alive || s.Revealed || (s.P - at).magnitude > radius) continue;
+                s.Revealed = true;
+                s.Shimmer.color = Color.clear;
+                var shown = s.Up
+                    ? Art.Spr("Shown", s.T, Art.Ring, new Color(0.55f, 1f, 0.85f, 0.9f), 2.3f, 5)
+                    : Art.Spr("Shown", s.T, Art.StormCloud, new Color(1f, 0.55f, 0.65f, 0.95f), 2.6f, 5);
+                Tag(s.T, (s.Up ? "UPDRAFT · " : "SQUALL · ") + s.By, s.Up ? Tuning.TailColor : Tuning.StormColor);
+                if (!s.Up) exposed++;
+            }
+            foreach (var r in _rings)
+            {
+                if (!r.Alive || !r.Fake || r.Revealed || (r.P - at).magnitude > radius) continue;
+                r.Revealed = true;
+                r.T.GetComponent<SpriteRenderer>().color = new Color(0.78f, 0.49f, 1f, 0.45f);
+                Tag(r.T, "MIRAGE · " + r.By, Tuning.StormColor, -2.4f);
+                exposed++;
+            }
+            return exposed;
+        }
+
+        // Cards keep 2.2 units apart, so a crowd can't stack a wall on one spot.
+        public bool CanPlace(Vector2 p)
+        {
+            var min = Tuning.PlaySpacing * Tuning.PlaySpacing;
+            foreach (var r in _rings) if (r.Alive && r.Owner > 0 && (r.P - p).sqrMagnitude < min) return false;
+            foreach (var c in _clouds) if (c.Alive && c.Owner > 0 && (c.P - p).sqrMagnitude < min) return false;
+            foreach (var s in _secrets) if (s.Alive && (s.P - p).sqrMagnitude < min) return false;
+            return true;
+        }
+
+        // A team's cards still ahead of (or level with) the flyer; the ones left behind free their slot.
+        public int LiveCards(string team, float flyerY)
+        {
+            var tail = team == Crowd.Tail;
+            var n = 0;
+            foreach (var r in _rings) if (r.Alive && r.Owner > 0 && r.Fake != tail && r.P.y > flyerY - 2) n++;
+            foreach (var c in _clouds) if (c.Alive && c.Owner > 0 && !tail && c.P.y > flyerY - 2) n++;
+            foreach (var s in _secrets) if (s.Alive && s.Up == tail && s.P.y > flyerY - 2) n++;
+            return n;
+        }
+
+        // What the line knows and the flyer doesn't: unexposed secrets and mirages still ahead.
+        public int SecretsAhead(float flyerY)
+        {
+            var n = 0;
+            foreach (var s in _secrets) if (s.Alive && !s.Revealed && s.P.y > flyerY - 1) n++;
+            foreach (var r in _rings) if (r.Alive && r.Fake && !r.Revealed && r.P.y > flyerY - 1) n++;
+            return n;
+        }
+
+        // The phones' sky map: [kind, x*10, y*10, owner] per object near the flyer. Kinds: 0 thermal, 1 thundercloud,
+        // 2 squall, 3 updraft, 4 mirage (+10 once a Flare exposed it), 5 sky ring, 6 sky cloud, 7 gold ring, 8 twister.
+        public void WriteSky(List<int> o, Vector2 f)
+        {
+            bool Near(Vector2 p) => p.y > f.y - Tuning.SkyBelow && p.y < f.y + Tuning.SkyAbove;
+            void Add(int kind, Vector2 p, int owner) { o.Add(kind); o.Add(Mathf.RoundToInt(p.x * 10)); o.Add(Mathf.RoundToInt(p.y * 10)); o.Add(owner); }
+            foreach (var r in _rings) if (r.Alive && Near(r.P)) Add(r.Owner == 0 ? (r.Gold ? 7 : 5) : r.Fake ? (r.Revealed ? 14 : 4) : 0, r.P, r.Owner);
+            foreach (var c in _clouds) if (c.Alive && Near(c.P)) Add(c.Owner == 0 ? 6 : 1, c.P, c.Owner);
+            foreach (var s in _secrets) if (s.Alive && Near(s.P)) Add((s.Up ? 3 : 2) + (s.Revealed ? 10 : 0), s.P, s.Owner);
+            foreach (var t in _twisters) if (Near(t.P)) Add(8, t.P, 0);
+        }
+
+        public void AddCloud(Vector2 p, float r, float amp, bool homing, string by, int owner = 0)
         {
             var root = new GameObject(by ?? "StormCloud").transform;
             root.SetParent(transform, false);
@@ -261,7 +393,7 @@ namespace Updraft
             var body = Art.Spr("Body", root, CloudSprite ? CloudSprite : Art.StormCloud, Color.white, r * 2.4f, 3);
             body.flipX = _fxRng.NextDouble() > 0.5;
             if (by != null) Tag(root, by, Tuning.StormColor, -r * 0.9f);
-            _clouds.Add(new Cloud { T = root, Home = p, P = p, R = r, Amp = amp, Phase = (float)_fxRng.NextDouble() * 6, Homing = homing });
+            _clouds.Add(new Cloud { T = root, Home = p, P = p, R = r, Amp = amp, Phase = (float)_fxRng.NextDouble() * 6, Homing = homing, Owner = owner });
         }
 
         static void Tag(Transform parent, string by, Color c, float y = -1.5f)
@@ -284,7 +416,7 @@ namespace Updraft
         {
             Ring best = null;
             foreach (var r in _rings)
-                if (r.Alive && r.P.y > p.y - 1 && r.P.y < p.y + 14 && (best == null || (r.P - p).sqrMagnitude < (best.P - p).sqrMagnitude)) best = r;
+                if (r.Alive && !(r.Fake && r.Revealed) && r.P.y > p.y - 1 && r.P.y < p.y + 14 && (best == null || (r.P - p).sqrMagnitude < (best.P - p).sqrMagnitude)) best = r;
             return best?.P.x;
         }
 

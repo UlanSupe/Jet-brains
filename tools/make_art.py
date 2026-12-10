@@ -117,7 +117,7 @@ def bezier(p0, p1, p2, n=24):
 
 # ---------------------------------------------------------------- sprites
 
-def flyer(frame):
+def flyer(frame, with_face=True):
     """The Wisp: a little sky spirit with three-feather wings. frame 0=wings up, 1=mid, 2=down.
 
     The body stays near-white because skins tint it by multiplication; contrast comes from shape and shading:
@@ -182,6 +182,9 @@ def flyer(frame):
     gm = mask(W, H, lambda d, sc: d.ellipse([100 * sc, 66 * sc, 120 * sc, 80 * sc], fill=255))
     paint(img, blur(gm, 2), WHITE, 0.9)
 
+    if not with_face:   # the game layers an expressive face on top (see faces())
+        save(img, f"flyer_body_{frame}", W, H)
+        return
     # face: big eyes with two catchlights, pink cheeks, a small smile
     for ex in (113, 143):
         em = mask(W, H, lambda d, sc: d.ellipse([(ex - 9) * sc, 86 * sc, (ex + 9) * sc, 110 * sc], fill=255))
@@ -194,6 +197,65 @@ def flyer(frame):
     sm = mask(W, H, lambda d, sc: d.arc([121 * sc, 108 * sc, 135 * sc, 120 * sc], 20, 160, fill=255, width=3 * sc))
     paint(img, sm, NAVY, 0.85)
     save(img, f"flyer_{frame}", W, H)
+
+
+def faces():
+    """The wisp's moods, drawn on their own canvas in the same spot as the baked face, so the game can swap them:
+    idle (the classic smile), blink, joy (squeezed happy eyes, open grin), hurt (>< eyes, wobbly mouth) and wary
+    (eyes darting sideways, a small 'o'): the wisp gets nervous near a secret it can't see."""
+    W = H = 256
+
+    def cheeks(img, opacity=0.6):
+        for ex in (113, 143):
+            cm = mask(W, H, lambda d, sc: d.ellipse([(ex - 10) * sc, 112 * sc, (ex + 6) * sc, 120 * sc], fill=255))
+            paint(img, blur(cm, 1.6), (255, 120, 180), opacity)
+
+    def eyes(img, dx=0, h=1.0):
+        for ex in (113 + dx, 143 + dx):
+            top, bot = 98 - 12 * h, 98 + 12 * h
+            em = mask(W, H, lambda d, sc: d.ellipse([(ex - 9) * sc, top * sc, (ex + 9) * sc, bot * sc], fill=255))
+            paint(img, em, NAVY)
+            for hx, hy, r in ((-3, 92, 4), (3, 103, 1.8)):
+                hy = 98 + (hy - 98) * h
+                hm = mask(W, H, lambda d, sc: d.ellipse([(ex + hx - r) * sc, (hy - r) * sc, (ex + hx + r) * sc, (hy + r) * sc], fill=255))
+                paint(img, hm, WHITE)
+
+    def line(img, pts, width=3, opacity=0.9):
+        lm = mask(W, H, lambda d, sc: d.line([(x * sc, y * sc) for x, y in pts], fill=255, width=width * sc, joint="curve"))
+        paint(img, lm, NAVY, opacity)
+
+    def smile(img):
+        sm = mask(W, H, lambda d, sc: d.arc([121 * sc, 108 * sc, 135 * sc, 120 * sc], 20, 160, fill=255, width=3 * sc))
+        paint(img, sm, NAVY, 0.85)
+
+    img = canvas(W, H); cheeks(img); eyes(img); smile(img); save(img, "face_idle", W, H)
+
+    img = canvas(W, H); cheeks(img)
+    for ex in (113, 143):
+        line(img, bezier((ex - 9, 99), (ex, 105), (ex + 9, 99), 12), 4)
+    smile(img); save(img, "face_blink", W, H)
+
+    img = canvas(W, H); cheeks(img, 0.85)
+    for ex in (113, 143):
+        line(img, bezier((ex - 9, 102), (ex, 88), (ex + 9, 102), 12), 4)
+    gm = mask(W, H, lambda d, sc: d.chord([118 * sc, 104 * sc, 138 * sc, 126 * sc], 0, 180, fill=255))
+    paint(img, gm, NAVY)
+    tm = mask(W, H, lambda d, sc: d.ellipse([123 * sc, 116 * sc, 133 * sc, 124 * sc], fill=255))
+    paint(img, tm, (255, 110, 150))
+    save(img, "face_joy", W, H)
+
+    img = canvas(W, H); cheeks(img, 0.4)
+    for ex, sx in ((113, 1), (143, -1)):
+        line(img, [(ex - 8 * sx, 90), (ex + 6 * sx, 98), (ex - 8 * sx, 106)], 4)
+    line(img, [(119, 117), (123, 113), (128, 117), (133, 113), (137, 117)], 3)
+    save(img, "face_hurt", W, H)
+
+    img = canvas(W, H); cheeks(img, 0.35); eyes(img, dx=-4, h=1.12)
+    for ex in (109, 139):
+        line(img, [(ex - 9, 80), (ex + 8, 84)], 3, 0.8)
+    om = mask(W, H, lambda d, sc: d.ellipse([124 * sc, 112 * sc, 132 * sc, 121 * sc], fill=255))
+    paint(img, om, NAVY, 0.9)
+    save(img, "face_wary", W, H)
 
 
 def ring(name, c_main, c_deep, c_glow):
@@ -588,6 +650,8 @@ if __name__ == "__main__":
     print("UPDRAFT art ->", os.path.abspath(OUT))
     for f in range(3):
         flyer(f)
+        flyer(f, with_face=False)
+    faces()
     ring("ring", CYAN, (16, 90, 170), CYAN)
     ring("ring_gold", GOLD, (170, 90, 20), GOLD)
     storm_cloud()

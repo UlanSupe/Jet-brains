@@ -10,14 +10,19 @@ using UnityEngine;
 namespace Updraft
 {
     // Wire format shared with relay/Program.cs and relay/wwwroot/index.html.
-    [Serializable] public class InMsg { public string t; public int id; public string name; public string team; public int vid; public int opt; public string r; public string cmd; public string text; }
+    [Serializable] public class InMsg { public string t; public int id; public string name; public string team; public int vid; public int opt; public string r; public string cmd; public string text; public string card; public int x; public int y; public string token; }
     [Serializable] public class StateMsg { public string t = "state"; public string phase; public string player; public int alt; public int layer; public float time; public float tail; public float storm; public int crowd; public int par; public int top; }
     [Serializable] public class VoteOpenMsg { public string t = "vote_open"; public int vid; public string a; public string b; public int secs; }
     [Serializable] public class VoteCloseMsg { public string t = "vote_close"; public int vid; public int winner; }
     [Serializable] public class SpawnMsg { public string t = "spawn"; public int id; public string kind; }
-    [Serializable] public class CrowdResult { public int id; public int gusts; public int pts; public int total; public int rank; public bool prophet; }
+    [Serializable] public class CrowdResult { public int id; public int gusts; public int plays; public int pts; public int total; public int rank; public bool prophet; }
+    // The phones' live sky map (tenths of a unit): flyer position and velocity, objects as [kind, x, y, owner] runs,
+    // each team's live cards and cap, and how many secrets the big screen isn't showing.
+    [Serializable] public class SkyMsg { public string t = "sky"; public float rt; public int fx; public int fy; public int vx; public int vy; public int[] o; public int tl; public int tc; public int sl; public int sc; public int sec; }
+    // One phone's own numbers; the relay delivers it to that phone only. e = energy in tenths; why = a refused play.
+    [Serializable] public class YouMsg { public string t = "you"; public int id; public int e; public int pts; public bool ok; public string card; public string why; }
     [Serializable] public class WindPost { public string name; public string team; public int pts; public int total; }
-    [Serializable] public class RunPost { public string room; public string name; public int score; public int meters; public int layer; public bool summit; public string verdict; public string mvp; public int crowd; public int rank; public string day; public int top; public int par; public int[] path; public WindPost[] winds; public int style; public string[] badges; public string sky; public bool assist; }
+    [Serializable] public class RunPost { public string room; public string name; public int score; public int meters; public int layer; public bool summit; public string verdict; public string mvp; public int crowd; public int rank; public string day; public int top; public int par; public int[] path; public WindPost[] winds; public int style; public string[] badges; public string sky; public bool assist; public string token; }
     [Serializable] public class RunPostReply { public string id; }
     [Serializable] public class SpecialMsg { public string t = "special"; public int id; public string kind; public string name; }
     [Serializable] public class PredictOpenMsg { public string t = "predict_open"; public string player; public string[] options; public int secs; }

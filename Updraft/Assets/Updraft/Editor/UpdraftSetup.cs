@@ -77,6 +77,7 @@ namespace Updraft.Editor
         [MenuItem("Updraft/Build WebGL (into relay/wwwroot/play)")]
         public static void BuildWebGL()
         {
+            PlayerSettings.productName = "UPDRAFT";   // the page title; a build from a renamed project copy kept its folder name
             PlayerSettings.WebGL.template = "PROJECT:Updraft";
             PlayerSettings.WebGL.compressionFormat = WebGLCompressionFormat.Gzip;
             PlayerSettings.WebGL.decompressionFallback = false;   // the relay sends Content-Encoding: gzip itself

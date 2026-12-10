@@ -20,14 +20,39 @@ namespace Updraft
         float _regen, _squash, _flapAnim, _bob;
         Sprite[] _frames;
 
+        // The wisp's face lives on its own layer so it can react: joy on a boost, ><  when hit, a nervous glance when
+        // a secret is close (squall and updraft alike, so it hints without telling), and a blink now and then.
+        SpriteRenderer _face;
+        Sprite _idle, _blink, _joy, _hurt, _wary;
+        float _joyT, _blinkT = 3, _waryUntil;
+        public void Wary() => _waryUntil = Time.time + 0.2f;
+
         public static Player Create(Transform parent, Sprite bodyOverride)
         {
             var go = new GameObject("Flyer");
             go.transform.SetParent(parent, false);
             var p = go.AddComponent<Player>();
-            p._frames = bodyOverride ? new[] { bodyOverride, bodyOverride, bodyOverride } : new[] { Art.Flyer(0), Art.Flyer(1), Art.Flyer(2) };
+            // Faceless body frames + face layer when the art has them; else the classic frames with the smile baked in.
+            var faceless = bodyOverride ? null : Resources.Load<Sprite>("Art/flyer_body_0");
+            p._frames = bodyOverride ? new[] { bodyOverride, bodyOverride, bodyOverride }
+                : faceless ? new[] { faceless, Resources.Load<Sprite>("Art/flyer_body_1"), Resources.Load<Sprite>("Art/flyer_body_2") }
+                : new[] { Art.Flyer(0), Art.Flyer(1), Art.Flyer(2) };
             p._glow = Art.Spr("Glow", go.transform, Art.Soft, new Color(0.6f, 0.95f, 1f, 0.55f), 3.4f, 9);
             p._body = Art.Spr("Body", go.transform, p._frames[1], Color.white, BodyScale, 10);
+            if (faceless)
+            {
+                p._idle = Resources.Load<Sprite>("Art/face_idle");
+                p._blink = Resources.Load<Sprite>("Art/face_blink");
+                p._joy = Resources.Load<Sprite>("Art/face_joy");
+                p._hurt = Resources.Load<Sprite>("Art/face_hurt");
+                p._wary = Resources.Load<Sprite>("Art/face_wary");
+                var face = new GameObject("Face");
+                face.transform.SetParent(p._body.transform, false);
+                p._face = face.AddComponent<SpriteRenderer>();
+                p._face.sprite = p._idle;
+                p._face.sharedMaterial = p._body.sharedMaterial;
+                p._face.sortingOrder = 11;
+            }
             p._trail = go.AddComponent<TrailRenderer>();
             p._trail.time = 0.55f;
             p._trail.widthCurve = AnimationCurve.Linear(0, 0.35f, 1, 0);
@@ -88,6 +113,12 @@ namespace Updraft
             _bob += dt * 3;
             var frame = _flapAnim > 0.1f ? 2 : _flapAnim > 0 ? 1 : gliding || Velocity.y > 0 ? 1 : (int)Mathf.Repeat(_bob * 2, 2) * 2;
             _body.sprite = _frames[frame];
+            if (_face)
+            {
+                _joyT -= dt;
+                if ((_blinkT -= dt) < -0.12f) _blinkT = Random.Range(2.5f, 5f);
+                _face.sprite = Stun > 0 ? _hurt : _joyT > 0 ? _joy : Time.time < _waryUntil ? _wary : _blinkT < 0 ? _blink : _idle;
+            }
             _squash = Mathf.MoveTowards(_squash, 0, dt * 6);
             _body.transform.localRotation = Quaternion.Euler(0, 0, -Velocity.x * 3f);
             _body.transform.localPosition = new Vector3(0, Mathf.Sin(_bob) * 0.06f, 0);
@@ -122,9 +153,10 @@ namespace Updraft
             new(new Color(0.4f, 0.75f, 1f), 0.75f), new(new Color(0.8f, 0.55f, 1f), 1)
         };
 
-        public void Boost()
+        public void Boost(float power = Tuning.RingBoost)
         {
-            Velocity.y = Mathf.Max(Velocity.y, Tuning.RingBoost);
+            Velocity.y = Mathf.Max(Velocity.y, power);
+            _joyT = 0.7f;
             Stamina = Tuning.MaxStamina;
             _squash = 1;
         }

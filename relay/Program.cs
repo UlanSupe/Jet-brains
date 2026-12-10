@@ -85,9 +85,12 @@ app.MapPost("/api/run", async (HttpContext ctx) =>
     var room = Clean(run?["room"]?.GetValue<string>(), 8).ToUpperInvariant();
     // Only a room with a live booth screen may post: keeps a public relay from being stuffed with fake scores.
     if (run == null || !rooms.TryGetValue(room, out var r) || r.Game == null) return Results.StatusCode(403);
-    if (!PlausibleRun(run)) return Results.UnprocessableEntity();
+    // The game sends "run_end" on its socket and then posts: give a post that overtook its landing a moment to settle.
+    for (var i = 0; i < 30 && r.Flight.InFlight; i++) await Task.Delay(100);
+    if (!PlausibleRun(run) || !r.Flight.Claim(run)) return Results.UnprocessableEntity();
     run["name"] = Clean(run["name"]?.GetValue<string>(), 12);
     run["room"] = room;
+    run.Remove("token");   // stored runs are public
     return Results.Json(new { id = runs.Add(run) });
 });
 
@@ -156,7 +159,7 @@ app.Map("/ws", async (HttpContext ctx) =>
     var ws = new Conn(await ctx.WebSockets.AcceptWebSocketAsync());
 
     if (isGame) await RunGame(room, ws);
-    else await RunPhone(room, ws, Interlocked.Increment(ref nextId));
+    else await RunPhone(room, ws, room.IdFor(Clean(ctx.Request.Query["key"], 40), () => Interlocked.Increment(ref nextId)));
 });
 
 app.Run();
@@ -174,7 +177,15 @@ async Task RunGame(Room room, Conn ws)
 
     await foreach (var msg in ws.Receive())
     {
+        // Take-off: the flight's one-time token goes to this booth screen only, never to the phones.
+        if (room.Flight.Watch(msg) is { } token) await ws.Send($$"""{"t":"flight","token":"{{token}}"}""");
         if (msg.Contains("\"run_end\"")) room.Runs++;
+        // {"t":"you","id":N,...} is one phone's energy and points: only that phone gets it.
+        if (msg.StartsWith("{\"t\":\"you\""))
+        {
+            if (Number(SafeParse(msg)?["id"]) is var to && room.Phones.TryGetValue((int)to, out var phone)) phone.Ws.Post(msg);
+            continue;
+        }
         Broadcast(room, msg);
     }
     if (room.Game == ws)
@@ -214,6 +225,16 @@ async Task RunPhone(Room room, Conn ws, int id)
                 room.RecordGust(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
                 await SendGame(room, Stamp("gust", p));
                 break;
+            // A card from the phone's hand, played onto the sky map: x across, y above the flyer, both sent in tenths.
+            // The game checks energy, spacing and team caps; the relay only keeps the card to the phone's team.
+            case "play" when p.Joined && p.AllowSlow(ref p.LastPlay, 250):
+                var card = Text(n!["card"]);
+                if (!(p.Team == "tail" ? card is "thermal" or "updraft" or "flare" : card is "cloud" or "squall" or "mirage")) break;
+                var px = (int)Math.Round(Math.Clamp(Number(n["x"]), -8, 8) * 10);
+                var py = (int)Math.Round(Math.Clamp(Number(n["y"]), 0, 30) * 10);
+                room.RecordGust(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                await SendGame(room, Stamp("play", p, $",\"card\":\"{card}\",\"x\":{px},\"y\":{py}"));
+                break;
             case "predict" when p.Joined:
                 var pick = n!["opt"]?.GetValue<int>() ?? -1;
                 if (pick is < 0 or > 3) break;
@@ -237,8 +258,8 @@ async Task RunPhone(Room room, Conn ws, int id)
                 break;
         }
     }
-    room.Phones.TryRemove(id, out _);
-    if (p.Joined) await SendGame(room, Stamp("leave", p));
+    // A reconnect may already own this id: only the connection that's still current says goodbye.
+    if (room.Phones.TryRemove(new KeyValuePair<int, Phone>(id, p)) && p.Joined) await SendGame(room, Stamp("leave", p));
 }
 
 static Microsoft.AspNetCore.StaticFiles.FileExtensionContentTypeProvider UnityContentTypes()
@@ -257,6 +278,10 @@ static async Task RefuseFull(HttpContext ctx)
     await ws.SendAsync("{\"t\":\"full\"}"u8.ToArray(), WebSocketMessageType.Text, true, CancellationToken.None);
     await ws.CloseOutputAsync(WebSocketCloseStatus.EndpointUnavailable, "full", CancellationToken.None);
 }
+
+static double Number(JsonNode? v) => v is JsonValue j && j.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : 0;
+static string? Text(JsonNode? v) => v is JsonValue j && j.TryGetValue<string>(out var t) ? t : null;
+static JsonNode? SafeParse(string json) { try { return JsonNode.Parse(json); } catch (JsonException) { return null; } }
 
 static string Stamp(string t, Phone p, string extra = "") =>
     $"{{\"t\":\"{t}\",\"id\":{p.Id},\"name\":{JsonSerializer.Serialize(p.Name)},\"team\":\"{p.Team}\"{extra}}}";
@@ -436,8 +461,82 @@ class RunStore
     static bool Bool(JsonObject o, string k) => o[k] is JsonValue v && v.TryGetValue<bool>(out var b) && b;
 }
 
+// The relay watches every flight live: take-off, the altitude the game reports four times a second, landing. A score
+// is only accepted for a flight it watched, once, and never above what that flight reached or faster than the wisp
+// can climb. The score must carry the one-time token the relay handed that booth screen at take-off, so nobody else
+// can post for someone's flight. A browser game can't keep a long-lived secret, so a forger now has to fly a fake
+// flight in real time and inside physics, one per room per flight, instead of posting a number.
+sealed class FlightWatch
+{
+    // ponytail: metres per second averaged from take-off; real flights average 50-75 m/s, a burst peaks near 350 m/s.
+    // UPDRAFT_MAX_CLIMB is the calibration knob.
+    static double MaxClimb => double.TryParse(Environment.GetEnvironmentVariable("UPDRAFT_MAX_CLIMB"), System.Globalization.CultureInfo.InvariantCulture, out var v) && v > 0 ? v : 250;
+    const int Slack = 300, ClaimWindowSeconds = 120;
+    readonly Lock _gate = new();
+    long _started;
+    int _maxAlt, _endAlt = -1;
+    bool _flying, _bad, _claimed = true;
+    string _token = "";
+    DateTime _ended;
+
+    public bool InFlight { get { lock (_gate) return _flying; } }
+
+    // Returns the new flight's token on take-off, else null.
+    public string? Watch(string msg)
+    {
+        if (!msg.StartsWith("{\"t\":\"run_start\"") && !msg.StartsWith("{\"t\":\"state\"") && !msg.StartsWith("{\"t\":\"run_end\"")) return null;
+        JsonNode? n;
+        try { n = JsonNode.Parse(msg); } catch (JsonException) { return null; }
+        var alt = n?["alt"] is JsonValue a && a.TryGetValue<int>(out var i) ? i : 0;
+        lock (_gate)
+        {
+            switch (n?["t"]?.GetValue<string>())
+            {
+                case "run_start":
+                    (_started, _maxAlt, _endAlt, _flying, _bad, _claimed) = (System.Diagnostics.Stopwatch.GetTimestamp(), 0, -1, true, false, false);
+                    return _token = Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(16));
+                case "state" when _flying && n["phase"]?.GetValue<string>() == "run":
+                    _bad |= !Reachable(alt);
+                    _maxAlt = Math.Max(_maxAlt, alt);
+                    break;
+                case "run_end" when _flying:
+                    _flying = false;
+                    _bad |= !Reachable(alt) || alt > _maxAlt + Slack;
+                    _endAlt = alt;
+                    _ended = DateTime.UtcNow;
+                    break;
+            }
+        }
+        return null;
+    }
+
+    bool Reachable(int alt) => alt <= MaxClimb * System.Diagnostics.Stopwatch.GetElapsedTime(_started).TotalSeconds + Slack;
+
+    // The game's POST for the flight that just landed: once, and no higher than the relay saw it fly.
+    public bool Claim(JsonObject run)
+    {
+        var meters = run["meters"] is JsonValue m && m.TryGetValue<int>(out var v) ? v : 0;
+        var token = run["token"] is JsonValue t && t.TryGetValue<string>(out var tv) ? tv : "";
+        lock (_gate)
+        {
+            if (_token.Length == 0 || !System.Security.Cryptography.CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(token), Encoding.UTF8.GetBytes(_token))) return false;
+            if (_claimed || _bad || _endAlt < 0 || meters > _endAlt || DateTime.UtcNow - _ended > TimeSpan.FromSeconds(ClaimWindowSeconds)) return false;
+            _claimed = true;
+            return true;
+        }
+    }
+}
+
 class Room(string code)
 {
+    public readonly FlightWatch Flight = new();
+    readonly ConcurrentDictionary<string, int> _keys = new(StringComparer.Ordinal);
+
+    // A phone that drops and comes back (tunnel, locked screen, flaky Wi-Fi) keeps its id, so the game keeps its team,
+    // energy and points. The key is a random token the phone keeps in localStorage; the newest connection wins, since a
+    // phone's old socket often lingers half-open after it reconnects.
+    public int IdFor(string key, Func<int> next) => key.Length < 16 ? next() : _keys.GetOrAdd(key, _ => next());
+
     readonly ConcurrentDictionary<string, DailyRoomCounters> _daily = new(StringComparer.Ordinal);
     public string Code { get; } = code;
     public DateTime Created { get; } = DateTime.UtcNow;
@@ -507,7 +606,7 @@ class Phone(int id, Conn ws)
     public Conn Ws { get; } = ws;
     public string Name = "", Team = "tail";
     public bool Joined;
-    public long LastSpecial, LastReact;
+    public long LastSpecial, LastReact, LastPlay;
 
     // At most one message per `gapMs` for slow actions (specials, reactions).
     public bool AllowSlow(ref long last, int gapMs)

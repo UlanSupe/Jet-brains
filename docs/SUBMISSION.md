@@ -22,10 +22,12 @@ At a Cloud9 booth one person plays and fifteen people wait. UPDRAFT turns the wh
 Most booth games are a solo aim test with a leaderboard to keep people around; in UPDRAFT the line itself plays.
 
 One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone waiting scans
-a QR code (no app, no login) and becomes the wind: **Tailwind** taps GUST to open thermals that lift the flyer,
-**Storm** brews thunderclouds to knock them down, and each spawn is tagged with the tapper's name. Every 15
-seconds the crowd votes on a sky event, and in the last 10 seconds, FINAL GUST, every phone becomes one big
-button in a tug-of-war over the flyer's altitude.
+a QR code (no app, no login) and becomes the wind, and **the line knows what the flyer doesn't**. Every phone
+shows a live map of the sky ahead and a hand of cards. **Tailwind** plants thermals and secret updrafts; **Storm**
+hides squalls and mirages, fake thermals that even wear a Tailwind name. Secrets never show on the big screen, so
+half the line shouts the truth, half shouts lies, and the flyer decides whom to trust; a Tailwind Flare exposes
+Storm's tricks for everyone. Every 15 seconds the crowd votes on a sky event, and in the last 10 seconds, FINAL
+GUST, every phone becomes one big button in a tug-of-war over the flyer's altitude.
 
 Every run ends with a shareable flight card on the player's phone, daily boards for flyers *and* winds, and a
 booth dashboard that tells the events team how many people actually engaged: flights, phones joined, peak crowd,
@@ -51,8 +53,10 @@ are a solo aim test with a leaderboard to keep people around. We wanted the line
 
 ## What it does
 One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone in the queue
-scans a QR code (no app, no login) and becomes the wind. **Tailwind** taps GUST to open thermals that lift the
-flyer; **Storm** brews thunderclouds to knock them down, and every spawn carries the tapper's name. Every 15 seconds
+scans a QR code (no app, no login) and becomes the wind. Each phone is a live map of the sky ahead with a hand of
+cards: **Tailwind** plants thermals, secret updrafts and flares; **Storm** plays thunderclouds, hidden squalls and
+mirages. Secret cards show only on the phones, so the line knows what the flyer can't see, and shouts truth or
+lies. Every card carries its player's name and scores by what it did to the flyer. Every 15 seconds
 the crowd votes on a sky event, and in the last 10 seconds, FINAL GUST, every phone becomes one big button in a
 tug-of-war over the flyer's altitude. The run ends with a flight card on the player's phone, daily boards for
 flyers *and* winds, and a dashboard that tells the events team how many people actually engaged.
@@ -67,11 +71,17 @@ flyers *and* winds, and a dashboard that tells the events team how many people a
   reviewed in Rider.
 
 ## Challenges
-- **Fairness:** a big team could drown a small one, so gust costs scale with team size and taps are capped at
-  8 per second per phone.
+- **Fairness:** a big team could drown a small one, so each team holds a limited number of live cards, cards keep
+  their distance, every phone pays with energy that refills slowly, and the game checks every play.
+- **Real decisions on a phone:** the first version was "tap GUST as fast as you can". It got rebuilt into a card
+  game with hidden information: which card, where, when, and whether to tell the flyer the truth.
 - **Load:** a hundred phones and hundreds of taps a second. The relay drops excess messages instead of kicking,
   never waits on a slow phone, and caps phones per room. Load test on the hosted relay: 100 phones, 14,702 taps,
   none lost.
+- **Honest scores on a public relay:** the browser build can't keep a secret, so the relay watches every flight
+  live instead. It hands the booth screen a one-time token at take-off and stores a score only for a flight it saw
+  land, no higher than it saw, once. A forger would have to fly a believable 75-second fake in real time.
+- **Phones drop off Wi-Fi:** a phone keeps a key in the browser and gets its old seat, cards and points back.
 - **Real booths:** venue Wi-Fi shares one IP (so no per-IP limits), people walk away mid-screen (the game resets
   to attract after 30 s), and the free host sleeps (a scheduled ping keeps it awake during judging).
 
@@ -95,8 +105,9 @@ and the events team can't tell how many people actually engaged.
 
 **Approach:** give the queue a real role without slowing the line. Joining has to take seconds, so phones use a
 web page from a QR code: no app, no account. The crowd needs agency that matters, so the two teams spawn things
-in the flyer's world and vote on sky events, with costs that scale by team size so a big team can't simply drown a
-small one. The flyer stays in control: the game owns all rules and physics, and the crowd shapes the sky around them.
+in the flyer's world with cards on a live sky map, some of them secret, and vote on sky events; team card limits
+keep a big team from drowning a small one. Hidden information makes the line loud: the phones know where the traps
+are, the flyer doesn't. The flyer stays in control: the game owns all rules and physics, and the crowd shapes the sky around them.
 Each run is short (75 s) so the line keeps moving, and ends with something to take away (a flight card) and a
 reason to stay (daily boards, a hidden Golden Feather, secret callsigns).
 
@@ -113,8 +124,8 @@ remote play.
    minute to wake up on the first visit.
 2. Scan the QR code on the screen with a phone, enter a nickname and pick Tailwind or Storm.
 3. On the computer press Space, type a three-letter callsign and press Space again, pick a wisp colour and press
-   Space to take off (Space / W / ↑ to flap, hold to glide, A / D to steer). Tap GUST on the phone and watch
-   thermals or storm clouds appear with your name.
+   Space to take off (Space / W / ↑ to flap, hold to glide, A / D to steer). On the phone tap a card, then tap
+   the sky map: thermals and storm clouds appear on the big screen with your name, secrets only on the phones.
 4. After the run, scan the results QR for the flight card. The dashboard is at `/dashboard`.
 
 No phone at hand? Open https://updraft-relay.onrender.com/join in a second browser window: it joins the game screen opened last. The Windows

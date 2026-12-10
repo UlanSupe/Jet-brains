@@ -13,17 +13,32 @@ namespace Updraft
         public int Points;    // points this run
         public int Total;     // points across the day (crowd leaderboard)
         public bool SpecialUsed;   // one Jet Stream / Twister per flight
+        public float Energy = Tuning.EnergyStart;   // spent on cards, refills over time
+        public int Plays;          // cards played this flight
         public bool Prophet;       // called the flyer's altitude right this flight
     }
 
-    // The queue's side of the game. Pure C#: the booth screen feeds it relay messages, it decides
-    // when a team's meter fills, tallies crowd calls and scores the crowd at the end of a run.
+    // The phone's hand. Tailwind helps the flyer, Storm hunts them; secrets never show on the big screen.
+    public static class Cards
+    {
+        public const string Thermal = "thermal", Updraft = "updraft", Flare = "flare", Cloud = "cloud", Squall = "squall", Mirage = "mirage";
+        public static readonly string[] TailHand = { Thermal, Updraft, Flare }, StormHand = { Cloud, Squall, Mirage };
+
+        public static int Cost(string card) => card switch { Thermal or Cloud => 2, Updraft or Squall or Mirage => 4, Flare => 5, _ => 99 };
+        public static string TeamOf(string card) => Array.IndexOf(TailHand, card) >= 0 ? Crowd.Tail : Array.IndexOf(StormHand, card) >= 0 ? Crowd.Storm : null;
+
+        // Wind points when a card does its job on the flyer.
+        public static int Points(string card) => card switch { Thermal => 8, Cloud => 10, Updraft or Squall => 15, Mirage => 20, _ => 0 };
+        public const int FlarePointsPerSecret = 5;
+    }
+
+    // The queue's side of the game. Pure C#: the booth screen feeds it relay messages, it checks and pays for card
+    // plays, tallies crowd calls and scores the crowd at the end of a run.
     public class Crowd
     {
         public const string Tail = "tail", Storm = "storm";
 
         public readonly Dictionary<int, CrowdMember> Members = new();
-        public float TailCharge, StormCharge;   // taps toward the next spawn
 
         // CALL IT: before take-off the crowd predicts how high the flyer gets.
         public static readonly string[] Brackets = { "LAYER 1-3", "LAYER 4-5", "LAYER 6-7", "LAYER 8-9" };
@@ -55,11 +70,34 @@ namespace Updraft
 
         public int Count(string team) => Members.Values.Count(m => m.Team == team);
 
-        // Bigger teams need more taps, so a crowd of 20 can't bury the flyer in storms.
-        // ponytail: tuned for 3-10 phones per team at ~6 taps/s (one spawn every ~3 s); retune after a real booth test.
-        public float Threshold(string team) => 20 + 8 * Count(team);
+        public int Cap(string team) => Tuning.TeamCap(Count(team));
 
-        public float Fill(string team) => Math.Min(1f, (team == Tail ? TailCharge : StormCharge) / Threshold(team));
+        public void Tick(float dt)
+        {
+            foreach (var m in Members.Values) m.Energy = Math.Min(Tuning.EnergyMax, m.Energy + Tuning.EnergyRegen * dt);
+        }
+
+        // Why a play can't happen ("team", "energy", "full"), or null when it can. Placement is the world's call.
+        public string CheckPlay(int id, string card, int teamLive, out CrowdMember m)
+        {
+            if (!Members.TryGetValue(id, out m)) return "team";
+            if (Cards.TeamOf(card) != m.Team) return "team";
+            if (m.Energy < Cards.Cost(card)) return "energy";
+            return teamLive >= Cap(m.Team) ? "full" : null;
+        }
+
+        public void Spend(CrowdMember m, string card)
+        {
+            m.Energy -= Cards.Cost(card);
+            m.Plays++;
+        }
+
+        public CrowdMember Credit(int id, int points)
+        {
+            if (!Members.TryGetValue(id, out var m)) return null;
+            m.Points += points;
+            return m;
+        }
 
         public CrowdMember Join(int id, string name, string team)
         {
@@ -71,27 +109,7 @@ namespace Updraft
 
         public void Leave(int id) => Members.Remove(id);
 
-        // Returns the member whose tap filled their team's meter (that tap spawns something), else null.
-        public CrowdMember Gust(int id)
-        {
-            if (!Members.TryGetValue(id, out var m)) return null;
-            m.Gusts++;
-            var threshold = Threshold(m.Team);
-            if (m.Team == Tail)
-            {
-                if (++TailCharge < threshold) return null;
-                TailCharge = 0;
-            }
-            else
-            {
-                if (++StormCharge < threshold) return null;
-                StormCharge = 0;
-            }
-            m.Points += 5;
-            return m;
-        }
-
-        // Final Gust: taps no longer fill meters, they only count toward the player's gusts.
+        // Final Gust: the last seconds are a tap race; taps count toward the phone's gusts.
         public CrowdMember Tap(int id)
         {
             if (!Members.TryGetValue(id, out var m)) return null;
@@ -99,10 +117,10 @@ namespace Updraft
             return m;
         }
 
-        // A phone that tapped SpecialCharge gusts this flight may fire its team special once.
+        // A phone whose cards earned SpecialPoints this flight may fire its team special once.
         public bool TrySpecial(int id, out CrowdMember m)
         {
-            if (!Members.TryGetValue(id, out m) || m.SpecialUsed || m.Gusts < Tuning.SpecialCharge) return false;
+            if (!Members.TryGetValue(id, out m) || m.SpecialUsed || m.Points < Tuning.SpecialPoints) return false;
             m.SpecialUsed = true;
             m.Points += 15;
             return true;
@@ -135,25 +153,24 @@ namespace Updraft
 
         public static string Verdict(float maxY) => maxY >= Tuning.ParY ? Tail : Storm;
 
-        // Winning side gets a flat bonus plus a share for effort; losers keep spawn points only.
+        // Winning side gets a flat bonus; everyone keeps what their cards earned.
         public void Award(string verdict)
         {
             foreach (var m in Members.Values)
             {
-                if (m.Team == verdict) m.Points += 10 + m.Gusts / 2;
+                if (m.Team == verdict && (m.Plays > 0 || m.Gusts > 0)) m.Points += 10;
                 m.Total += m.Points;
             }
         }
 
         public CrowdMember Mvp(string team) =>
-            Members.Values.Where(m => m.Team == team && m.Gusts > 0).OrderByDescending(m => m.Points).ThenByDescending(m => m.Gusts).FirstOrDefault();
+            Members.Values.Where(m => m.Team == team && m.Points > 0).OrderByDescending(m => m.Points).ThenByDescending(m => m.Plays).FirstOrDefault();
 
         public void ResetRun()
         {
-            TailCharge = StormCharge = 0;
             _voteOpen = false;
             _ballots.Clear();
-            foreach (var m in Members.Values) { m.Gusts = m.Points = 0; m.SpecialUsed = m.Prophet = false; }
+            foreach (var m in Members.Values) { m.Gusts = m.Points = m.Plays = 0; m.SpecialUsed = m.Prophet = false; m.Energy = Tuning.EnergyStart; }
             Predictions.Clear();
             PredictionsOpen = false;
         }

@@ -89,6 +89,14 @@ the design and the plan are committed before the code.
 - **Score check:** a public relay should not accept a typed-in score. The test listing impossible runs (999,999
   points, 99,999 m, layer 9 at 100 m, a summit below the top) went red first; the check mirrors the game's own score
   formula, and a real recorded flight (7,806 points, 3,737 m, layer 7) still passes.
+- **Witnessed flights:** a plausibility check still lets anyone post a believable score to a public room. Now the
+  relay watches each flight and hands the booth screen a one-time token at take-off. The test went red first for
+  each hole: a score with no watched flight, more height than flown, a second post, a stolen token, a climb faster
+  than the wisp. Two more holes turned up while writing it: the score could arrive before the landing message (the
+  relay now waits up to 3 s for it), and a public room code let anyone post onto a live flight (hence the token).
+- **Phones keep their seat:** a phone that drops off Wi-Fi used to come back as a new player and lose its cards. It
+  now sends a random key it keeps in the browser, and the newest connection with that key takes the old id. A
+  mobile socket can linger half-open, so the test closes only one side and checks no "left" is sent.
 - **Review caught a real bug in the instructions:** the hosted game picks a random room, but the judge text said to
   open `?room=BOOTH` without a phone, which joins nobody's game. Fixed with a `/join` link to the newest game screen,
   test first.

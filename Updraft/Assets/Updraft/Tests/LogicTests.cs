@@ -4,21 +4,23 @@ using Updraft;
 public class LogicTests
 {
     [Test]
-    public void TeamMeterFillsAtThresholdAndCreditsTheFinalTapper()
+    public void CardPlaysCostEnergyStayOnYourTeamAndRespectTheTeamCap()
     {
         var c = new Crowd();
         c.Join(1, "Ann", "tail");
-        c.Join(2, "Bob", "tail");
-        c.Join(3, "Zed", "storm");
-        Assert.AreEqual(36, c.Threshold("tail"));   // 20 + 8 per member
-
-        CrowdMember spawnedBy = null;
-        for (var i = 0; i < 35; i++) spawnedBy ??= c.Gust(i % 2 == 0 ? 1 : 2);
-        Assert.IsNull(spawnedBy, "meter fills on the 36th tap, not before");
-        Assert.AreEqual("Bob", c.Gust(2).Name);
-        Assert.AreEqual(0, c.TailCharge);
-        Assert.AreEqual(0, c.StormCharge, "tail taps never charge storm");
-        Assert.IsNull(c.Gust(99), "unknown phones are ignored");
+        c.Join(2, "Zed", "storm");
+        Assert.AreEqual("team", c.CheckPlay(1, Cards.Squall, 0, out _), "a Storm card from a Tailwind phone");
+        Assert.AreEqual("team", c.CheckPlay(99, Cards.Thermal, 0, out _), "unknown phone");
+        Assert.IsNull(c.CheckPlay(1, Cards.Flare, 0, out var ann));   // starts with 5 energy, a flare costs 5
+        c.Spend(ann, Cards.Flare);
+        Assert.AreEqual("energy", c.CheckPlay(1, Cards.Thermal, 0, out _));
+        c.Tick(2.5f);                                                   // 0.8 a second: 2 energy back
+        Assert.IsNull(c.CheckPlay(1, Cards.Thermal, 0, out _));
+        Assert.AreEqual("full", c.CheckPlay(2, Cards.Cloud, Tuning.TeamCap(1), out _), "a team holds at most its cap");
+        c.Tick(100);
+        Assert.AreEqual(Tuning.EnergyMax, c.Members[2].Energy, "energy tops out");
+        Assert.AreEqual(1, ann.Plays);
+        Assert.AreEqual(6, Tuning.TeamCap(30), "a huge team still holds 6 cards");
     }
 
     [Test]
@@ -46,17 +48,20 @@ public class LogicTests
         var c = new Crowd();
         c.Join(1, "Ann", "tail");
         c.Join(2, "Zed", "storm");
-        c.Gust(1); c.Gust(1); c.Gust(2);
+        c.Spend(c.Members[1], Cards.Thermal);
+        c.Credit(1, Cards.Points(Cards.Thermal));
+        c.Spend(c.Members[2], Cards.Cloud);
         var verdict = Crowd.Verdict(Tuning.ParY);
         Assert.AreEqual("tail", verdict);
         Assert.AreEqual("storm", Crowd.Verdict(Tuning.ParY - 0.01f));
         c.Award(verdict);
-        Assert.AreEqual(11, c.Members[1].Points);   // 10 + 2 gusts / 2
+        Assert.AreEqual(18, c.Members[1].Points);   // 8 for the thermal taken + 10 for the side that won
         Assert.AreEqual(0, c.Members[2].Points);
         Assert.AreEqual("Ann", c.Mvp("tail").Name);
         c.ResetRun();
-        Assert.AreEqual(0, c.Members[1].Gusts);
-        Assert.AreEqual(11, c.Members[1].Total, "day totals survive a new run");
+        Assert.AreEqual(0, c.Members[1].Plays);
+        Assert.AreEqual(Tuning.EnergyStart, c.Members[1].Energy);
+        Assert.AreEqual(18, c.Members[1].Total, "day totals survive a new run");
     }
 
     [Test]
@@ -103,18 +108,19 @@ public class LogicTests
     }
 
     [Test]
-    public void SpecialsNeedChargeAndFireOncePerFlight()
+    public void SpecialsNeedPointsAndFireOncePerFlight()
     {
         var c = new Crowd();
         c.Join(1, "Ann", "storm");
-        Assert.IsFalse(c.TrySpecial(1, out _), "not charged yet");
-        for (var i = 0; i < Tuning.SpecialCharge; i++) c.Tap(1);
+        c.Credit(1, Tuning.SpecialPoints - 1);
+        Assert.IsFalse(c.TrySpecial(1, out _), "not earned yet");
+        c.Credit(1, 1);
         Assert.IsTrue(c.TrySpecial(1, out var m));
         Assert.AreEqual("Ann", m.Name);
         Assert.IsFalse(c.TrySpecial(1, out _), "one per flight");
         c.ResetRun();
-        for (var i = 0; i < Tuning.SpecialCharge; i++) c.Tap(1);
-        Assert.IsTrue(c.TrySpecial(1, out _), "recharges next flight");
+        c.Credit(1, Tuning.SpecialPoints);
+        Assert.IsTrue(c.TrySpecial(1, out _), "earned again next flight");
         Assert.IsFalse(c.TrySpecial(99, out _), "unknown phone");
     }
 

@@ -37,7 +37,7 @@ namespace Updraft
         public Image[] Pips = new Image[Tuning.MaxStamina];
         public RectTransform AltTrack, AltPlayer, AltGhost, AltPar;
         // hud: crowd
-        public TextMeshProUGUI CrowdHeader, TailCount, StormCount, Feed, VoteTitle, VoteA, VoteB, MiniJoin;
+        public TextMeshProUGUI CrowdHeader, TailCount, StormCount, Feed, VoteTitle, VoteA, VoteB, MiniJoin, Secrets;
         public Image TailBar, StormBar, VoteABar, VoteBBar, VoteTimer;
         public CanvasGroup VotePanel;
         public RawImage MiniQr;
@@ -141,6 +141,7 @@ namespace Updraft
             CrowdHeader = Txt(right, 245, 70, 290, 50, 30, Art.Display, Ink, TextAlignmentOptions.Left);
             TailCount = TeamRow(right, 160, "icon_tail", "TAILWIND", Tuning.TailColor, out TailBar);
             StormCount = TeamRow(right, 262, "icon_storm", "STORM", Tuning.StormColor, out StormBar);
+            Secrets = Txt(right, 200, 338, 360, 34, 22, Art.Display, Tuning.Gold);
 
             var vote = Panel(right, 200, 485, 360, 250, new Color(0.1f, 0.08f, 0.02f, 0.55f), Tuning.Gold);
             VotePanel = vote.gameObject.AddComponent<CanvasGroup>();
@@ -221,7 +222,7 @@ namespace Updraft
             var card = Img(join, "QrCard", Art.Get("ui_panel"), 200, 270, 310, 310, Color.white, sliced: true);
             Qr = Raw(card.rectTransform, 0, 0, 280, 280);
             var steps = Txt(join, 200, 520, 340, 170, 22, Art.Body, Ink, TextAlignmentOptions.Left);
-            steps.text = "<color=#5ee1ff>1</color>  Scan with your phone camera\n<color=#5ee1ff>2</color>  Pick <color=#5ee1ff>Tailwind</color> or <color=#c77dff>Storm</color>\n<color=#5ee1ff>3</color>  Tap GUST, vote on Crowd Calls";
+            steps.text = "<color=#5ee1ff>1</color>  Scan with your phone camera\n<color=#5ee1ff>2</color>  Pick <color=#5ee1ff>Tailwind</color> or <color=#c77dff>Storm</color>\n<color=#5ee1ff>3</color>  Play cards on the sky map";
             steps.lineSpacing = 22;
             JoinUrl = Txt(join, 200, 650, 360, 30, 16, Art.Body, Dim);
             JoinUrl.enableAutoSizing = true;

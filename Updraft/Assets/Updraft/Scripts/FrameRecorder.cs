@@ -12,6 +12,9 @@ namespace Updraft
         const int Fps = 30;
         string _dir;
         int _frames, _max;
+        // Flight time of each recorded frame (-1 before take-off, -2 on the results screen), saved as clock.txt.
+        public static float Clock = -1;
+        readonly System.Text.StringBuilder _clock = new();
 
         public static void Begin(string dir, float seconds)
         {
@@ -30,8 +33,10 @@ namespace Updraft
                 yield return endOfFrame;
                 var tex = ScreenCapture.CaptureScreenshotAsTexture();
                 File.WriteAllBytes(Path.Combine(_dir, $"{_frames++:D5}.jpg"), tex.EncodeToJPG(92));
+                _clock.Append(Clock.ToString("0.000", System.Globalization.CultureInfo.InvariantCulture)).Append('\n');
                 Destroy(tex);
             }
+            File.WriteAllText(Path.Combine(_dir, "clock.txt"), _clock.ToString());
             Debug.Log($"UPDRAFT record: {_frames} frames -> {_dir}");
             Application.Quit();
         }

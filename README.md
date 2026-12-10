@@ -4,8 +4,11 @@
 
 A 75-second arcade climb for the Cloud9 booth (Cloud9 × JetBrains *Sky's the Limit* 2026, Category 3).
 One fan flies a little sky spirit up through nine cloud layers. **Everyone waiting in line scans a QR code and
-becomes the wind**: Tailwind opens thermals to lift the flyer, Storm brews grumpy thunderclouds to knock them
-down, and every 15 seconds the whole crowd votes on a sky event.
+becomes the wind**, and **the line knows what the flyer doesn't**. Every phone shows a live map of the sky ahead and
+a hand of cards. Tailwind plants thermals and *secret* updrafts; Storm hides squalls and *mirages*, fake thermals
+that even carry a Tailwind name. Secrets never show on the big screen, so half the line shouts the truth, half
+shouts lies, and the flyer has to decide whom to trust. A Tailwind **Flare** exposes Storm's tricks for everyone.
+Every 15 seconds the whole crowd also votes on a sky event.
 
 ## 60-second judge test
 
@@ -16,9 +19,10 @@ down, and every 15 seconds the whole crowd votes on a sky event.
    game screen opened last (the link printed under the QR always joins that exact screen). Enter a nickname, pick
    Tailwind or Storm.
 3. In the game press Space to start, Enter to keep the callsign, Space to take off. Tap Space to flap, hold it to
-   glide, A / D to steer. Tap GUST on the phone: a thermal or storm cloud appears with your nickname on it.
+   glide, A / D to steer. On the phone tap a card, then tap the sky map: a thermal or storm cloud appears with your
+   nickname on it, and a secret card shows only on the phones.
 4. Open [the dashboard](https://updraft-relay.onrender.com/dashboard): your flight, the phone you joined with and
-   the crowd's taps are counted, and **Download report** in Booth report saves the day as CSV and JSON.
+   the crowd's card plays and taps are counted, and **Download report** in Booth report saves the day as CSV and JSON.
 
 Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?autopilot) flies the wisp by itself.
 
@@ -49,16 +53,21 @@ team gets a live dashboard of how many people actually engaged.
 
 - **Flyer** — tap to flap (costs energy), hold to glide, steer. Nine layers from *Mistfield* to *Cloud Nine*,
   each with its own sky, weather and hazards (rain, gales, telegraphed lightning, hail, aurora, stars).
-- **Crowd on phones** — no app, no login: scan, pick a side, tap GUST. A team's meter fills and spawns a
-  thermal or storm cloud *tagged with the tapper's name*. Crowd Calls: Thermal Column / Lightning Barrage,
-  Golden Rings / Headwind, Calm Skies / Fog Bank. Bigger teams need more taps, so the crowd stays fair.
+- **The line knows** — no app, no login: scan, pick a side, and your phone becomes a live map of the sky ahead
+  with a hand of three cards paid for with energy that refills over time. Tailwind: **Thermal** (lift everyone
+  sees), **Secret Updraft** (hidden, big lift), **Flare** (exposes Storm's secrets on the big screen). Storm:
+  **Thundercloud** (visible, hunts the flyer), **Hidden Squall** (invisible knock-down), **Mirage** (a fake thermal
+  wearing a Tailwind player's name). You choose the card, the spot and the moment; points come from what your
+  card did to the flyer, not from tapping. Each team holds a limited number of live cards and cards keep their
+  distance, so a big team can't carpet the sky. The game checks every play; the phones only ask.
+- **Crowd Calls** — every 15 s: Thermal Column / Lightning Barrage, Golden Rings / Headwind, Calm Skies / Fog Bank.
 - **Flight card** — every run gets a shareable 1080×1350 card (altitude curve vs. the win line, rank, crowd verdict),
   downloadable or shared from the phone. Served by the relay itself: no cloud bucket needed.
 - **Daily boards** — Top Flyers *and* Top Winds (the crowd scores too), rotating on the attract screen.
 - **Ghosts** — race today's best run; staff press **F1** to record a Cloud9 pro's run as the PRO ghost.
 - **FINAL GUST** — the last 10 seconds hand the flyer to the crowd: every phone becomes one big button and
   Tailwind vs Storm play tug-of-war with the flyer's altitude (per-capita, so the smaller team can still win).
-- **Specials** — a phone that taps 25 gusts unlocks one hero moment per flight: Tailwind calls a golden
+- **Specials** — a phone whose cards earn 25 points unlocks one hero moment per flight: Tailwind calls a golden
   **Jet Stream**, Storm unleashes a **Twister** that sweeps the sky. The caller's name goes up in lights.
 - **Reactions** — 🔥 😱 ❤️ ⭐ from phones float up the booth screen with names; 8 in 3 seconds and
   *THE CROWD GOES WILD* (confetti, banner, sound).
@@ -170,17 +179,17 @@ Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot play
 | Who | Controls |
 |---|---|
 | Flyer | **Tap** Space / W / ↑ / pad A = flap · **Hold** = glide · A/D / ←→ / stick = steer |
-| Crowd | Pick a side · tap **GUST** · vote in **Crowd Calls** |
+| Crowd | Pick a side · tap a card, then the sky map · shout at the flyer · vote in **Crowd Calls** · tap **FINAL GUST** |
 | Staff | **F1** = next run records the PRO ghost · `/dashboard` on any laptop |
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-  P["Phones<br/>relay/wwwroot/index.html"] -- "join · gust · vote" --> R["Relay<br/>ASP.NET Core · relay/Program.cs"]
+  P["Phones<br/>relay/wwwroot/index.html"] -- "join · cards · vote" --> R["Relay<br/>ASP.NET Core · relay/Program.cs"]
   R -- "stamped crowd events" --> G["Booth game<br/>Unity 6 · URP 2D"]
   G -- "state · crowd calls · results" --> R
-  R -- "live state" --> P
+  R -- "live state · sky map" --> P
   G -- "POST /api/run" --> R
   R --> C["/card/:id<br/>flight card"]
   R --> D["/dashboard<br/>booth metrics"]
@@ -241,10 +250,14 @@ Past a cap the phone says the booth is full and retries every 10 s; a booth scre
 is deliberately no per-IP limit: at a booth every phone shares the venue Wi-Fi's one address. With these limits the
 100-phone test on a local relay still loses nothing (p50 1 ms tap to game).
 
-Scores are checked too. A run is only stored while that room's booth screen is online, and the relay refuses any run
-no real flight could produce: more than 5,400 m, a layer above the altitude, a summit below the top, or a score
-above altitude × 1.25 + style + the summit time bonus. That stops typed-in or scripted scores. It is a plausibility
-check, not proof: a browser build can't keep a secret.
+Scores are witnessed, not just checked. The relay watches every flight live: the booth screen streams its altitude
+4 times a second, and a flight that climbs faster than the wisp can fly is marked bad. At take-off the relay hands
+that booth screen (and only it) a one-time flight token. A score is stored only if it carries the token of a flight
+the relay just saw land, claims no more height than the relay saw, and passes the plausibility rules (≤ 5,400 m, a
+layer that matches the altitude, a score within altitude × 1.25 + style + summit bonus). Each flight posts once.
+So a forged score needs a real-time 75-second fake flight inside the physics, one per room per flight, and nobody
+can post onto someone else's flight. What it can't stop: a modified build flying a believable fake in real time.
+A browser build can't keep a secret, so that last step would need the physics re-run on the server.
 
 ```
 node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
