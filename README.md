@@ -47,7 +47,12 @@ team gets a live dashboard of how many people actually engaged.
 | | |
 |---|---|
 | ![Run](docs/media/run.png) | ![Results](docs/media/results.png) |
-| **During the run:** time ring, altimeter with the crowd's *win line*, live crowd meters, Crowd Call votes, a mini QR so late arrivals join mid-flight. | **Results:** score and daily rank, ghost comparison, crowd verdict + MVP, and a QR to the player's **flight card**. |
+| **During the run:** time ring, altimeter with the crowd's *win line*, each team's live cards against its limit, *THE LINE KNOWS 2 SECRETS*, card banners with the player's name (*Rook's HIDDEN SQUALL*, *MIRAGE! Rook FOOLED YOU*), Crowd Call votes, a mini QR so late arrivals join mid-flight. | **Results:** score and daily rank, ghost comparison, crowd verdict + MVP, and a QR to the player's **flight card**. |
+
+| The booth screen: *Gale's HIDDEN SQUALL* | The same second on a Storm phone |
+|---|---|
+| ![Secret on the booth screen](docs/media/secret-screen.png) | ![Secrets on the phone](docs/media/secret-phone.jpg) |
+| The flyer only learns about a secret card when it hits. The banner names the player who set it. | The phone shows the sky ahead with every secret marked (squalls, mirages, secret updrafts, and which ones a Flare exposed), the hand of cards, energy and each team's live cards. |
 
 ## What's in it
 
@@ -60,6 +65,8 @@ team gets a live dashboard of how many people actually engaged.
   wearing a Tailwind player's name). You choose the card, the spot and the moment; points come from what your
   card did to the flyer, not from tapping. Each team holds a limited number of live cards and cards keep their
   distance, so a big team can't carpet the sky. The game checks every play; the phones only ask.
+- **Phones keep their seat** — a phone that drops off the venue Wi-Fi comes back as the same player, with its
+  cards, energy and points (a random key kept in the browser; the newest connection with that key wins).
 - **Crowd Calls** — every 15 s: Thermal Column / Lightning Barrage, Golden Rings / Headwind, Calm Skies / Fog Bank.
 - **Flight card** — every run gets a shareable 1080×1350 card (altitude curve vs. the win line, rank, crowd verdict),
   downloadable or shared from the phone. Served by the relay itself: no cloud bucket needed.
@@ -93,11 +100,15 @@ team gets a live dashboard of how many people actually engaged.
 - **Booth dashboard** (`/dashboard`) — live flights, phones joined, peak crowd, crowd per flight, flights per hour,
   top flyers/winds, recent flights with card links. Its one-day Booth report includes crowd interactions, summit rate,
   busiest hour and top-five lists; download one CSV row per flight plus a summary JSON, or print a one-page summary.
-  `/api/report?day=YYYY-MM-DD&room=ABCD` serves the same report. Phone and interaction counters are in memory and reset
+  `/api/report?day=YYYY-MM-DD&room=ABCD&tz=America/Los_Angeles` serves the same report; the dashboard sends the
+  booth browser's own timezone, so a booth whose date differs from the host's (UTC) still counts its phones. Phone and interaction counters are in memory and reset
   when the relay restarts; reports disclose when those daily counters are unavailable. The dashboard auto-refreshes live metrics every 5 s.
 - **Feel** — a looping soundtrack that swells as the flyer climbs, 26 sound cues with variants for the frequent ones
   (each a drop-in file, see [docs/SOUND_PROMPTS.md](docs/SOUND_PROMPTS.md)), screen shake, sparks,
   speed lines, a capped lightning flash (no full-white strobes), haptics and reduced-motion support on phones.
+- **A wisp with moods** — its face is its own layer: a grin on every boost, `><` when it's hit, a blink now and then,
+  and a nervous sideways glance when a secret card is close. The glance shows for a squall and an updraft alike, so
+  it's a hint, not a giveaway.
 - **Original everything** — all art is drawn by code in [`tools/make_art.py`](tools/make_art.py) (Pillow, 4×
   supersampled); no Riot or Cloud9 assets.
 
@@ -109,9 +120,11 @@ team gets a live dashboard of how many people actually engaged.
 |---|---|
 | ![Final Gust](docs/media/final-gust.png) | ![Phone final](docs/media/phone-final.jpg) |
 
-| Phone | Flight card | Dashboard |
-|---|---|---|
-| ![Phone](docs/media/phone-play.jpg) | ![Card](docs/media/flight-card.jpg) | ![Dashboard](docs/media/dashboard.jpg) |
+| Phone during a flight | Flight card |
+|---|---|
+| ![Phone](docs/media/phone-play.jpg) | ![Card](docs/media/flight-card.jpg) |
+
+![Booth dashboard](docs/media/dashboard.jpg)
 
 ## Compared with last year's event-game winner
 
@@ -174,7 +187,8 @@ No venue Wi-Fi? Any Wi-Fi router or phone hotspot will do: the PC and the phones
 nothing goes to the internet. If the relay can't be reached the game still plays solo, and a callsign screen left
 alone for 30 seconds returns to attract for the next fan.
 Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot plays: soak test / demo loop) ·
-`-shots <dir>` (saves stills). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
+`-shots <dir>` (saves stills) · `-record <dir> -recordSeconds N` (one JPG per frame at 30 fps, plus each frame's
+flight time in `clock.txt`). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
 
 | Who | Controls |
 |---|---|
@@ -190,16 +204,17 @@ flowchart LR
   R -- "stamped crowd events" --> G["Booth game<br/>Unity 6 · URP 2D"]
   G -- "state · crowd calls · results" --> R
   R -- "live state · sky map" --> P
-  G -- "POST /api/run" --> R
+  R -- "one-time flight token" --> G
+  G -- "POST /api/run + token" --> R
   R --> C["/card/:id<br/>flight card"]
   R --> D["/dashboard<br/>booth metrics"]
 ```
 
-The game is the authority (physics, meters, votes, scoring); the relay stamps phone messages with id/name/team,
-rate-limits taps, stores runs (`relay/data/runs.jsonl`) and serves the web pages and QR codes.
+The game is the authority (physics, cards, energy, votes, scoring); the relay stamps phone messages with id/name/team,
+rate-limits taps and card plays, watches every flight live (see *Scores are witnessed* below), stores runs (`relay/data/runs.jsonl`) and serves the web pages and QR codes.
 
 - `Updraft/Assets/Updraft/Scripts` — `Game` (state machine + booth flow), `World` (seeded sky, hazards, sky rig),
-  `Player`, `Crowd` (pure C#: meters, votes, crowd scoring), `Leaderboard` (daily board + ghosts, atomic save),
+  `Player` (incl. the face moods), `Crowd` (pure C#: cards, energy, team limits, votes, crowd scoring), `Leaderboard` (daily board + ghosts, atomic save),
   `Relay`, `Ui` (all screens), `Fx`, `Sfx` (SFX + procedural music), `Art` (sprite + font loading).
 - All gameplay numbers live in `Tuning.cs`.
 - Tests: Unity Test Runner → EditMode (`Assets/Updraft/Tests`), or
@@ -275,6 +290,8 @@ node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
 
 ## Not done yet
 
-A playtest with a real crowd. Balance (team meters, spawn costs, the 75-second run) is tuned with bots and solo
-runs, not yet with a queue of strangers. The load test above shows the relay keeps up with a crowd; it can't
+A playtest with a real crowd. Balance (card costs, energy, team card limits, the 75-second run) is tuned with bots
+and simulated phones, not yet with a queue of strangers. In the last three recorded runs with 6 to 9 simulated phones Storm
+won two, and in the busiest ones about half the plays were refused because the team's sky was full: both worth
+checking with real people. The load test above shows the relay keeps up with a crowd; it can't
 show whether strangers find the game fun.

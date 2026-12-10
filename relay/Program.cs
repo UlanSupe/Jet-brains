@@ -132,9 +132,10 @@ app.MapGet("/stats", () => Results.Json(rooms.Values.Select(r => new
     gusts = r.Gusts, votes = r.Votes, reactions = r.Reactions, specials = r.Specials, since = r.Created
 })));
 
-app.MapGet("/api/report", (string? day, string? room) =>
+// `tz` = the booth browser's timezone (the dashboard sends it), so the day's phone counters match the booth's date.
+app.MapGet("/api/report", (string? day, string? room, string? tz) =>
 {
-    var timeZoneId = Environment.GetEnvironmentVariable("TZ");
+    var timeZoneId = tz ?? Environment.GetEnvironmentVariable("TZ");
     var reportDay = day ?? BoardDay.For(DateTimeOffset.UtcNow, timeZoneId);
     if (!DateOnly.TryParseExact(reportDay, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out _))
         return Results.BadRequest(new { error = "day must use YYYY-MM-DD" });
@@ -199,7 +200,7 @@ async Task RunPhone(Room room, Conn ws, int id)
 {
     var p = new Phone(id, ws);
     room.Phones[id] = p;
-    room.PhoneConnected(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+    room.PhoneConnected();
     await ws.Send($$"""{"t":"welcome","id":{{id}},"host":{{(room.Game != null ? "true" : "false")}}}""");
 
     await foreach (var raw in ws.Receive())
@@ -222,7 +223,7 @@ async Task RunPhone(Room room, Conn ws, int id)
                 await SendGame(room, Stamp("team", p));
                 break;
             case "gust" when p.Joined && p.AllowGust():
-                room.RecordGust(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                room.RecordGust();
                 await SendGame(room, Stamp("gust", p));
                 break;
             // A card from the phone's hand, played onto the sky map: x across, y above the flyer, both sent in tenths.
@@ -232,7 +233,7 @@ async Task RunPhone(Room room, Conn ws, int id)
                 if (!(p.Team == "tail" ? card is "thermal" or "updraft" or "flare" : card is "cloud" or "squall" or "mirage")) break;
                 var px = (int)Math.Round(Math.Clamp(Number(n["x"]), -8, 8) * 10);
                 var py = (int)Math.Round(Math.Clamp(Number(n["y"]), 0, 30) * 10);
-                room.RecordGust(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                room.RecordGust();
                 await SendGame(room, Stamp("play", p, $",\"card\":\"{card}\",\"x\":{px},\"y\":{py}"));
                 break;
             case "predict" when p.Joined:
@@ -241,17 +242,17 @@ async Task RunPhone(Room room, Conn ws, int id)
                 await SendGame(room, Stamp("predict", p, $",\"opt\":{pick}"));
                 break;
             case "special" when p.Joined && p.AllowSlow(ref p.LastSpecial, 1000):
-                room.RecordSpecial(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                room.RecordSpecial();
                 await SendGame(room, Stamp("special", p));
                 break;
             case "react" when p.Joined && p.AllowSlow(ref p.LastReact, 600):
                 var r = n!["r"]?.GetValue<string>();
                 if (r is not ("fire" or "wow" or "heart" or "star")) break;
-                room.RecordReaction(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                room.RecordReaction();
                 await SendGame(room, Stamp("react", p, $",\"r\":\"{r}\""));
                 break;
             case "vote" when p.Joined:
-                room.RecordVote(BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ")));
+                room.RecordVote();
                 var vid = n!["vid"]?.GetValue<int>() ?? 0;
                 var opt = n["opt"]?.GetValue<int>() == 1 ? 1 : 0;
                 await SendGame(room, Stamp("vote", p, $",\"vid\":{vid},\"opt\":{opt}"));
@@ -384,7 +385,7 @@ class RunStore
                 .OrderBy(r => Long(r, "ts")).ToList();
 
         var roomCounters = rooms.Where(r => room == null || r.Code.Equals(room, StringComparison.OrdinalIgnoreCase))
-            .Select(r => r.DailyCounters(day)).Where(c => c != null).Select(c => c!).ToArray();
+            .Select(r => r.DailyCounters(day, BoardDay.Resolve(timeZoneId))).Where(c => c != null).Select(c => c!).ToArray();
         var hours = new int[24];
         var timeZone = BoardDay.Resolve(timeZoneId);
         foreach (var flight in flights)
@@ -537,28 +538,40 @@ class Room(string code)
     // phone's old socket often lingers half-open after it reconnects.
     public int IdFor(string key, Func<int> next) => key.Length < 16 ? next() : _keys.GetOrAdd(key, _ => next());
 
-    readonly ConcurrentDictionary<string, DailyRoomCounters> _daily = new(StringComparer.Ordinal);
+    readonly ConcurrentDictionary<string, DailyRoomCounters> _hours = new(StringComparer.Ordinal);
     public string Code { get; } = code;
     public DateTime Created { get; } = DateTime.UtcNow;
     public Conn? Game;
     public readonly ConcurrentDictionary<int, Phone> Phones = new();
     public int Runs, PhonesEver, PeakCrowd, Gusts, Votes, Reactions, Specials;
 
-    public void PhoneConnected(string day)
+    public void PhoneConnected()
     {
         Interlocked.Increment(ref PhonesEver);
         var crowd = Phones.Count;
         UpdatePeak(ref PeakCrowd, crowd);
-        Daily(day).PhoneConnected(crowd);
+        Hour().PhoneConnected(crowd);
     }
 
-    public void RecordGust(string day) { Interlocked.Increment(ref Gusts); Daily(day).Gust(); }
-    public void RecordVote(string day) { Interlocked.Increment(ref Votes); Daily(day).Vote(); }
-    public void RecordReaction(string day) { Interlocked.Increment(ref Reactions); Daily(day).Reaction(); }
-    public void RecordSpecial(string day) { Interlocked.Increment(ref Specials); Daily(day).Special(); }
-    public DailyRoomSnapshot? DailyCounters(string day) => _daily.TryGetValue(day, out var counters) ? counters.Snapshot() : null;
+    public void RecordGust() { Interlocked.Increment(ref Gusts); Hour().Gust(); }
+    public void RecordVote() { Interlocked.Increment(ref Votes); Hour().Vote(); }
+    public void RecordReaction() { Interlocked.Increment(ref Reactions); Hour().Reaction(); }
+    public void RecordSpecial() { Interlocked.Increment(ref Specials); Hour().Special(); }
 
-    DailyRoomCounters Daily(string day) => _daily.GetOrAdd(day, _ => new DailyRoomCounters());
+    // Counters are kept per UTC hour and summed into a day in the booth's own timezone, so a booth whose date differs
+    // from the relay's (Los Angeles after 4 pm on a UTC host) still sees its phones.
+    // ponytail: hour buckets, so a half-hour-offset zone (India) can put up to 30 min of events on the next day.
+    public DailyRoomSnapshot? DailyCounters(string day, TimeZoneInfo timeZone)
+    {
+        var hours = _hours.Where(h => TimeZoneInfo.ConvertTime(
+                DateTimeOffset.ParseExact(h.Key, "yyyy-MM-ddTHH", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal), timeZone)
+            .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == day).Select(h => h.Value.Snapshot()).ToList();
+        return hours.Count == 0 ? null : new DailyRoomSnapshot(hours.Sum(h => h.PhonesJoined), hours.Max(h => h.PeakCrowd),
+            hours.Sum(h => h.Gusts), hours.Sum(h => h.Votes), hours.Sum(h => h.Reactions), hours.Sum(h => h.Specials));
+    }
+
+    DailyRoomCounters Hour() =>
+        _hours.GetOrAdd(DateTimeOffset.UtcNow.ToString("yyyy-MM-ddTHH", CultureInfo.InvariantCulture), _ => new DailyRoomCounters());
 
     static void UpdatePeak(ref int location, int value)
     {

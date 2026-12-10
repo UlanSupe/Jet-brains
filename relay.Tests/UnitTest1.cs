@@ -574,6 +574,26 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
+    public async Task Report_counts_phones_on_the_booth_day_not_the_relay_day()
+    {
+        // The relay runs on UTC; a booth in another timezone is often on another date (Los Angeles after 4 pm).
+        // Pick a zone whose date differs from UTC right now, so the old relay-day counters would read zero.
+        var tz = DateTimeOffset.UtcNow.Hour >= 10 ? "Pacific/Kiritimati" : "Etc/GMT+12";
+        var boothDay = BoardDay.For(DateTimeOffset.UtcNow, tz);
+        Assert.NotEqual(BoardDay.For(DateTimeOffset.UtcNow, null), boothDay);
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        using var phone = await ConnectPhoneAsync(room);
+        await SendJsonAsync(phone, new { t = "join", name = "Late", team = "tail" });
+        using (var join = await ReceiveJsonAsync(game)) Assert.Equal("join", join.RootElement.GetProperty("t").GetString());
+
+        using var response = await _client.GetAsync($"/api/report?day={boothDay}&room={room}&tz={Uri.EscapeDataString(tz)}");
+        using var report = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync());
+        Assert.True(report.RootElement.GetProperty("counterDataAvailable").GetBoolean());
+        Assert.Equal(1, report.RootElement.GetProperty("summary").GetProperty("phonesJoined").GetInt32());
+    }
+
+    [Fact]
     public async Task Top_endpoint_uses_the_booth_day_when_given()
     {
         // The game stamps runs with the booth PC's local date, which can differ from the relay's TZ day.

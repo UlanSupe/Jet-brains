@@ -97,7 +97,7 @@
     <div class="glass kpi"><small>PHONES JOINED</small><b id="kPhones">0</b><span>people who scanned</span></div>
     <div class="glass kpi"><small>PEAK CROWD</small><b id="kPeak">0</b><span>phones at once</span></div>
     <div class="glass kpi"><small>CROWD PER FLIGHT</small><b id="kPer">0</b><span>avg winds playing along</span></div>
-    <div class="glass kpi"><small>GUSTS · VOTES</small><b id="kTaps">0</b><span id="kVotes">0 votes</span></div>
+    <div class="glass kpi"><small>CARDS + TAPS · VOTES</small><b id="kTaps">0</b><span id="kVotes">0 votes</span></div>
     <div class="glass kpi"><small>HYPE</small><b id="kHype">0</b><span id="kSpecials">0 specials fired</span></div>
   </div>
 
@@ -229,6 +229,7 @@ async function loadReport() {
   if (!$('reportDay').value) $('reportDay').value = today();
   if ($('reportDay').value) params.set('day', $('reportDay').value);
   if ($('reportRoom').value) params.set('room', $('reportRoom').value);
+  params.set('tz', Intl.DateTimeFormat().resolvedOptions().timeZone);   // count the day the way this booth does
   $('reportStatus').textContent = 'Loading report…';
   try {
     const response = await fetch('/api/report?' + params);
@@ -249,7 +250,7 @@ function renderReport(report) {
   const metrics = [
     ['FLIGHTS', s.flights], ['UNIQUE FLYERS', s.uniqueFlyers], ['PHONES JOINED', s.phonesJoined],
     ['PEAK CROWD', s.peakCrowd], ['AVG CROWD / FLIGHT', s.averageCrowdPerFlight.toFixed(1)],
-    ['GUSTS', s.gusts], ['VOTES', s.votes], ['REACTIONS', s.reactions], ['SPECIALS', s.specials],
+    ['CARDS + TAPS', s.gusts], ['VOTES', s.votes], ['REACTIONS', s.reactions], ['SPECIALS', s.specials],
     ['SUMMIT RATE', s.summitRate.toFixed(1) + '%'], ['BUSIEST HOUR', s.busiestHour ? `${s.busiestHour.hour} · ${s.busiestHour.flights}` : '—']
   ];
   $('reportMeta').textContent = `${report.day} · ${report.room || 'All screens'} · ${report.timeZone}`;
@@ -257,7 +258,7 @@ function renderReport(report) {
   $('reportFlyers').innerHTML = report.topFlyers.length ? report.topFlyers.map(f => `<li><strong>${esc(f.name)}</strong> · ${f.score.toLocaleString('en')} pts · ${f.meters.toLocaleString('en')} m · ${f.flights} flights</li>`).join('') : '<li>No flights recorded.</li>';
   $('reportWinds').innerHTML = report.topWinds.length ? report.topWinds.map(w => {
     const team = w.team === 'storm' ? 'storm' : 'tail';
-    return `<li><strong>${esc(w.name)}</strong> · <span class="team ${team}">${ICON[team]}${team === 'storm' ? 'Storm' : 'Tailwind'}</span> · ${w.total.toLocaleString('en')} pts</li>`;
+    return `<li><strong>${esc(w.name)}</strong> · <span class="team ${team}">${ICON[team]}</span> · ${w.total.toLocaleString('en')} pts</li>`;
   }).join('') : '<li>No wind totals recorded.</li>';
   $('reportCounterNote').textContent = report.counterDataAvailable
     ? report.counterNote
