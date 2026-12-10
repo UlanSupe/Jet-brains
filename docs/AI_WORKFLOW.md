@@ -74,7 +74,24 @@ diffs, and Junie's tests now guard Claude Code's relay.
   resumable.
 
 **Next time:** ask for a Docker build job in CI along with the Dockerfile, and give each card a "what you can't
-verify, list it" line so the gaps arrive as a checklist.
+verify, list it" line so the gaps arrive as a checklist. (The Docker job is now in CI: the first lesson, closed.)
+
+## After the cards: the same loop, written down first
+
+Later relay work followed the cards' rule (outcome first, checks I run myself), with Claude Code and one more step:
+the design and the plan are committed before the code.
+
+- **Crowd limits** ([spec](superpowers/specs/2026-12-06-relay-limits-design.md),
+  [plan](superpowers/plans/2026-12-06-relay-limits.md)): a hundred phones and 300 taps a second. Three approaches
+  were written up; the hard one (kick offenders, per-IP caps) was rejected because every phone at a booth shares the
+  venue Wi-Fi's one address. Each limit got a failing test first (20 messages/s, 300 phones a room, 100 rooms, a phone
+  that never reads can't stall the others), then the code. The load test re-run: 100 phones, 14,577 taps, 0 lost.
+- **Score check:** a public relay should not accept a typed-in score. The test listing impossible runs (999,999
+  points, 99,999 m, layer 9 at 100 m, a summit below the top) went red first; the check mirrors the game's own score
+  formula, and a real recorded flight (7,806 points, 3,737 m, layer 7) still passes.
+- **Review caught a real bug in the instructions:** the hosted game picks a random room, but the judge text said to
+  open `?room=BOOTH` without a phone, which joins nobody's game. Fixed with a `/join` link to the newest game screen,
+  test first.
 
 ## Numbers
 
@@ -86,3 +103,4 @@ verify, list it" line so the gaps arrive as a checklist.
 | CI | 3 jobs (tests, Qodana, HTTP Client), green on the first run |
 | Bugs found in review / on deploy | 3: board-day mismatch, README placeholders, Docker `unzip` exit code |
 | Load test (after) | 100 simulated phones on the hosted relay, 0 taps lost — see the README |
+| Relay tests today | 18 (Junie's 11 still guard the core), CI now 4 jobs with the Docker image build |

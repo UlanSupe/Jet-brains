@@ -7,12 +7,27 @@ One fan flies a little sky spirit up through nine cloud layers. **Everyone waiti
 becomes the wind**: Tailwind opens thermals to lift the flyer, Storm brews grumpy thunderclouds to knock them
 down, and every 15 seconds the whole crowd votes on a sky event.
 
+## 60-second judge test
+
+1. Open [the booth game](https://updraft-relay.onrender.com/play/) on a computer. The first visit can take up to a
+   minute if the free host was asleep.
+2. Scan the QR code on the game screen with a phone. No phone at hand? Open
+   [updraft-relay.onrender.com/join](https://updraft-relay.onrender.com/join) in a second browser window: it joins the
+   game screen opened last (the link printed under the QR always joins that exact screen). Enter a nickname, pick
+   Tailwind or Storm.
+3. In the game press Space to start, Enter to keep the callsign, Space to take off. Tap Space to flap, hold it to
+   glide, A / D to steer. Tap GUST on the phone: a thermal or storm cloud appears with your nickname on it.
+4. Open [the dashboard](https://updraft-relay.onrender.com/dashboard): your flight, the phone you joined with and
+   the crowd's taps are counted, and **Download report** in Booth report saves the day as CSV and JSON.
+
+Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?autopilot) flies the wisp by itself.
+
 ## Try it now
 
 | Open | What to do |
 |---|---|
 | [Booth game](https://updraft-relay.onrender.com/play/) | Open on a laptop or TV in Chrome, Edge or Firefox. |
-| [Phone page](https://updraft-relay.onrender.com/?room=BOOTH) | Scan the QR the booth game shows (or open this on a phone) and join Tailwind or Storm. No app, no login. |
+| [Phone page](https://updraft-relay.onrender.com/join) | Scan the QR the booth game shows, or open this link: it joins the game screen opened last. Each screen has its own four-letter room. No app, no login. |
 | [Booth dashboard](https://updraft-relay.onrender.com/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |
 
 Opening the bare link on a computer starts the game; phones land on the join page. The free host sleeps after 15 idle minutes: the first visit can take about a minute, and boards reset on restart.
@@ -225,6 +240,11 @@ second of any kind (extra ones are dropped, nobody is kicked), a phone on bad Wi
 Past a cap the phone says the booth is full and retries every 10 s; a booth screen can always open its room. There
 is deliberately no per-IP limit: at a booth every phone shares the venue Wi-Fi's one address. With these limits the
 100-phone test on a local relay still loses nothing (p50 1 ms tap to game).
+
+Scores are checked too. A run is only stored while that room's booth screen is online, and the relay refuses any run
+no real flight could produce: more than 5,400 m, a layer above the altitude, a summit below the top, or a score
+above altitude × 1.25 + style + the summit time bonus. That stops typed-in or scripted scores. It is a plausibility
+check, not proof: a browser build can't keep a secret.
 
 ```
 node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30

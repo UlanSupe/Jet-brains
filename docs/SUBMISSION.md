@@ -117,7 +117,7 @@ remote play.
    thermals or storm clouds appear with your name.
 4. After the run, scan the results QR for the flight card. The dashboard is at `/dashboard`.
 
-No phone at hand? Open https://updraft-relay.onrender.com/?room=BOOTH in a second browser window. The Windows
+No phone at hand? Open https://updraft-relay.onrender.com/join in a second browser window: it joins the game screen opened last. The Windows
 build is on the Release page above; run `UPDRAFT.exe -relay https://updraft-relay.onrender.com`.
 
 ## YouTube

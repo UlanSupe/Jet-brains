@@ -22,6 +22,8 @@ var rooms = new ConcurrentDictionary<string, Room>(StringComparer.OrdinalIgnoreC
 // ponytail: checked before joining, so a burst of simultaneous joins can overshoot by a few; fine for a soft cap.
 const int MaxPhonesPerRoom = 300, MaxRooms = 100;
 var nextId = 0;
+// The booth screen that opened last: /join sends a judge's second window there without typing a room code.
+string? newestGameRoom = null;
 // Staff PIN for /api/admin: ADMIN_PIN env var, or a fresh 4-digit PIN printed on start.
 var adminPin = Environment.GetEnvironmentVariable("ADMIN_PIN");
 if (string.IsNullOrWhiteSpace(adminPin))
@@ -60,6 +62,8 @@ string PublicBase(HttpContext ctx) =>
 string JoinUrl(HttpContext ctx, string room) => $"{PublicBase(ctx)}/?room={Uri.EscapeDataString(room)}";
 string CardUrl(HttpContext ctx, string id) => $"{PublicBase(ctx)}/card/{Uri.EscapeDataString(id)}";
 
+// ponytail: two screens opened seconds apart race for /join; the QR and the link under it are always exact.
+app.MapGet("/join", () => Results.Redirect($"/?room={Uri.EscapeDataString(newestGameRoom ?? "BOOTH")}"));
 app.MapGet("/join-url", (HttpContext ctx, string room) => Results.Text(JoinUrl(ctx, room)));
 
 // QR for the join page (?room=) or for a finished run's flight card (?card=).
@@ -81,6 +85,7 @@ app.MapPost("/api/run", async (HttpContext ctx) =>
     var room = Clean(run?["room"]?.GetValue<string>(), 8).ToUpperInvariant();
     // Only a room with a live booth screen may post: keeps a public relay from being stuffed with fake scores.
     if (run == null || !rooms.TryGetValue(room, out var r) || r.Game == null) return Results.StatusCode(403);
+    if (!PlausibleRun(run)) return Results.UnprocessableEntity();
     run["name"] = Clean(run["name"]?.GetValue<string>(), 12);
     run["room"] = room;
     return Results.Json(new { id = runs.Add(run) });
@@ -160,6 +165,7 @@ async Task RunGame(Room room, Conn ws)
 {
     var old = room.Game;
     room.Game = ws;
+    newestGameRoom = room.Code;
     if (old != null) await old.Close();
     // Replay current crowd so a restarted game sees phones that joined earlier.
     foreach (var p in room.Phones.Values.Where(p => p.Joined))
@@ -263,6 +269,23 @@ static async Task SendGame(Room room, string msg)
 static void Broadcast(Room room, string msg)
 {
     foreach (var p in room.Phones.Values) p.Ws.Post(msg);
+}
+
+// Plausibility, not proof: a browser build can't keep a secret, so this only refuses what no real flight could post.
+// Mirrors the game's score (altitude x sky multiplier up to 1.25 + style + up to 7,500 summit time bonus) and its
+// 9 layers of 600 m. ponytail: style cap is ~4x the best haul seen in playtests (3,515); raise it if a real run trips it.
+static bool PlausibleRun(JsonObject run)
+{
+    const int SummitMeters = 5400, MaxStyle = 15_000, SummitBonus = 7_500;
+    int? Int(string key) => run[key] switch { null => 0, JsonValue v when v.TryGetValue<int>(out var i) => i, _ => null };
+    if (Int("meters") is not { } meters || Int("score") is not { } score || Int("layer") is not { } layer || Int("style") is not { } style)
+        return false;
+    var summit = run["summit"] is JsonValue s && s.TryGetValue<bool>(out var b) && b;
+    return meters is >= 0 and <= SummitMeters + 100
+        && layer is >= 0 and <= 9 && layer <= meters / 600 + 1
+        && style is >= 0 and <= MaxStyle
+        && score >= 0 && score <= meters * 1.25 + MaxStyle + (summit ? SummitBonus : 0)
+        && (!summit || meters >= SummitMeters - 10);
 }
 
 // Letters, digits, space, - and _ only: names are shown on the booth screen.

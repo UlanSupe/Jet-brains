@@ -252,7 +252,7 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
             await CloseGameAsync(game, room);
         }
 
-        var run = new { room, name = "Pilot", day = "2030-01-01", score = 420, meters = 123, layer = 4 };
+        var run = new { room, name = "Pilot", day = "2030-01-01", score = 420, meters = 123, layer = 1 };
         using var forbidden = await _client.PostAsJsonAsync("/api/run", run);
         Assert.Equal(HttpStatusCode.Forbidden, forbidden.StatusCode);
 
@@ -270,6 +270,48 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         Assert.Equal(id, storedBody.RootElement.GetProperty("id").GetString());
         Assert.Equal("Pilot", storedBody.RootElement.GetProperty("name").GetString());
         Assert.True(File.Exists(_factory.RunStorePath));
+    }
+
+    [Fact]
+    public async Task Join_link_sends_a_second_window_to_the_newest_game_screen()
+    {
+        var older = NewRoom();
+        var newer = NewRoom();
+        using var first = await ConnectGameAsync(older);
+        await WaitForRoomAsync(older, r => r.GetProperty("online").GetBoolean());
+        using var second = await ConnectGameAsync(newer);
+        await WaitForRoomAsync(newer, r => r.GetProperty("online").GetBoolean());
+
+        using var client = _factory.CreateClient(new() { AllowAutoRedirect = false });
+        using var join = await client.GetAsync("/join");
+        Assert.Equal(HttpStatusCode.Redirect, join.StatusCode);
+        Assert.Equal($"/?room={newer}", join.Headers.Location?.OriginalString);
+    }
+
+    [Fact]
+    public async Task Runs_no_real_flight_could_produce_are_refused()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        object[] impossible =
+        [
+            new { room, name = "Huge", score = 999_999, meters = 4000, layer = 7 },
+            new { room, name = "Space", score = 9000, meters = 99_999, layer = 9 },
+            new { room, name = "Jump", score = 300, meters = 100, layer = 9 },
+            new { room, name = "Top", score = 300, meters = 100, layer = 1, summit = true },
+            new { room, name = "Style", score = 300, meters = 100, layer = 1, style = 50_000 },
+            new { room, name = "Text", score = "lots", meters = 100, layer = 1 },
+            new { room, name = "Minus", score = -5, meters = 100, layer = 1 }
+        ];
+        foreach (var run in impossible)
+        {
+            using var refused = await _client.PostAsJsonAsync("/api/run", run);
+            Assert.Equal(HttpStatusCode.UnprocessableEntity, refused.StatusCode);
+        }
+
+        // A summit flight on Storm Season with a big style haul is still a real flight.
+        using var summit = await _client.PostAsJsonAsync("/api/run", new { room, name = "Ace", score = 6750 + 4200 + 3000, meters = 5400, layer = 9, summit = true, style = 4200 });
+        Assert.Equal(HttpStatusCode.OK, summit.StatusCode);
     }
 
     [Fact]
@@ -295,9 +337,9 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         var day = BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ"));
         var flights = new object[]
         {
-            new { room, name = "Ada", day, score = 100, meters = 100, layer = 4, summit = true, crowd = 2, winds = new[] { new { name = "Juniper", team = "tail", total = 10 } } },
-            new { room, name = "Bea", day, score = 80, meters = 80, layer = 3, summit = false, crowd = 4, winds = new[] { new { name = "Juniper", team = "tail", total = 12 }, new { name = "Stormy", team = "storm", total = 5 } } },
-            new { room, name = "ada", day, score = 150, meters = 150, layer = 5, summit = false, crowd = 6, winds = new[] { new { name = "Juniper", team = "tail", total = 15 } } }
+            new { room, name = "Ada", day, score = 100, meters = 5400, layer = 9, summit = true, crowd = 2, winds = new[] { new { name = "Juniper", team = "tail", total = 10 } } },
+            new { room, name = "Bea", day, score = 80, meters = 80, layer = 1, summit = false, crowd = 4, winds = new[] { new { name = "Juniper", team = "tail", total = 12 }, new { name = "Stormy", team = "storm", total = 5 } } },
+            new { room, name = "ada", day, score = 150, meters = 150, layer = 1, summit = false, crowd = 6, winds = new[] { new { name = "Juniper", team = "tail", total = 15 } } }
         };
         foreach (var flight in flights)
         {

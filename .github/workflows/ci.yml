@@ -21,6 +21,16 @@ jobs:
       - name: Test relay
         run: dotnet test relay.Tests/Updraft.Relay.Tests.csproj --configuration Release
 
+  relay-docker:
+    name: Relay Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      # The image Render deploys, built from the same Dockerfile and pinned WebGL release, so a deploy break shows
+      # up here first.
+      - name: Build the Render image
+        run: docker build --file relay/Dockerfile relay
+
   qodana:
     name: Qodana
     runs-on: ubuntu-latest
