@@ -25,9 +25,9 @@ the player at the booth, and the two sides each have their own look, colours and
 4. Open [the dashboard](https://updraft-relay.onrender.com/dashboard): your flight, the phone you joined with and
    the crowd's drops are counted, and **Download report** in Booth report saves the day as CSV and JSON.
 
-No phone at hand? The game never flies empty: any side nobody in the line is playing gets **sky spirits**, bot phones
-named "Sky …" that charge and drop like people. [/play/?democrowd](https://updraft-relay.onrender.com/play/?democrowd)
-keeps them on both sides every flight.
+Alone at the booth? The game never flies empty: any side nobody in the line is playing gets **sky spirits**, bot
+phones named "Sky …" that charge and drop like people, and a person who joins takes their side over mid-flight.
+[/play/?democrowd](https://updraft-relay.onrender.com/play/?democrowd) keeps them on both sides every flight.
 
 Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?autopilot) flies the wisp by itself.
 
@@ -58,6 +58,10 @@ team gets a live dashboard of how many people actually engaged.
 |---|---|
 | ![Drops on the booth screen](docs/media/drop-screen.png) | ![Charge & Drop on the phone](docs/media/drop-phone.jpg) |
 | Each drop lands about 1.75 s ahead of the flyer in the lane it was flicked into, with the thrower's name on it. | The phone: the three lanes with the flyer, its heading and where drops land, and the charge ring under the thumb. |
+
+![A solo flight: sky spirits play both sides](docs/media/solo-spirits.png)
+*The first fan of the day, nobody in line yet: sky spirits play both sides ("SKY SPIRITS PLAY THE WIND"), their drops
+signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as people.*
 
 ## What's in it
 
@@ -158,7 +162,8 @@ Build the WebGL player with **Updraft → Build WebGL** (writes into `relay/wwwr
 | scan the QR it shows | the phone page: join Tailwind or Storm and play along |
 | `http://localhost:5080/dashboard` | the events team's live booth metrics |
 
-URL options: `/play/?room=ABCD`, `/play/?autopilot` (bot flies the demo loop). The browser build uses the browser's
+URL options: `/play/?room=ABCD`, `/play/?autopilot` (bot flies the demo loop), `/play/?democrowd` (sky spirits on
+both sides every flight). The browser build uses the browser's
 own WebSocket (`Plugins/WebGL/UpdraftSocket.jslib`) and the relay serves the pre-gzipped files with the right headers.
 
 ## Publish or update the hosted WebGL build
