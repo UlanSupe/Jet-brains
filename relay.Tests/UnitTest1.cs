@@ -97,12 +97,12 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         Assert.Equal("Alice", joined.RootElement.GetProperty("name").GetString());
         Assert.Equal("storm", joined.RootElement.GetProperty("team").GetString());
 
-        await SendJsonAsync(phone, new { t = "gust" });
-        using var gust = await ReceiveJsonAsync(game);
-        Assert.Equal("gust", gust.RootElement.GetProperty("t").GetString());
-        Assert.Equal(id, gust.RootElement.GetProperty("id").GetInt32());
-        Assert.Equal("Alice", gust.RootElement.GetProperty("name").GetString());
-        Assert.Equal("storm", gust.RootElement.GetProperty("team").GetString());
+        await SendJsonAsync(phone, new { t = "drop", lane = 1, perfect = true });
+        using var drop = await ReceiveJsonAsync(game);
+        Assert.Equal("drop", drop.RootElement.GetProperty("t").GetString());
+        Assert.Equal(id, drop.RootElement.GetProperty("id").GetInt32());
+        Assert.Equal("Alice", drop.RootElement.GetProperty("name").GetString());
+        Assert.Equal("storm", drop.RootElement.GetProperty("team").GetString());
 
         var stats = await WaitForRoomAsync(room, state => state.GetProperty("phonesNow").GetInt32() == 1);
         Assert.Equal(1, stats.GetProperty("phonesNow").GetInt32());
@@ -115,7 +115,7 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
-    public async Task Card_plays_reach_the_game_checked_clamped_and_stamped()
+    public async Task Drops_reach_the_game_with_a_real_lane_and_at_most_one_per_charge()
     {
         var room = NewRoom();
         using var game = await ConnectGameAsync(room);
@@ -124,18 +124,29 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         await SendJsonAsync(phone, new { t = "join", name = "Nova", team = "tail" });
         using var joined = await ReceiveJsonAsync(game);
 
-        await SendJsonAsync(phone, new { t = "play", card = "squall", x = 1.0, y = 9.0 });   // a Storm card from a Tailwind phone
-        await SendJsonAsync(phone, new { t = "play", card = "nuke", x = 1.0, y = 9.0 });
-        await Task.Delay(260);
-        await SendJsonAsync(phone, new { t = "play", card = "thermal", x = 99.0, y = 9.04 });
+        await SendJsonAsync(phone, new { t = "drop", lane = 3, perfect = true });      // no such lane
+        await SendJsonAsync(phone, new { t = "drop", lane = "left", perfect = true }); // not a number
+        await SendJsonAsync(phone, new { t = "drop", lane = 1.5, perfect = true });    // not a lane
+        await SendJsonAsync(phone, new { t = "drop", lane = 2, perfect = true });
+        await SendJsonAsync(phone, new { t = "drop", lane = 0, perfect = false });     // inside the charge gap: a script
+        using (var first = await ReceiveJsonAsync(game))
+        {
+            Assert.Equal("drop", first.RootElement.GetProperty("t").GetString());
+            Assert.Equal(2, first.RootElement.GetProperty("lane").GetInt32());
+            Assert.True(first.RootElement.GetProperty("perfect").GetBoolean());
+            Assert.Equal("Nova", first.RootElement.GetProperty("name").GetString());
+        }
+        Assert.False(await ReceivesWithinAsync(game, TimeSpan.FromMilliseconds(250)), "A second drop inside 0.35 s must not reach the game.");
 
-        using var play = await ReceiveJsonAsync(game);
-        var root = play.RootElement;
-        Assert.Equal("play", root.GetProperty("t").GetString());
-        Assert.Equal("Nova", root.GetProperty("name").GetString());
-        Assert.Equal("thermal", root.GetProperty("card").GetString());
-        Assert.Equal(80, root.GetProperty("x").GetInt32());   // tenths, clamped to the playfield
-        Assert.Equal(90, root.GetProperty("y").GetInt32());
+        await Task.Delay(150);
+        await SendJsonAsync(phone, new { t = "drop", lane = 0, perfect = "yes" });     // only a real true counts as perfect
+        using (var second = await ReceiveJsonAsync(game))
+        {
+            Assert.Equal(0, second.RootElement.GetProperty("lane").GetInt32());
+            Assert.False(second.RootElement.GetProperty("perfect").GetBoolean());
+        }
+        var stats = await WaitForRoomAsync(room, state => state.GetProperty("drops").GetInt32() >= 2);
+        Assert.Equal(2, stats.GetProperty("drops").GetInt32());
     }
 
     [Fact]
@@ -149,36 +160,11 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         using var secondWelcome = await ReceiveJsonAsync(second);
         var id = firstWelcome.RootElement.GetProperty("id").GetInt32();
 
-        await SendJsonAsync(game, new { t = "you", id, e = 7, pts = 15, ok = true });
+        await SendJsonAsync(game, new { t = "you", id, pts = 15, drops = 2, say = "+15 · your lift caught BOT!" });
         using var mine = await ReceiveJsonAsync(first);
         Assert.Equal("you", mine.RootElement.GetProperty("t").GetString());
         Assert.Equal(15, mine.RootElement.GetProperty("pts").GetInt32());
         Assert.False(await ReceivesWithinAsync(second, TimeSpan.FromMilliseconds(300)), "Another phone's message must not be broadcast.");
-    }
-
-    [Fact]
-    public async Task Phone_gusts_are_limited_to_eight_per_second()
-    {
-        var room = NewRoom();
-        using var game = await ConnectGameAsync(room);
-        using var phone = await ConnectPhoneAsync(room);
-        using var welcome = await ReceiveJsonAsync(phone);
-
-        await SendJsonAsync(phone, new { t = "join", name = "Gusty", team = "tail" });
-        using var joined = await ReceiveJsonAsync(game);
-
-        var timer = Stopwatch.StartNew();
-        for (var i = 0; i < 12; i++) await SendJsonAsync(phone, new { t = "gust" });
-        Assert.True(timer.Elapsed < TimeSpan.FromSeconds(1), "The gust burst must fit inside one rate-limit window.");
-
-        for (var i = 0; i < 8; i++)
-        {
-            using var gust = await ReceiveJsonAsync(game);
-            Assert.Equal("gust", gust.RootElement.GetProperty("t").GetString());
-        }
-
-        var stats = await WaitForRoomAsync(room, state => state.GetProperty("gusts").GetInt32() >= 8);
-        Assert.Equal(8, stats.GetProperty("gusts").GetInt32());
     }
 
     [Fact]
@@ -458,15 +444,10 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         await SendJsonAsync(phone, new { t = "join", name = "Wind One", team = "tail" });
         using (var joined = await ReceiveJsonAsync(game)) Assert.Equal("join", joined.RootElement.GetProperty("t").GetString());
 
-        await SendJsonAsync(phone, new { t = "gust" });
-        using (var gust = await ReceiveJsonAsync(game)) Assert.Equal("gust", gust.RootElement.GetProperty("t").GetString());
-        await SendJsonAsync(phone, new { t = "vote", vid = 1, opt = 0 });
-        using (var vote = await ReceiveJsonAsync(game)) Assert.Equal("vote", vote.RootElement.GetProperty("t").GetString());
-        await SendJsonAsync(phone, new { t = "react", r = "fire" });
-        using (var reaction = await ReceiveJsonAsync(game)) Assert.Equal("react", reaction.RootElement.GetProperty("t").GetString());
-        await Task.Delay(1100);
-        await SendJsonAsync(phone, new { t = "special" });
-        using (var special = await ReceiveJsonAsync(game)) Assert.Equal("special", special.RootElement.GetProperty("t").GetString());
+        await SendJsonAsync(phone, new { t = "drop", lane = 1, perfect = false });
+        using (var drop = await ReceiveJsonAsync(game)) Assert.Equal("drop", drop.RootElement.GetProperty("t").GetString());
+        await SendJsonAsync(phone, new { t = "predict", opt = 2 });
+        using (var call = await ReceiveJsonAsync(game)) Assert.Equal("predict", call.RootElement.GetProperty("t").GetString());
 
         var day = BoardDay.For(DateTimeOffset.UtcNow, Environment.GetEnvironmentVariable("TZ"));
         var flights = new object[]
@@ -495,10 +476,8 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         Assert.Equal(1, summary.GetProperty("phonesJoined").GetInt32());
         Assert.Equal(1, summary.GetProperty("peakCrowd").GetInt32());
         Assert.Equal(4, summary.GetProperty("averageCrowdPerFlight").GetDouble());
-        Assert.Equal(1, summary.GetProperty("gusts").GetInt32());
-        Assert.Equal(1, summary.GetProperty("votes").GetInt32());
-        Assert.Equal(1, summary.GetProperty("reactions").GetInt32());
-        Assert.Equal(1, summary.GetProperty("specials").GetInt32());
+        Assert.Equal(1, summary.GetProperty("drops").GetInt32());
+        Assert.Equal(1, summary.GetProperty("calls").GetInt32());
         Assert.Equal(100d / 3, summary.GetProperty("summitRate").GetDouble(), 8);
         Assert.Equal(3, summary.GetProperty("busiestHour").GetProperty("flights").GetInt32());
         Assert.Equal(3, root.GetProperty("flights").GetArrayLength());

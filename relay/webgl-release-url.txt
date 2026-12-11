@@ -1,1 +1,1 @@
-https://github.com/UlanSupe/Jet-brains/releases/download/v1.0.3/updraft-webgl.zip
+https://github.com/UlanSupe/Jet-brains/releases/download/v1.0.4/updraft-webgl.zip

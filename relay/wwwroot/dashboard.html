@@ -97,8 +97,8 @@
     <div class="glass kpi"><small>PHONES JOINED</small><b id="kPhones">0</b><span>people who scanned</span></div>
     <div class="glass kpi"><small>PEAK CROWD</small><b id="kPeak">0</b><span>phones at once</span></div>
     <div class="glass kpi"><small>CROWD PER FLIGHT</small><b id="kPer">0</b><span>avg winds playing along</span></div>
-    <div class="glass kpi"><small>CARDS + TAPS · VOTES</small><b id="kTaps">0</b><span id="kVotes">0 votes</span></div>
-    <div class="glass kpi"><small>HYPE</small><b id="kHype">0</b><span id="kSpecials">0 specials fired</span></div>
+    <div class="glass kpi"><small>DROPS THROWN</small><b id="kDrops">0</b><span>charged flicks from phones</span></div>
+    <div class="glass kpi"><small>CALL IT</small><b id="kCalls">0</b><span>altitude calls made</span></div>
   </div>
 
   <section class="glass" id="reportPanel" aria-labelledby="reportHeading">
@@ -207,10 +207,8 @@ async function refresh() {
     $('kPhones').textContent = sum('phonesEver');
     $('kPeak').textContent = Math.max(0, ...rs.map(s => s.peakCrowd));
     $('kPer').textContent = day.length ? (day.reduce((a, r) => a + (r.crowd || 0), 0) / day.length).toFixed(1) : '0';
-    $('kTaps').textContent = sum('gusts').toLocaleString('en');
-    $('kVotes').textContent = sum('votes').toLocaleString('en') + ' votes';
-    $('kHype').textContent = sum('reactions').toLocaleString('en');
-    $('kSpecials').textContent = sum('specials') + ' specials fired';
+    $('kDrops').textContent = sum('drops').toLocaleString('en');
+    $('kCalls').textContent = sum('calls').toLocaleString('en');
 
     $('flyers').innerHTML = top.flyers.length ? top.flyers.map((f, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(f.name)}</td><td class="num">${f.score.toLocaleString('en')}</td><td class="num"><a href="/card/${esc(f.id)}" target="_blank">open</a></td></tr>`).join('') : '<tr><td colspan="4" class="empty">No flights yet today.</td></tr>';
     $('winds').innerHTML = top.winds.length ? top.winds.map((w, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(w.name)}</td><td><span class="team ${w.team === 'storm' ? 'storm' : 'tail'}">${ICON[w.team === 'storm' ? 'storm' : 'tail']}</span></td><td class="num">${w.total}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No crowd points yet.</td></tr>';
@@ -250,7 +248,7 @@ function renderReport(report) {
   const metrics = [
     ['FLIGHTS', s.flights], ['UNIQUE FLYERS', s.uniqueFlyers], ['PHONES JOINED', s.phonesJoined],
     ['PEAK CROWD', s.peakCrowd], ['AVG CROWD / FLIGHT', s.averageCrowdPerFlight.toFixed(1)],
-    ['CARDS + TAPS', s.gusts], ['VOTES', s.votes], ['REACTIONS', s.reactions], ['SPECIALS', s.specials],
+    ['DROPS THROWN', s.drops], ['ALTITUDE CALLS', s.calls],
     ['SUMMIT RATE', s.summitRate.toFixed(1) + '%'], ['BUSIEST HOUR', s.busiestHour ? `${s.busiestHour.hour} · ${s.busiestHour.flights}` : '—']
   ];
   $('reportMeta').textContent = `${report.day} · ${report.room || 'All screens'} · ${report.timeZone}`;

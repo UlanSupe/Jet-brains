@@ -1,5 +1,5 @@
 // UPDRAFT relay: phones <-> booth game over WebSockets, one room per booth screen.
-// The game is the authority (scores, votes); the relay only stamps phone messages with id/name/team,
+// The game is the authority (scores, drops); the relay only stamps phone messages with id/name/team,
 // rate-limits taps and fans game messages out to phones.
 using System.Collections.Concurrent;
 using System.Globalization;
@@ -129,7 +129,7 @@ app.MapGet("/dashboard", () => Results.File(Path.Combine(app.Environment.WebRoot
 app.MapGet("/stats", () => Results.Json(rooms.Values.Select(r => new
 {
     room = r.Code, online = r.Game != null, runs = r.Runs, phonesEver = r.PhonesEver, phonesNow = r.Phones.Count, peakCrowd = r.PeakCrowd,
-    gusts = r.Gusts, votes = r.Votes, reactions = r.Reactions, specials = r.Specials, since = r.Created
+    drops = r.Drops, calls = r.Calls, since = r.Created
 })));
 
 // `tz` = the booth browser's timezone (the dashboard sends it), so the day's phone counters match the booth's date.
@@ -181,7 +181,7 @@ async Task RunGame(Room room, Conn ws)
         // Take-off: the flight's one-time token goes to this booth screen only, never to the phones.
         if (room.Flight.Watch(msg) is { } token) await ws.Send($$"""{"t":"flight","token":"{{token}}"}""");
         if (msg.Contains("\"run_end\"")) room.Runs++;
-        // {"t":"you","id":N,...} is one phone's energy and points: only that phone gets it.
+        // {"t":"you","id":N,...} is one phone's points and feedback: only that phone gets it.
         if (msg.StartsWith("{\"t\":\"you\""))
         {
             if (Number(SafeParse(msg)?["id"]) is var to && room.Phones.TryGetValue((int)to, out var phone)) phone.Ws.Post(msg);
@@ -222,40 +222,20 @@ async Task RunPhone(Room room, Conn ws, int id)
                 p.Team = n!["team"]?.GetValue<string>() == "storm" ? "storm" : "tail";
                 await SendGame(room, Stamp("team", p));
                 break;
-            case "gust" when p.Joined && p.AllowGust():
-                room.RecordGust();
-                await SendGame(room, Stamp("gust", p));
-                break;
-            // A card from the phone's hand, played onto the sky map: x across, y above the flyer, both sent in tenths.
-            // The game checks energy, spacing and team caps; the relay only keeps the card to the phone's team.
-            case "play" when p.Joined && p.AllowSlow(ref p.LastPlay, 250):
-                var card = Text(n!["card"]);
-                if (!(p.Team == "tail" ? card is "thermal" or "updraft" or "flare" : card is "cloud" or "squall" or "mirage")) break;
-                var px = (int)Math.Round(Math.Clamp(Number(n["x"]), -8, 8) * 10);
-                var py = (int)Math.Round(Math.Clamp(Number(n["y"]), 0, 30) * 10);
-                room.RecordGust();
-                await SendGame(room, Stamp("play", p, $",\"card\":\"{card}\",\"x\":{px},\"y\":{py}"));
+            // CHARGE & DROP: a charged flick into lane 0-2. The phone judges its own timing (lag never decides a
+            // PERFECT); a real charge can't flick twice inside 0.35 s, so faster drops are a script and are dropped.
+            case "drop" when p.Joined:
+                var lane = n!["lane"] is JsonValue lv && lv.TryGetValue<int>(out var li) ? li : -1;
+                if (lane is < 0 or > 2 || !p.AllowSlow(ref p.LastDrop, 350)) break;   // a bad lane never costs the slot
+                var perfect = n["perfect"] is JsonValue pv && pv.TryGetValue<bool>(out var pb) && pb;
+                room.RecordDrop();
+                await SendGame(room, Stamp("drop", p, $",\"lane\":{lane},\"perfect\":{(perfect ? "true" : "false")}"));
                 break;
             case "predict" when p.Joined:
                 var pick = n!["opt"]?.GetValue<int>() ?? -1;
                 if (pick is < 0 or > 3) break;
+                room.RecordCall();
                 await SendGame(room, Stamp("predict", p, $",\"opt\":{pick}"));
-                break;
-            case "special" when p.Joined && p.AllowSlow(ref p.LastSpecial, 1000):
-                room.RecordSpecial();
-                await SendGame(room, Stamp("special", p));
-                break;
-            case "react" when p.Joined && p.AllowSlow(ref p.LastReact, 600):
-                var r = n!["r"]?.GetValue<string>();
-                if (r is not ("fire" or "wow" or "heart" or "star")) break;
-                room.RecordReaction();
-                await SendGame(room, Stamp("react", p, $",\"r\":\"{r}\""));
-                break;
-            case "vote" when p.Joined:
-                room.RecordVote();
-                var vid = n!["vid"]?.GetValue<int>() ?? 0;
-                var opt = n["opt"]?.GetValue<int>() == 1 ? 1 : 0;
-                await SendGame(room, Stamp("vote", p, $",\"vid\":{vid},\"opt\":{opt}"));
                 break;
         }
     }
@@ -281,7 +261,6 @@ static async Task RefuseFull(HttpContext ctx)
 }
 
 static double Number(JsonNode? v) => v is JsonValue j && j.TryGetValue<double>(out var d) && double.IsFinite(d) ? d : 0;
-static string? Text(JsonNode? v) => v is JsonValue j && j.TryGetValue<string>(out var t) ? t : null;
 static JsonNode? SafeParse(string json) { try { return JsonNode.Parse(json); } catch (JsonException) { return null; } }
 
 static string Stamp(string t, Phone p, string extra = "") =>
@@ -425,10 +404,8 @@ class RunStore
                 phonesJoined = roomCounters.Sum(c => c!.PhonesJoined),
                 peakCrowd = roomCounters.Length == 0 ? 0 : roomCounters.Max(c => c!.PeakCrowd),
                 averageCrowdPerFlight = flights.Count == 0 ? 0 : (double)crowdTotal / flights.Count,
-                gusts = roomCounters.Sum(c => c!.Gusts),
-                votes = roomCounters.Sum(c => c!.Votes),
-                reactions = roomCounters.Sum(c => c!.Reactions),
-                specials = roomCounters.Sum(c => c!.Specials),
+                drops = roomCounters.Sum(c => c!.Drops),
+                calls = roomCounters.Sum(c => c!.Calls),
                 summitRate = flights.Count == 0 ? 0 : (double)summitCount / flights.Count * 100,
                 busiestHour
             },
@@ -543,7 +520,7 @@ class Room(string code)
     public DateTime Created { get; } = DateTime.UtcNow;
     public Conn? Game;
     public readonly ConcurrentDictionary<int, Phone> Phones = new();
-    public int Runs, PhonesEver, PeakCrowd, Gusts, Votes, Reactions, Specials;
+    public int Runs, PhonesEver, PeakCrowd, Drops, Calls;
 
     public void PhoneConnected()
     {
@@ -553,10 +530,8 @@ class Room(string code)
         Hour().PhoneConnected(crowd);
     }
 
-    public void RecordGust() { Interlocked.Increment(ref Gusts); Hour().Gust(); }
-    public void RecordVote() { Interlocked.Increment(ref Votes); Hour().Vote(); }
-    public void RecordReaction() { Interlocked.Increment(ref Reactions); Hour().Reaction(); }
-    public void RecordSpecial() { Interlocked.Increment(ref Specials); Hour().Special(); }
+    public void RecordDrop() { Interlocked.Increment(ref Drops); Hour().Drop(); }
+    public void RecordCall() { Interlocked.Increment(ref Calls); Hour().Call(); }
 
     // Counters are kept per UTC hour and summed into a day in the booth's own timezone, so a booth whose date differs
     // from the relay's (Los Angeles after 4 pm on a UTC host) still sees its phones.
@@ -567,7 +542,7 @@ class Room(string code)
                 DateTimeOffset.ParseExact(h.Key, "yyyy-MM-ddTHH", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal), timeZone)
             .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == day).Select(h => h.Value.Snapshot()).ToList();
         return hours.Count == 0 ? null : new DailyRoomSnapshot(hours.Sum(h => h.PhonesJoined), hours.Max(h => h.PeakCrowd),
-            hours.Sum(h => h.Gusts), hours.Sum(h => h.Votes), hours.Sum(h => h.Reactions), hours.Sum(h => h.Specials));
+            hours.Sum(h => h.Drops), hours.Sum(h => h.Calls));
     }
 
     DailyRoomCounters Hour() =>
@@ -585,11 +560,11 @@ class Room(string code)
     }
 }
 
-record DailyRoomSnapshot(int PhonesJoined, int PeakCrowd, int Gusts, int Votes, int Reactions, int Specials);
+record DailyRoomSnapshot(int PhonesJoined, int PeakCrowd, int Drops, int Calls);
 
 class DailyRoomCounters
 {
-    int _phonesJoined, _peakCrowd, _gusts, _votes, _reactions, _specials;
+    int _phonesJoined, _peakCrowd, _drops, _calls;
 
     public void PhoneConnected(int crowd)
     {
@@ -603,14 +578,11 @@ class DailyRoomCounters
         }
     }
 
-    public void Gust() => Interlocked.Increment(ref _gusts);
-    public void Vote() => Interlocked.Increment(ref _votes);
-    public void Reaction() => Interlocked.Increment(ref _reactions);
-    public void Special() => Interlocked.Increment(ref _specials);
+    public void Drop() => Interlocked.Increment(ref _drops);
+    public void Call() => Interlocked.Increment(ref _calls);
 
     public DailyRoomSnapshot Snapshot() => new(
-        Volatile.Read(ref _phonesJoined), Volatile.Read(ref _peakCrowd), Volatile.Read(ref _gusts),
-        Volatile.Read(ref _votes), Volatile.Read(ref _reactions), Volatile.Read(ref _specials));
+        Volatile.Read(ref _phonesJoined), Volatile.Read(ref _peakCrowd), Volatile.Read(ref _drops), Volatile.Read(ref _calls));
 }
 
 class Phone(int id, Conn ws)
@@ -619,9 +591,9 @@ class Phone(int id, Conn ws)
     public Conn Ws { get; } = ws;
     public string Name = "", Team = "tail";
     public bool Joined;
-    public long LastSpecial, LastReact, LastPlay;
+    public long LastDrop;
 
-    // At most one message per `gapMs` for slow actions (specials, reactions).
+    // At most one message per `gapMs`.
     public bool AllowSlow(ref long last, int gapMs)
     {
         var now = Environment.TickCount64;
@@ -629,11 +601,8 @@ class Phone(int id, Conn ws)
         last = now;
         return true;
     }
-    long _gustStart, _msgStart;
-    int _gusts, _msgs;
-
-    // ponytail: fixed 8 taps/sec per phone; tune if fast tappers feel throttled.
-    public bool AllowGust() => Allow(ref _gustStart, ref _gusts, 8);
+    long _msgStart;
+    int _msgs;
 
     // Every message type together: extra ones are dropped, never kicked, so an eager thumb loses nothing it needs.
     public bool AllowMessage() => Allow(ref _msgStart, ref _msgs, 20);

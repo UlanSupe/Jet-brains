@@ -4,42 +4,54 @@ using Updraft;
 public class LogicTests
 {
     [Test]
-    public void CardPlaysCostEnergyStayOnYourTeamAndRespectTheTeamCap()
+    public void DropsGoToALaneOnYourTeamAtMostOnceACharge()
     {
         var c = new Crowd();
         c.Join(1, "Ann", "tail");
-        c.Join(2, "Zed", "storm");
-        Assert.AreEqual("team", c.CheckPlay(1, Cards.Squall, 0, out _), "a Storm card from a Tailwind phone");
-        Assert.AreEqual("team", c.CheckPlay(99, Cards.Thermal, 0, out _), "unknown phone");
-        Assert.IsNull(c.CheckPlay(1, Cards.Flare, 0, out var ann));   // starts with 5 energy, a flare costs 5
-        c.Spend(ann, Cards.Flare);
-        Assert.AreEqual("energy", c.CheckPlay(1, Cards.Thermal, 0, out _));
-        c.Tick(2.5f);                                                   // 0.8 a second: 2 energy back
-        Assert.IsNull(c.CheckPlay(1, Cards.Thermal, 0, out _));
-        Assert.AreEqual("full", c.CheckPlay(2, Cards.Cloud, Tuning.TeamCap(1), out _), "a team holds at most its cap");
-        c.Tick(100);
-        Assert.AreEqual(Tuning.EnergyMax, c.Members[2].Energy, "energy tops out");
-        Assert.AreEqual(1, ann.Plays);
-        Assert.AreEqual(6, Tuning.TeamCap(30), "a huge team still holds 6 cards");
+        Assert.IsNull(c.TryDrop(99, 1, false, now: 0), "unknown phone");
+        Assert.IsNull(c.TryDrop(1, 3, false, now: 0), "only lanes 0-2");
+        Assert.IsNull(c.TryDrop(1, -1, false, now: 0));
+        var d = c.TryDrop(1, 2, true, now: 5);
+        Assert.AreEqual("tail", d.Team);
+        Assert.AreEqual(2, d.Lane);
+        Assert.IsTrue(d.Perfect);
+        Assert.AreEqual("Ann", d.By);
+        Assert.IsNull(c.TryDrop(1, 0, false, now: 5 + Tuning.DropMinInterval - 0.01f), "faster than a charge: a script");
+        Assert.IsNotNull(c.TryDrop(1, 0, false, now: 5 + Tuning.DropMinInterval));
+        Assert.AreEqual(2, c.Members[1].Drops);
+        c.Join(1, "Ann", "storm");
+        Assert.AreEqual("storm", c.TryDrop(1, 1, false, now: 99).Team, "switching sides switches what you drop");
     }
 
     [Test]
-    public void VotesAreOnePerPhoneAndStaleBallotsAreIgnored()
+    public void LanesSplitTheSkyInThirdsAndPerfectPaysMore()
+    {
+        Assert.AreEqual(-Tuning.LaneWidth, Drops.LaneX(0), 1e-4);
+        Assert.AreEqual(0, Drops.LaneX(1), 1e-4);
+        Assert.AreEqual(Tuning.LaneWidth, Drops.LaneX(2), 1e-4);
+        Assert.AreEqual(0, Drops.LaneOf(-Tuning.HalfWidth));
+        Assert.AreEqual(1, Drops.LaneOf(0));
+        Assert.AreEqual(2, Drops.LaneOf(Tuning.HalfWidth));
+        var tail = new Drop { Team = "tail" };
+        var storm = new Drop { Team = "storm" };
+        Assert.Greater(Drops.Points(new Drop { Team = "tail", Perfect = true }), Drops.Points(tail));
+        Assert.Greater(Drops.Points(new Drop { Team = "storm", Perfect = true }), Drops.Points(storm));
+        Assert.AreEqual(6, Drops.Ahead(vy: -10), 1e-4, "a falling flyer still gets the drop in front of it");
+        Assert.AreEqual(20, Drops.Ahead(vy: 40), 1e-4, "never off the top of the phone's view");
+        Assert.AreEqual(10 * Tuning.DropLead, Drops.Ahead(vy: 10), 1e-4);
+    }
+
+    [Test]
+    public void CreditGoesToTheThrower()
     {
         var c = new Crowd();
-        for (var i = 1; i <= 3; i++) c.Join(i, "p" + i, "tail");
-        var old = c.OpenVote();
-        c.CloseVote(new System.Random(0));
-        var vid = c.OpenVote();
-        c.Vote(1, old, 1);      // ballot for a closed vote
-        c.Vote(1, vid, 1);
-        c.Vote(1, vid, 0);      // changed mind: last ballot counts
-        c.Vote(2, vid, 1);
-        c.Vote(3, vid, 1);
-        c.Vote(42, vid, 0);     // not in the crowd
-        Assert.AreEqual((1, 2), c.Tally());
-        Assert.AreEqual(1, c.CloseVote(new System.Random(0)));
-        Assert.IsFalse(c.VoteIsOpen);
+        c.Join(1, "Ann", "storm");
+        var d = c.TryDrop(1, 1, false, now: 0);
+        c.Credit(d, 10);
+        Assert.AreEqual(10, c.Members[1].Points);
+        c.Leave(1);
+        c.Credit(d, 10);   // the thrower left mid-flight: nothing to credit, nothing breaks
+        Assert.IsFalse(c.Members.ContainsKey(1));
     }
 
     [Test]
@@ -48,20 +60,21 @@ public class LogicTests
         var c = new Crowd();
         c.Join(1, "Ann", "tail");
         c.Join(2, "Zed", "storm");
-        c.Spend(c.Members[1], Cards.Thermal);
-        c.Credit(1, Cards.Points(Cards.Thermal));
-        c.Spend(c.Members[2], Cards.Cloud);
+        var b = c.TryDrop(1, 1, false, now: 0);
+        c.Credit(b, Drops.Points(b));
+        c.TryDrop(2, 0, false, now: 0);
         var verdict = Crowd.Verdict(Tuning.ParY);
         Assert.AreEqual("tail", verdict);
         Assert.AreEqual("storm", Crowd.Verdict(Tuning.ParY - 0.01f));
         c.Award(verdict);
-        Assert.AreEqual(18, c.Members[1].Points);   // 8 for the thermal taken + 10 for the side that won
-        Assert.AreEqual(0, c.Members[2].Points);
+        Assert.AreEqual(Drops.Points(b) + 10, c.Members[1].Points, "the drop that worked + 10 for the side that won");
+        Assert.AreEqual(0, c.Members[2].Points, "dropped but lost, and nothing it threw landed");
         Assert.AreEqual("Ann", c.Mvp("tail").Name);
+        Assert.IsNull(c.Mvp("storm"), "no points, no MVP");
         c.ResetRun();
-        Assert.AreEqual(0, c.Members[1].Plays);
-        Assert.AreEqual(Tuning.EnergyStart, c.Members[1].Energy);
-        Assert.AreEqual(18, c.Members[1].Total, "day totals survive a new run");
+        Assert.AreEqual(0, c.Members[1].Drops);
+        Assert.IsNotNull(c.TryDrop(1, 1, false, now: 0), "a new flight forgets the last drop's time");
+        Assert.AreEqual(Drops.Points(b) + 10, c.Members[1].Total, "day totals survive a new run");
     }
 
     [Test]
@@ -101,27 +114,10 @@ public class LogicTests
         CollectionAssert.AreEquivalent(new[] { "UNTOUCHABLE", "COMBO KING", "THERMAL SURFER", "DAREDEVIL", "GHOSTBUSTER" },
             RunStats.Badges(clean, layer: 4, summit: false, beatGhost: true));
 
-        var rough = new RunStats { Reactions = 12 };
+        var rough = new RunStats { CrowdDrops = 12 };
         rough.Hit(); rough.Hit(); rough.Hit();
         CollectionAssert.AreEquivalent(new[] { "CLOUD NINE", "STORM SURVIVOR", "CROWD FAVOURITE" },
             RunStats.Badges(rough, layer: 9, summit: true, beatGhost: false));
-    }
-
-    [Test]
-    public void SpecialsNeedPointsAndFireOncePerFlight()
-    {
-        var c = new Crowd();
-        c.Join(1, "Ann", "storm");
-        c.Credit(1, Tuning.SpecialPoints - 1);
-        Assert.IsFalse(c.TrySpecial(1, out _), "not earned yet");
-        c.Credit(1, 1);
-        Assert.IsTrue(c.TrySpecial(1, out var m));
-        Assert.AreEqual("Ann", m.Name);
-        Assert.IsFalse(c.TrySpecial(1, out _), "one per flight");
-        c.ResetRun();
-        c.Credit(1, Tuning.SpecialPoints);
-        Assert.IsTrue(c.TrySpecial(1, out _), "earned again next flight");
-        Assert.IsFalse(c.TrySpecial(99, out _), "unknown phone");
     }
 
     [Test]

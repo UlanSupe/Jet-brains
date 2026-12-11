@@ -9,137 +9,103 @@
 <title>UPDRAFT · be the wind</title>
 <link rel="stylesheet" href="/style.css?v=4">
 <style>
-  main { min-height:100%; display:flex; flex-direction:column; gap:10px; padding:calc(18px + env(safe-area-inset-top)) 18px calc(18px + env(safe-area-inset-bottom)); max-width:520px; margin:0 auto; }
+  main { min-height:100%; display:flex; flex-direction:column; gap:10px; padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); max-width:520px; margin:0 auto; }
   .hidden { display:none !important; }
+  #play { height:100dvh; }   /* the pad sits under the thumb, at the bottom of the screen */
+
+  /* Two sides, two worlds. Tailwind: dawn, turquoise, round and friendly. Storm: night, violet and electric
+     yellow, sharp corners, a little mischief. Everything team-coloured reads these variables. */
+  body.t-tail  { --team:#5ee1ff; --team2:#7dffd8; --spark:#fff3c4; --cut:26px; }
+  body.t-storm { --team:#c77dff; --team2:#ffe14d; --spark:#ffe14d; --cut:4px; }
+  body.t-tail .sky  { background:linear-gradient(180deg, #08223f 0%, #12507a 48%, #3d97b3 82%, #ffbf94 118%); }
+  body.t-storm .sky { background:linear-gradient(180deg, #04020f 0%, #120830 55%, #2b1152 100%); }
+  body.t-storm .sky::before { background:radial-gradient(closest-side, #ffe14d, transparent); opacity:0; animation:flicker 7s infinite; }
+  @keyframes flicker { 0%, 90%, 100% { opacity:0; } 91% { opacity:.45; } 92% { opacity:.05; } 93% { opacity:.35; } 95% { opacity:0; } }
+  body.t-storm .glass, body.t-storm .lanes, body.t-storm .pad { border-radius:var(--cut);
+    clip-path:polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px); }
 
   /* join */
-  .hero { text-align:center; padding-top:4vh; }
+  .hero { text-align:center; padding-top:3vh; }
   .hero p { margin:10px 0 0; color:var(--dim); font-weight:500; }
   input { width:100%; font:inherit; font-size:19px; padding:16px 18px; border-radius:18px; border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink); text-align:center; outline:none; transition:border-color .2s, background .2s; }
   input:focus { border-color:var(--cyan); background:rgba(94,225,255,.08); }
   .teams { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
-  .team { position:relative; border:1px solid var(--line); border-radius:24px; padding:22px 12px 18px; display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--ink); font:inherit; background:var(--glass); overflow:hidden; transition:transform .12s; }
+  .team { position:relative; border:1px solid var(--line); padding:22px 12px 18px; display:flex; flex-direction:column; align-items:center; gap:8px; color:var(--ink); font:inherit; overflow:hidden; transition:transform .12s; }
   .team:active { transform:scale(.97); }
-  .team::before { content:""; position:absolute; inset:auto -30% -60% -30%; height:120%; background:radial-gradient(closest-side, var(--c), transparent); opacity:.35; }
-  .team.tail { --c:var(--cyan); } .team.storm { --c:var(--violet); }
-  .team svg { width:44px; height:44px; color:var(--c); filter:drop-shadow(0 0 12px var(--c)); }
+  .team.tail { border-radius:28px; background:linear-gradient(180deg, rgba(18,80,122,.7), rgba(61,151,179,.45)); }
+  .team.storm { border-radius:4px; background:linear-gradient(180deg, rgba(18,8,48,.85), rgba(43,17,82,.7));
+    clip-path:polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px); }
+  .team svg { width:46px; height:46px; }
+  .team.tail svg { color:#5ee1ff; filter:drop-shadow(0 0 12px #5ee1ff); }
+  .team.storm svg { color:#ffe14d; filter:drop-shadow(0 0 12px #c77dff); }
   .team b { font-size:20px; letter-spacing:.06em; }
   .team small { color:var(--dim); font-weight:500; font-size:13px; line-height:1.3; text-align:center; }
-  .steps { display:grid; gap:8px; padding:16px 18px; }
+  .steps { display:grid; gap:9px; padding:16px 18px; }
   .steps div { display:flex; gap:12px; align-items:center; color:var(--dim); font-weight:500; font-size:14px; }
-  .steps i { font-style:normal; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:rgba(94,225,255,.14); color:var(--cyan); font-size:12px; font-weight:800; flex:none; }
+  .steps i { font-style:normal; width:24px; height:24px; border-radius:50%; display:grid; place-items:center; background:rgba(125,255,178,.16); color:#7dffb2; font-size:12px; font-weight:800; flex:none; }
   .status { text-align:center; color:var(--dim); font-size:13px; }
 
-  /* play */
-  .top { display:flex; justify-content:space-between; align-items:center; padding:8px 14px; }
-  .top .who { display:flex; flex-direction:column; }
-  .top .who small { color:var(--dim); font-size:11px; letter-spacing:.14em; font-weight:700; }
-  .top .who b { font-size:22px; letter-spacing:.08em; }
-  .clock { width:48px; height:48px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:18px;
-           background:conic-gradient(var(--cyan) var(--p,100%), rgba(255,255,255,.1) 0); position:relative; }
+  /* play: who's flying, the three lanes, the charge pad */
+  .top { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:8px 12px; }
+  .top .who { display:flex; flex-direction:column; min-width:0; }
+  .top .who small { color:var(--dim); font-size:10.5px; letter-spacing:.14em; font-weight:700; }
+  .top .who b { font-size:20px; letter-spacing:.08em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .top .alt { flex:1; display:grid; gap:5px; font-size:12px; color:var(--dim); font-weight:700; }
+  .top .alt b { color:var(--ink); }
+  .track { position:relative; height:8px; border-radius:5px; background:rgba(255,255,255,.1); }
+  .track i { position:absolute; inset:0 auto 0 0; width:0; border-radius:5px; background:linear-gradient(90deg, #2a7fd6, var(--cyan)); transition:width .25s; }
+  .track .par { position:absolute; top:-4px; bottom:-4px; width:3px; border-radius:2px; background:var(--gold); left:50%; box-shadow:0 0 10px var(--gold); }
+  .clock { flex:none; width:46px; height:46px; border-radius:50%; display:grid; place-items:center; font-weight:800; font-size:17px;
+           background:conic-gradient(var(--team) var(--p,100%), rgba(255,255,255,.1) 0); position:relative; }
   .clock::after { content:""; position:absolute; inset:5px; border-radius:50%; background:#0d1430; }
   .clock span { position:relative; z-index:1; }
-  .alt { padding:10px 14px; display:grid; gap:8px; }
-  .alt .row { display:flex; justify-content:space-between; font-size:13px; color:var(--dim); font-weight:600; }
-  .alt .row b { color:var(--ink); font-size:15px; }
-  .track { position:relative; height:10px; border-radius:6px; background:rgba(255,255,255,.08); }
-  .track i { position:absolute; inset:0 auto 0 0; width:0; border-radius:6px; background:linear-gradient(90deg, #2a7fd6, var(--cyan)); transition:width .25s; }
-  .track .par { position:absolute; top:-5px; bottom:-5px; width:3px; border-radius:2px; background:var(--gold); left:50%; box-shadow:0 0 10px var(--gold); }
-  .meters { display:flex; justify-content:space-between; font-size:11px; font-weight:800; letter-spacing:.1em; padding:0 4px; }
-  .meters .tail { color:var(--cyan); } .meters .storm { color:var(--violet); } .meters .mine::before { content:"YOU · "; opacity:.7; }
-  .mine-stats { text-align:center; color:var(--dim); font-weight:600; font-size:13px; }
-  .mine-stats b { color:var(--ink); }
 
-  /* THE LINE KNOWS: sky map + hand */
-  .mapwrap { position:relative; flex:1; min-height:280px; border-radius:24px; overflow:hidden; border:1px solid var(--line); background:linear-gradient(#0b1230, #101a44); touch-action:none; }
-  #map { position:absolute; inset:0; width:100%; height:100%; display:block; }
-  .maphint { position:absolute; left:0; right:0; top:10px; text-align:center; font-size:11px; font-weight:800; letter-spacing:.12em; color:var(--team); pointer-events:none; text-shadow:0 2px 8px #000; }
-  #toast { position:absolute; left:12px; right:12px; top:34px; text-align:center; font-weight:800; font-size:14px; color:#071026; pointer-events:none; }
-  #toast span { display:inline-block; padding:8px 14px; border-radius:14px; background:var(--team); box-shadow:0 8px 30px -6px var(--team); }
+  .lanes { position:relative; flex:1; min-height:220px; border-radius:var(--cut); overflow:hidden; border:1px solid var(--line); background:rgba(4,8,24,.45); }
+  #lanes { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .lanehint { position:absolute; left:0; right:0; top:9px; text-align:center; font-size:11px; font-weight:900; letter-spacing:.14em; color:var(--team); pointer-events:none; text-shadow:0 2px 8px #000; }
+  #toast { position:absolute; left:10px; right:10px; bottom:30px; text-align:center; font-weight:800; font-size:14px; color:#071026; pointer-events:none; }
+  #toast span { display:inline-block; padding:8px 14px; border-radius:var(--cut); background:var(--team); box-shadow:0 8px 30px -6px var(--team); }
   #toast:empty { display:none; }
-  .energy { display:flex; gap:4px; align-items:center; }
-  .energy i { flex:1; height:8px; border-radius:4px; background:rgba(255,255,255,.1); overflow:hidden; position:relative; }
-  .energy i::after { content:""; position:absolute; inset:0; width:var(--f,0%); background:var(--team); }
-  .energy b { font-size:12px; letter-spacing:.1em; color:var(--team); margin-left:6px; min-width:34px; text-align:right; }
-  .hand { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; }
-  .card { position:relative; border:1px solid var(--line); border-radius:18px; padding:12px 6px 9px; font:inherit; color:var(--ink); background:rgba(255,255,255,.06); display:grid; gap:3px; justify-items:center; transition:transform .1s, opacity .2s; }
-  .card .ico { font-size:22px; line-height:1; }
-  .card b { font-size:11.5px; letter-spacing:.06em; }
-  .card small { font-size:10.5px; color:var(--dim); font-weight:600; line-height:1.2; text-align:center; }
-  .card .cost { position:absolute; top:6px; right:8px; font-size:11px; font-weight:900; color:var(--team); }
-  .card.secret::after { content:"SECRET"; position:absolute; top:6px; left:7px; font-size:8.5px; font-weight:900; letter-spacing:.1em; color:var(--gold); }
-  .card.sel { border-color:var(--team); background:color-mix(in oklab, var(--team), transparent 78%); transform:translateY(-4px); box-shadow:0 10px 30px -10px var(--team); }
-  .card.poor { opacity:.42; }
-  .card:disabled { opacity:.3; }
-  .row2 { display:grid; grid-template-columns:1fr auto; gap:8px; align-items:stretch; }
-  .switch { background:none; border:0; padding:0; color:var(--dim); font:inherit; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
+  body.t-storm #toast span { background:var(--team2); }
 
-  /* special + reactions */
-  .special { position:relative; overflow:hidden; border:1px solid var(--line); border-radius:16px; padding:11px; font:inherit; font-size:13px; font-weight:900; letter-spacing:.1em;
-             color:var(--ink); background:rgba(255,255,255,.06); }
-  .special i { position:absolute; inset:0 auto 0 0; width:0; background:linear-gradient(90deg, transparent, color-mix(in oklab, var(--team), transparent 55%)); transition:width .2s; }
-  .special span { position:relative; }
-  .special.ready { color:#071026; background:var(--team); box-shadow:0 0 0 0 var(--team); animation:ready 1.2s ease-in-out infinite; }
-  .special.used { opacity:.45; }
-  @keyframes ready { 50% { box-shadow:0 0 30px 4px var(--team); } }
-  .reacts { display:flex; gap:6px; }
-  .reacts button { border:1px solid var(--line); border-radius:14px; width:42px; font-size:20px; background:rgba(255,255,255,.06); transition:transform .08s; }
-  .reacts button:active { transform:scale(.88); }
+  .pad { position:relative; height:min(44dvh, 330px); flex:none; border-radius:var(--cut); border:1px solid var(--line); overflow:hidden; touch-action:none;
+         background:radial-gradient(circle at 50% 55%, color-mix(in oklab, var(--team), transparent 82%), rgba(4,8,24,.55) 70%); }
+  #padc { position:absolute; inset:0; width:100%; height:100%; display:block; }
+  .padlbl { position:absolute; left:0; right:0; bottom:10px; text-align:center; font-size:12px; font-weight:900; letter-spacing:.16em; color:var(--team); pointer-events:none; }
+  .practice { position:absolute; top:10px; left:12px; font-size:10px; font-weight:900; letter-spacing:.16em; color:var(--dim); pointer-events:none; }
+  body.final .pad { box-shadow:0 0 0 2px var(--gold), 0 0 40px -6px var(--gold); }
+  body.final .lanehint { color:var(--gold); }
+  .mine-stats { text-align:center; color:#d6e2ff; font-weight:600; font-size:13px; text-shadow:0 1px 6px rgba(0,0,0,.7); }
+  .mine-stats b { color:var(--ink); }
+  .switch { background:none; border:0; padding:0; color:inherit; font:inherit; font-size:12px; text-decoration:underline; text-underline-offset:3px; }
 
-  /* Final Gust: the map gives way to one big button */
-  .gustwrap { display:none; flex:1; place-items:center; min-height:260px; }
-  body.final .gustwrap { display:grid; }
-  body.final .mapwrap, body.final .hand, body.final .energy, body.final .row2 { display:none; }
-  #gust { position:relative; width:min(78vw, 320px); aspect-ratio:1; border-radius:50%; border:0; font:inherit; color:#071026; cursor:pointer; padding:0; transition:transform .06s; touch-action:manipulation;
-          background:radial-gradient(circle at 35% 28%, #fff 0%, var(--team) 55%, color-mix(in oklab, var(--team), #000 35%) 100%); box-shadow:0 18px 60px -12px var(--team); display:grid; place-items:center; align-content:center; gap:4px; }
-  #gust b { font-size:30px; letter-spacing:.12em; }
-  #gust small { font-size:12px; font-weight:700; letter-spacing:.12em; opacity:.7; }
-  #gust:active { transform:scale(.95); }
-  .ripple { position:absolute; inset:0; border-radius:50%; border:3px solid var(--team); animation:rip .6s ease-out forwards; pointer-events:none; }
-  @keyframes rip { to { transform:scale(1.35); opacity:0; } }
-
-  body.final .gustwrap { animation:shake .18s linear infinite; }
-  body.final .sky::before { opacity:.7; background:radial-gradient(closest-side, #ffd15a, transparent); }
-  @keyframes shake { 25% { transform:translate(2px,-1px); } 75% { transform:translate(-2px,1px); } }
-  @media (prefers-reduced-motion: reduce) { body.final .gustwrap, .special.ready { animation:none; } }
-
-  /* crowd call sheet */
-  .sheet { position:fixed; left:12px; right:12px; bottom:calc(12px + env(safe-area-inset-bottom)); max-width:500px; margin:0 auto; padding:18px; border-radius:26px;
-           background:rgba(26,20,6,.86); border:1px solid rgba(255,209,90,.45); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
-           box-shadow:0 -10px 60px rgba(255,209,90,.18); transform:translateY(130%); transition:transform .35s cubic-bezier(.2,.9,.25,1.1); z-index:5; }
+  /* CALL IT: opens over the lanes, so the pad stays free */
+  .sheet { position:fixed; left:12px; right:12px; top:calc(12px + env(safe-area-inset-top)); max-width:500px; margin:0 auto; padding:16px; border-radius:24px;
+           background:rgba(6,20,44,.92); border:1px solid rgba(94,225,255,.45); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px);
+           box-shadow:0 10px 60px rgba(94,225,255,.18); transform:translateY(-140%); transition:transform .35s cubic-bezier(.2,.9,.25,1.1); z-index:5; }
   .sheet.open { transform:none; }
-  .sheet h2 { margin:0 0 4px; text-align:center; font-size:15px; letter-spacing:.18em; color:var(--gold); }
-  .sheet .timer { height:4px; border-radius:2px; background:rgba(255,209,90,.2); overflow:hidden; margin-bottom:14px; }
-  .sheet .timer i { display:block; height:100%; width:100%; background:var(--gold); transform-origin:left; }
+  .sheet h2 { margin:0 0 4px; text-align:center; font-size:15px; letter-spacing:.18em; color:var(--cyan); }
+  .sheet .q { text-align:center; color:var(--dim); font-weight:600; font-size:14px; margin-bottom:10px; }
+  .sheet .timer { height:4px; border-radius:2px; background:rgba(94,225,255,.18); overflow:hidden; margin-bottom:12px; }
+  .sheet .timer i { display:block; height:100%; width:100%; background:var(--cyan); transform-origin:left; }
   .sheet .opts { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
-  .sheet button { border:1px solid var(--line); border-radius:18px; padding:16px 8px; font:inherit; font-size:15px; font-weight:800; letter-spacing:.04em; color:var(--ink); background:rgba(255,255,255,.06); }
-  .sheet button.help { border-color:rgba(94,225,255,.5); }
-  .sheet button.hurt { border-color:rgba(199,125,255,.5); }
-  .sheet button.mine { background:var(--gold); color:#2a1c00; border-color:var(--gold); }
-  .sheet button small { display:block; font-size:11px; font-weight:600; opacity:.7; margin-top:4px; letter-spacing:.06em; }
-
-  /* CALL IT prediction sheet */
-  .sheet.predict { background:rgba(6,20,44,.9); border-color:rgba(94,225,255,.45); box-shadow:0 -10px 60px rgba(94,225,255,.18); }
-  .sheet.predict h2 { color:var(--cyan); }
-  .sheet.predict .q { text-align:center; color:var(--dim); font-weight:600; font-size:14px; margin-bottom:10px; }
-  .sheet.predict .timer { background:rgba(94,225,255,.18); } .sheet.predict .timer i { background:var(--cyan); }
-  .sheet.predict .opts { grid-template-columns:1fr 1fr; }
-  .sheet.predict button.mine { background:var(--cyan); color:#071026; border-color:var(--cyan); }
+  .sheet button { border:1px solid var(--line); border-radius:16px; padding:14px 8px; font:inherit; font-size:15px; font-weight:800; color:var(--ink); background:rgba(255,255,255,.06); }
+  .sheet button.mine { background:var(--cyan); color:#071026; border-color:var(--cyan); }
   .prophet { color:var(--gold); font-weight:800; letter-spacing:.06em; }
 
   /* end */
   .end { flex:1; display:flex; flex-direction:column; justify-content:center; gap:16px; text-align:center; }
-  .verdict { padding:26px 18px; border-radius:28px; }
+  .verdict { padding:26px 18px; }
   .verdict .kick { color:var(--dim); font-size:12px; letter-spacing:.2em; font-weight:800; }
-  .verdict .big { font-size:30px; font-weight:900; letter-spacing:.04em; margin-top:8px; }
+  .verdict .big { font-size:28px; font-weight:900; letter-spacing:.04em; margin-top:8px; }
   .verdict.win { box-shadow:0 0 0 1px var(--team), 0 20px 80px -20px var(--team); }
   .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
-  .stats div { padding:14px 6px; border-radius:18px; }
+  .stats div { padding:14px 6px; }
   .stats b { display:block; font-size:24px; }
   .stats small { color:var(--dim); font-size:11px; letter-spacing:.12em; font-weight:700; }
 </style>
 </head>
-<body>
+<body class="t-tail">
 <div class="sky" aria-hidden="true"></div>
 
 <main id="join">
@@ -151,17 +117,17 @@
   <div class="teams">
     <button class="team tail" data-team="tail">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l7-6 7 6"/><path d="M5 18l7-6 7 6" opacity=".55"/></svg>
-      <b>TAILWIND</b><small>Plant lift, some of it secret.<br>Tell the flyer the truth.</small>
+      <b>TAILWIND</b><small>Throw lift where<br>the flyer is going.</small>
     </button>
     <button class="team storm" data-team="storm">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 5 14h6l-1.5 8L19 9.5h-6.2z"/></svg>
-      <b>STORM</b><small>Hide squalls and fake thermals.<br>Lie to the flyer.</small>
+      <b>STORM</b><small>Drop clouds where<br>the flyer will escape.</small>
     </button>
   </div>
   <div class="glass steps">
-    <div><i>1</i>Your phone sees the sky ahead, secrets included</div>
-    <div><i>2</i>Tap a card, then tap the map to play it</div>
-    <div><i>3</i>The flyer can't see secrets. Shout: truth or lies</div>
+    <div><i>1</i>Hold the ring. It closes in.</div>
+    <div><i>2</i>Green zone = charged. Dead centre = PERFECT.</div>
+    <div><i>3</i>Flick up into a lane: where will the flyer be?</div>
   </div>
   <div class="status" id="joinStatus">connecting…</div>
 </main>
@@ -169,30 +135,23 @@
 <main id="play" class="hidden">
   <div class="glass top">
     <div class="who"><small id="phaseLbl">NEXT FLYER</small><b id="player">—</b></div>
+    <div class="alt">
+      <span>Layer <b id="layer">–</b>/9 · <b id="altm">0 m</b></span>
+      <div class="track"><i id="altBar"></i><div class="par" id="par" title="Tailwind wins above this line"></div></div>
+    </div>
     <div class="clock" id="clock"><span id="time">–</span></div>
   </div>
-  <div class="glass alt">
-    <div class="row"><span>Layer <b id="layer">–</b> / 9 · <span id="layerName">waiting</span></span><b id="altm">0 m</b></div>
-    <div class="track"><i id="altBar"></i><div class="par" id="par" title="Tailwind wins above this line"></div></div>
+  <div class="lanes">
+    <canvas id="lanes"></canvas>
+    <div class="lanehint" id="lanehint"></div>
+    <div id="toast" role="status" aria-live="polite"></div>
   </div>
-  <div class="mapwrap" id="mapwrap">
-    <canvas id="map"></canvas>
-    <div class="maphint" id="maphint"></div>
-    <div id="toast" role="status"></div>
+  <div class="pad" id="pad" role="button" aria-label="Charge pad: hold, then flick up into a lane. Keyboard: hold Space, then press an arrow.">
+    <canvas id="padc"></canvas>
+    <div class="practice" id="practice">PRACTICE</div>
+    <div class="padlbl" id="padlbl">HOLD TO CHARGE</div>
   </div>
-  <div class="meters"><span class="tail" id="mtTail">TAILWIND</span><span id="secrets" style="color:var(--gold)"></span><span class="storm" id="mtStorm">STORM</span></div>
-  <div class="energy" id="energy"></div>
-  <div class="hand" id="hand"></div>
-  <div class="gustwrap">
-    <button id="gust" aria-label="Final gust"><b>FINAL GUST!</b><small id="gustHint">TAP FAST</small></button>
-  </div>
-  <div class="row2">
-    <button class="special" id="special" disabled><i id="specialFill"></i><span id="specialLbl">JET STREAM</span></button>
-    <div class="reacts" id="reacts">
-      <button data-r="fire" aria-label="Fire">🔥</button><button data-r="wow" aria-label="Wow">😱</button><button data-r="heart" aria-label="Love">❤️</button>
-    </div>
-  </div>
-  <div class="mine-stats">You: <b id="myPts">0</b> pts this flight · <b id="myTotal">0</b> today · <button class="switch" id="switch">switch side</button></div>
+  <div class="mine-stats">You: <b id="myPts">0</b> pts · <b id="myDrops">0</b> drops · <b id="myTotal">0</b> today · <button class="switch" id="switch">switch side</button></div>
 </main>
 
 <main id="end" class="hidden">
@@ -202,7 +161,7 @@
       <div class="big" id="verdict">—</div>
     </div>
     <div class="stats">
-      <div class="glass"><b id="eCards">0</b><small>CARDS</small></div>
+      <div class="glass"><b id="eDrops">0</b><small>DROPS</small></div>
       <div class="glass"><b id="ePts">0</b><small>POINTS</small></div>
       <div class="glass"><b id="eRank">–</b><small>WIND RANK</small></div>
     </div>
@@ -211,54 +170,35 @@
   </div>
 </main>
 
-<div class="sheet predict" id="predictSheet">
+<div class="sheet" id="predictSheet">
   <h2 id="predictTitle">CALL IT</h2>
   <div class="q" id="predictQ">How high will they fly?</div>
   <div class="timer"><i id="predictTimer"></i></div>
   <div class="opts" id="predictOpts"></div>
 </div>
 
-<div class="sheet" id="sheet">
-  <h2 id="voteTitle">CROWD CALL</h2>
-  <div class="timer"><i id="voteTimer"></i></div>
-  <div class="opts">
-    <button data-opt="0" id="voteA" class="help">A</button>
-    <button data-opt="1" id="voteB" class="hurt">B</button>
-  </div>
-</div>
-
 <script>
 const room = new URLSearchParams(location.search).get('room') || 'BOOTH';
 const $ = id => document.getElementById(id);
 const LAYERS = ['Mistfield','Drizzle Deck','Cumulus Reach','Gale Shelf','Thunderhead','Hail Spire','Aurora Veil','Stratos','Cloud Nine'];
-const HINTS = { 'THERMAL COLUMN':'rings stack up', 'LIGHTNING BARRAGE':'three strikes', 'GOLDEN RINGS':'big lift', 'HEADWIND':'push them down', 'CALM SKIES':'clear the clouds', 'FOG BANK':'blind the flyer' };
-// The hand. Must match Cards in the game (cost, team) and the relay's whitelist.
-const CARDS = {
-  tail: [
-    { id:'thermal', ico:'◎', name:'THERMAL', cost:2, tip:'lift, all can see' },
-    { id:'updraft', ico:'⇈', name:'UPDRAFT', cost:4, tip:'big hidden lift', secret:true },
-    { id:'flare', ico:'✷', name:'FLARE', cost:5, tip:'expose their traps' },
-  ],
-  storm: [
-    { id:'cloud', ico:'☁', name:'CLOUD', cost:2, tip:'hunts the flyer' },
-    { id:'squall', ico:'⚡', name:'SQUALL', cost:4, tip:'invisible trap', secret:true },
-    { id:'mirage', ico:'◎', name:'MIRAGE', cost:4, tip:'a fake thermal', secret:true },
-  ],
-};
-const AFTER = {
-  thermal:'Thermal up. Call them over!', updraft:'Only the line can see it. Guide them in!', flare:'Flare fired!',
-  cloud:'Storm brewing.', squall:'Hidden. Now tell them it\'s safe 😈', mirage:'It wears a Tailwind name. Sell it!',
-};
-const WHY = { energy:'Not enough energy yet', full:'Your team has too many cards out', space:'Too close to another card', team:'Not your card' };
-const SPECIAL_PTS = 25, E_MAX = 10, E_REGEN = 0.8, MIN_AHEAD = 4.5, MAX_AHEAD = 17, HALF_W = 7.5;
 
-// This phone's own key: after a dropped connection it comes back as the same player, with its team, energy and points.
+// CHARGE & DROP. The ring closes over CHARGE seconds; the green zone is CENTER ± NORMAL, PERFECT is CENTER ± PERFECT
+// (twice as wide in the FINAL 10). The phone judges its own timing, so network lag never decides a PERFECT.
+// Must match the game's Tuning (DropLead / DropMinAhead / DropMaxAhead / HalfWidth).
+const CHARGE = 1.1, CENTER = 0.8, NORMAL = 0.2, PERFECT = 0.07, LOCKOUT = 1.0, FLICK_PX = 34, AIM_PX = 26;
+const LEAD = 1.75, MIN_AHEAD = 6, MAX_AHEAD = 20, HALF_W = 8;
+const THEME = {
+  tail:  { name:'Tailwind', idle:'HOLD TO CHARGE', aim:'FLICK WHERE THEY\'LL FLY', good:'LIFT THROWN', perfect:'PERFECT LIFT!', early:'TOO EARLY', late:'FIZZLED',
+           start: p => `${p} takes off. Throw lift ahead of them!`, buzz:{ tick:8, drop:[18], perfect:[18, 40, 30], burn:[60] } },
+  storm: { name:'Storm', idle:'HOLD TO BREW', aim:'FLICK WHERE THEY\'LL ESCAPE', good:'STORM DROPPED', perfect:'PERFECT STORM!', early:'TOO EARLY', late:'BURNED OUT',
+           start: p => `${p} takes off. Cut them off 😈`, buzz:{ tick:[6, 30, 6], drop:[10, 30, 10], perfect:[10, 25, 10, 25, 40], burn:[40, 30, 40] } },
+};
+
+// This phone's own key: after a dropped connection it comes back as the same player, with its team and points.
 const phoneKey = localStorage.getItem('updraft-key') || (() => { const k = [...crypto.getRandomValues(new Uint8Array(16))].map(b => b.toString(16).padStart(2, '0')).join(''); localStorage.setItem('updraft-key', k); return k; })();
 let ws, myId = 0, team = 'tail', name = localStorage.getItem('updraft-name') || '', joined = false, full = false;
-let running = false, final = false, specialUsed = false, vid = 0, voteEnd = 0, voteSecs = 6;
-let energy = 5, pts = 0, plays = 0, sel = 0, sky = null, skyAt = 0, camY = 0;
+let running = false, final = false, pts = 0, myDrops = 0, sky = null, skyAt = 0, camY = 0;
 let total = +(localStorage.getItem('updraft-total-' + new Date().toDateString()) || 0);
-const drops = [];
 const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
 // Replay mode (?replay=1, for the demo video): no socket; a capture script feeds a recorded flight with __load and
 // steps a virtual clock with __seek, so every frame of the phone lines up with a frame of the booth screen.
@@ -270,42 +210,25 @@ function cancel(id) { if (!replay) return clearTimeout(id); timers = timers.filt
 function fireTimers() { const due = timers.filter(t => t.at <= vnow); timers = timers.filter(t => t.at > vnow); due.forEach(t => t.fn()); }
 $('name').value = name;
 
+const T = () => THEME[team];
 function show(id) { for (const s of ['join','play','end']) $(s).classList.toggle('hidden', s !== id); }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
-function buzz(p) { if (!reduceMotion) navigator.vibrate?.(p); }
-function toast(s, ms = 2000) { $('toast').innerHTML = s ? `<span>${s}</span>` : ''; cancel(toast.t); toast.t = later(() => $('toast').innerHTML = '', ms); }
-function hand() { return CARDS[team]; }
+function buzz(p) { if (!reduceMotion && !replay) navigator.vibrate?.(p); }
+function toast(s, ms = 2200) { $('toast').innerHTML = s ? `<span>${s}</span>` : ''; cancel(toast.t); toast.t = later(() => $('toast').innerHTML = '', ms); }
 
 function setTeam(t) {
-  team = t; sel = 0;
-  document.documentElement.style.setProperty('--team', t === 'storm' ? 'var(--violet)' : 'var(--cyan)');
-  $('mtTail').classList.toggle('mine', t === 'tail'); $('mtStorm').classList.toggle('mine', t === 'storm');
-  $('hand').innerHTML = hand().map((c, i) =>
-    `<button class="card${c.secret ? ' secret' : ''}" data-i="${i}"><span class="cost">${c.cost}</span><span class="ico">${c.ico}</span><b>${c.name}</b><small>${c.tip}</small></button>`).join('');
-  $('hand').querySelectorAll('.card').forEach(b => b.onclick = () => { sel = +b.dataset.i; buzz(8); renderHand(); });
-  renderHand(); renderSpecial();
+  team = t;
+  document.body.classList.toggle('t-tail', t === 'tail');
+  document.body.classList.toggle('t-storm', t === 'storm');
+  document.querySelector('meta[name=theme-color]').content = t === 'storm' ? '#04020f' : '#08223f';
+  render();
 }
 
-function renderHand() {
-  $('hand').querySelectorAll('.card').forEach((b, i) => {
-    b.classList.toggle('sel', i === sel);
-    b.classList.toggle('poor', energy < hand()[i].cost);
-    b.disabled = !running || final;
-  });
-  $('energy').innerHTML = Array.from({ length: E_MAX }, (_, i) => `<i style="--f:${Math.max(0, Math.min(1, energy - i)) * 100}%"></i>`).join('') + `<b>${Math.floor(energy)}⚡</b>`;
-  const c = hand()[sel];
-  $('maphint').textContent = !running ? 'THE SKY AHEAD · WAIT FOR TAKE-OFF' : `TAP THE SKY TO PLAY ${c.name}${c.secret ? ' · FLYER CAN\'T SEE IT' : ''}`;
-}
-
-function renderSpecial() {
-  const nm = team === 'storm' ? 'TWISTER' : 'JET STREAM';
-  const ready = running && !final && !specialUsed && pts >= SPECIAL_PTS;
-  const b = $('special');
-  b.disabled = !ready;
-  b.classList.toggle('ready', ready);
-  b.classList.toggle('used', specialUsed);
-  $('specialFill').style.width = Math.min(100, pts / SPECIAL_PTS * 100) + '%';
-  $('specialLbl').textContent = specialUsed ? `${nm} · USED` : ready ? `UNLEASH ${nm}!` : `${nm} · ${Math.min(pts, SPECIAL_PTS)}/${SPECIAL_PTS} pts`;
+function label(s) { if ($('padlbl').textContent !== s) $('padlbl').textContent = s; }
+function render() {
+  $('practice').classList.toggle('hidden', running);
+  $('lanehint').textContent = final ? 'FINAL 10 · PERFECT ZONE ×2' : running ? T().aim : 'PRACTICE · LANES GO LIVE AT TAKE-OFF';
+  if (!charge && !flash) $('padlbl').textContent = lockUntil > now() ? 'RECHARGING…' : T().idle;
 }
 
 function connect() {
@@ -318,80 +241,56 @@ function connect() {
 function on(m) {
   switch (m.t) {
     case 'full': full = true; $('joinStatus').textContent = 'The booth is full — trying again in a moment'; break;
-    case 'welcome': full = false; myId = m.id; if (!m.host) $('joinStatus').textContent = 'Booth screen is offline — you can still join'; break;
+    case 'welcome': full = false; myId = m.id; if (!m.host) $('joinStatus').textContent = 'Booth screen is offline — you can still join and practice'; break;
     case 'sky': sky = m; skyAt = now(); break;
-    case 'you': {
-      energy = m.e / 10;
-      if (m.pts > pts && running) { toast(`+${m.pts - pts} pts · your card worked!`); buzz([30, 30, 60]); }
+    case 'you':
       pts = m.pts; $('myPts').textContent = pts;
-      if (!m.ok && m.why) { toast(WHY[m.why] || 'Can\'t play that here'); buzz(80); }
-      else if (m.ok && m.card) { plays++; toast(AFTER[m.card] || 'Played!', 2600); buzz([20, 20, 20]); }
-      renderHand(); renderSpecial();
+      if (m.say) { toast(m.say, 2600); buzz(T().buzz.perfect); }
       break;
-    }
     case 'state': {
       const run = m.phase === 'run';
+      $('joinStatus').textContent = 'Connected · room ' + room;
       $('phaseLbl').textContent = run ? 'NOW FLYING' : m.phase === 'results' ? 'JUST LANDED' : 'NEXT FLYER';
       $('player').textContent = m.player || 'waiting…';
       $('time').textContent = run ? Math.ceil(m.time) : '–';
       $('clock').style.setProperty('--p', (run ? m.time / 75 * 100 : 100) + '%');
-      $('layer').textContent = m.layer || '–'; $('layerName').textContent = run ? LAYERS[(m.layer || 1) - 1] : 'waiting';
+      $('layer').textContent = m.layer || '–';
       $('altm').textContent = (m.alt || 0).toLocaleString('en') + ' m';
       if (m.top) { $('altBar').style.width = Math.min(100, m.alt / m.top * 100) + '%'; $('par').style.left = (m.par / m.top * 100) + '%'; }
       if (run && !$('end').classList.contains('hidden')) show('play');
       if (!run) sky = null;
       running = run;
-      final = run && m.time <= 10;
+      final = run && (m.final || m.time <= 10);
       document.body.classList.toggle('final', final);
-      $('gustHint').textContent = team === 'tail' ? 'TAP TO LIFT THEM' : 'TAP TO SINK THEM';
-      renderHand(); renderSpecial();
+      render();
       break;
     }
     case 'run_start':
-      specialUsed = false; pts = 0; plays = 0; $('myPts').textContent = 0; renderSpecial();
-      toast(`${m.player} takes off — play your cards!`); buzz(60);
+      pts = 0; myDrops = 0; $('myPts').textContent = 0; $('myDrops').textContent = 0;
+      toast(T().start(m.player)); buzz(60);
       break;
-    case 'special': {
-      const mine = m.id === myId;
-      toast(mine ? (m.kind === 'jet' ? 'Your JET STREAM is live!' : 'Your TWISTER is loose!') : `${m.name} used ${m.kind === 'jet' ? 'JET STREAM' : 'TWISTER'}!`);
-      buzz(mine ? [80, 40, 160] : 40);
-      break;
-    }
     case 'predict_open': {
       predictEnd = now() + m.secs * 1000; predictSecs = m.secs; myPick = -1;
       $('predictQ').textContent = `How high will ${m.player} fly? Right call = +20 pts`;
       $('predictOpts').innerHTML = (m.options || []).map((o, i) => `<button data-opt="${i}">${o}</button>`).join('');
-      $('predictOpts').querySelectorAll('button').forEach(b => b.onclick = () => {
-        myPick = +b.dataset.opt; send({ t:'predict', opt:myPick }); buzz(20);
-        $('predictOpts').querySelectorAll('button').forEach(x => x.classList.toggle('mine', x === b));
-      });
-      $('sheet').classList.remove('open'); $('predictSheet').classList.add('open'); buzz([40, 30, 40]); tickPredict();
+      $('predictOpts').querySelectorAll('button').forEach(b => b.onclick = () => pick(+b.dataset.opt));
+      $('predictSheet').classList.add('open'); buzz([40, 30, 40]); tickPredict();
       break;
     }
     case 'predict_close':
       $('predictSheet').classList.remove('open');
-      toast(myPick >= 0 ? `Locked in: ${$('predictOpts').children[myPick].textContent}` : 'Predictions closed');
-      break;
-    case 'vote_open':
-      $('predictSheet').classList.remove('open');
-      vid = m.vid; voteSecs = m.secs; voteEnd = now() + m.secs * 1000;
-      $('voteA').innerHTML = `${m.a}<small>${HINTS[m.a] || 'helps the flyer'}</small>`;
-      $('voteB').innerHTML = `${m.b}<small>${HINTS[m.b] || 'hurts the flyer'}</small>`;
-      $('voteA').classList.remove('mine'); $('voteB').classList.remove('mine');
-      $('sheet').classList.add('open'); buzz([60, 40, 60]); tickVote(); break;
-    case 'vote_close':
-      if (m.vid === vid) { $('sheet').classList.remove('open'); toast(`Crowd chose ${m.winner === 0 ? $('voteA').firstChild.textContent : $('voteB').firstChild.textContent}`); }
+      if (myPick >= 0) toast(`Locked in: ${$('predictOpts').children[myPick].textContent}`);
       break;
     case 'run_end': {
-      $('sheet').classList.remove('open');
       const me = (m.crowd || []).find(c => c.id === myId);
       const won = m.verdict === team;
       $('verdict').textContent = m.verdict === 'tail' ? `${m.player} soared · Tailwind wins` : `${m.player} fell · Storm wins`;
       $('verdictCard').classList.toggle('win', won);
       $('eProphet').textContent = me && me.prophet ? 'YOU CALLED IT! PROPHET +20' : '';
+      $('eDrops').textContent = me ? me.drops : myDrops;
       if (me) {
         total = me.total; localStorage.setItem('updraft-total-' + new Date().toDateString(), total);
-        $('eCards').textContent = me.plays ?? plays; $('ePts').textContent = '+' + me.pts; $('eRank').textContent = '#' + me.rank;
+        $('ePts').textContent = '+' + me.pts; $('eRank').textContent = '#' + me.rank;
         $('myTotal').textContent = total;
       }
       if (won) buzz([80, 60, 160]);
@@ -400,17 +299,82 @@ function on(m) {
     case 'host_offline': toast('Booth screen offline'); break;
   }
 }
+function pick(opt) {
+  myPick = opt; send({ t:'predict', opt }); buzz(20);
+  $('predictOpts').querySelectorAll('button').forEach((x, i) => x.classList.toggle('mine', i === opt));
+  later(() => $('predictSheet').classList.remove('open'), 700);   // out of the way of the lanes
+}
 
-// ---------------------------------------------------------------- the sky map
-// World units: x in [-8.5, 8.5] fills the width; the flyer sits near the bottom with the sky ahead above it.
-const cv = $('map'), g = cv.getContext('2d');
-const COL = { cyan:'#5ee1ff', violet:'#c77dff', gold:'#ffd15a', red:'#ff5d7a', green:'#7dffb2', white:'#eef3ff' };
+// ---------------------------------------------------------------- the charge
+// charge = { at, x, y, aim } while a thumb is down. flash = the last result, shown on the pad for a moment.
+let charge = null, flash = null, lockUntil = 0, pointer = -1;
+const elapsed = () => charge ? (now() - charge.at) / 1000 : 0;
+const perfectBand = () => final ? PERFECT * 2 : PERFECT;
 
-function view() {
+function press(x, y) {
+  if (charge || !joined) return;
+  if (lockUntil > now()) { buzz(T().buzz.burn); return; }
+  charge = { at: now(), x, y, aim: 1 }; flash = null; buzz(T().buzz.tick);
+}
+function moveTo(x, y) {
+  if (!charge) return;
+  const dx = x - charge.x;
+  charge.aim = dx < -AIM_PX ? 0 : dx > AIM_PX ? 2 : 1;
+  if (charge.y - y > FLICK_PX) flick(charge.aim);
+}
+// A thumb lifted without a flick takes the charge back: no penalty, no drop.
+function lift() { if (!charge) return; charge = null; render(); }
+
+function flick(lane) {
+  const t = elapsed();
+  charge = null;
+  const off = Math.abs(t - CENTER);
+  if (off > NORMAL) return burn(t < CENTER ? T().early : T().late);
+  const perfect = off <= perfectBand();
+  commit(lane, perfect);
+  if (running) send({ t:'drop', lane, perfect });
+}
+function commit(lane, perfect) {
+  flash = { at: now(), lane, perfect, ok: true, text: perfect ? T().perfect : T().good };
+  $('padlbl').textContent = flash.text;
+  buzz(perfect ? T().buzz.perfect : T().buzz.drop);
+  if (running) { myDrops++; $('myDrops').textContent = myDrops; thrown.push({ lane, perfect, at: now(), y: sky ? flyer().y + ahead() : 0 }); }
+  else toast(perfect ? 'PERFECT! Now do that in flight.' : 'Charged! Aim for the dead centre.', 1600);
+  later(() => { flash = null; render(); }, 650);
+}
+function burn(text) {
+  lockUntil = now() + LOCKOUT * 1000;
+  flash = { at: now(), ok: false, text };
+  $('padlbl').textContent = `${text} · 1s`;
+  buzz(T().buzz.burn);
+  later(() => { flash = null; render(); }, LOCKOUT * 1000);
+}
+
+const pad = $('pad');
+pad.addEventListener('pointerdown', e => { e.preventDefault(); if (charge) return; pointer = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch { /* the flick still works inside the pad */ } press(e.clientX, e.clientY); });
+pad.addEventListener('pointermove', e => { if (e.pointerId === pointer) moveTo(e.clientX, e.clientY); });
+for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, e => { if (e.pointerId === pointer) { pointer = -1; lift(); } });
+// Keyboard (a judge on a laptop): hold Space to charge, an arrow key flicks into that lane.
+addEventListener('keydown', e => {
+  if ($('play').classList.contains('hidden')) return;
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(0, 0); }
+  const lane = { ArrowLeft:0, ArrowUp:1, ArrowRight:2 }[e.code];
+  if (lane !== undefined && charge) { e.preventDefault(); flick(lane); }
+});
+addEventListener('keyup', e => { if (e.code === 'Space') lift(); });
+
+// A charge that runs past the green zone burns out by itself.
+function tickCharge() { if (charge && elapsed() > CENTER + NORMAL + 0.06) { charge = null; burn(T().late); } }
+
+// ---------------------------------------------------------------- drawing
+const lc = $('lanes'), lg = lc.getContext('2d'), pc = $('padc'), pg = pc.getContext('2d');
+const COL = { cyan:'#5ee1ff', aqua:'#7dffd8', violet:'#c77dff', yellow:'#ffe14d', gold:'#ffd15a', green:'#7dffb2', red:'#ff5d7a' };
+const thrown = [], TAU = Math.PI * 2;
+function fit(cv) {
   const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
-  if (cv.width !== Math.round(r.width * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
-  const s = Math.min(r.width / 17.5, r.height / 21.5);
-  return { w: r.width, h: r.height, s, dpr, base: r.height - 3.2 * s };
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) { cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr); }
+  cv.getContext('2d').setTransform(dpr, 0, 0, dpr, 0, 0);
+  return { w: r.width, h: r.height };
 }
 // Where the flyer is now: the last frame, carried forward by its velocity (frames come 5 times a second).
 function flyer() {
@@ -418,105 +382,139 @@ function flyer() {
   const dt = Math.min(0.3, (now() - skyAt) / 1000);
   return { x: (sky.fx + sky.vx * dt) / 10, y: (sky.fy + sky.vy * dt) / 10 };
 }
-const toScreen = (v, x, y) => [v.w / 2 + x * v.s, v.base - (y - camY) * v.s];
-
-function ring(x, y, r, col, w = 3, dash) { g.beginPath(); g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]); }
-function blob(x, y, r, col) { g.fillStyle = col; for (const [dx, dy, k] of [[-.5, .1, .7], [.45, .15, .65], [0, -.25, .8]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, r * k, 0, 7); g.fill(); } }
-function label(x, y, t, col, size = 10) { g.font = `900 ${size}px system-ui, sans-serif`; g.textAlign = 'center'; g.fillStyle = col; g.fillText(t, x, y); }
+// How far above the flyer a drop lands: where it will be in LEAD seconds. Same formula as the game's Drops.Ahead.
+const ahead = () => Math.max(MIN_AHEAD, Math.min(MAX_AHEAD, Math.max(0, (sky?.vy || 0) / 10) * LEAD));
+function text(g, x, y, t, col, size = 10, align = 'center') { g.font = `900 ${size}px system-ui, sans-serif`; g.textAlign = align; g.fillStyle = col; g.fillText(t, x, y); }
+function circle(g, x, y, r, col, w = 3, dash) { g.beginPath(); g.setLineDash(dash || []); g.strokeStyle = col; g.lineWidth = w; g.arc(x, y, r, 0, 7); g.stroke(); g.setLineDash([]); }
+function cloud(g, x, y, r, col) { g.fillStyle = col; for (const [dx, dy, k] of [[-.5, .1, .7], [.45, .15, .65], [0, -.25, .8]]) { g.beginPath(); g.arc(x + dx * r, y + dy * r, r * k, 0, 7); g.fill(); } }
+function bolt(g, x, y, s, col) { g.fillStyle = col; g.beginPath(); for (const [px, py] of [[.15, -1], [-.45, .15], [-.05, .15], [-.2, 1], [.45, -.2], [.05, -.2]]) g.lineTo(x + px * s, y + py * s); g.closePath(); g.fill(); }
 
 let lastDraw = 0;
 function draw() {
   if (!replay) requestAnimationFrame(draw);
   const step = Math.min(0.25, Math.max(0, (now() - lastDraw) / 1000)); lastDraw = now();
-  const v = view();
-  g.setTransform(v.dpr, 0, 0, v.dpr, 0, 0);
-  g.clearRect(0, 0, v.w, v.h);
-  const f = flyer();
-  if (!f) { label(v.w / 2, v.h / 2, running ? 'reading the sky…' : 'the sky ahead appears at take-off', '#9aa6d6', 13); return; }
-  camY += (f.y - camY) * (1 - Math.exp(-step * 15));   // by time, not by frame: same on a 60 Hz or 120 Hz phone
-  const t = now() / 1000, card = hand()[sel];
+  tickCharge();
+  drawLanes(step);
+  drawPad();
+}
 
-  // layer lines every 60 units
-  for (let k = Math.ceil((camY - 4) / 60); k * 60 < camY + 22; k++) {
-    const [, y] = toScreen(v, 0, k * 60);
-    g.fillStyle = 'rgba(255,209,90,.25)'; g.fillRect(0, y, v.w, 1);
-    g.font = '800 10px system-ui'; g.textAlign = 'left'; g.fillStyle = 'rgba(255,209,90,.6)'; g.fillText(`LAYER ${k + 1}`, 8, y - 4);
+// The three lanes above the flyer: world x in [-8, 8] fills the width, the flyer sits near the bottom.
+function drawLanes(step) {
+  const { w, h } = fit(lc), g = lg, t = now() / 1000, storm = team === 'storm';
+  g.clearRect(0, 0, w, h);
+  if (w < 40 || h < 40) return;
+  const aim = charge ? charge.aim : -1, lw = w / 3;
+  for (let i = 0; i < 3; i++) {
+    if (i === aim) { g.fillStyle = storm ? 'rgba(199,125,255,.3)' : 'rgba(94,225,255,.28)'; g.fillRect(i * lw, 0, lw, h); g.strokeStyle = storm ? COL.yellow : COL.aqua; g.lineWidth = 2; g.strokeRect(i * lw + 1, 1, lw - 2, h - 2); }
+    if (i) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(i * lw - 1, 0, 2, h); }
+    text(g, i * lw + lw / 2, h - 10, ['LEFT', 'CENTRE', 'RIGHT'][i], i === aim ? '#fff' : 'rgba(255,255,255,.35)', 10);
   }
-  // where cards can land
-  const [, z1] = toScreen(v, 0, f.y + MAX_AHEAD), [, z0] = toScreen(v, 0, f.y + MIN_AHEAD);
-  const [zl] = toScreen(v, -HALF_W, 0), [zr] = toScreen(v, HALF_W, 0);
-  g.fillStyle = running && !final ? (team === 'storm' ? 'rgba(199,125,255,.08)' : 'rgba(94,225,255,.08)') : 'rgba(255,255,255,.03)';
-  g.fillRect(zl, z1, zr - zl, z0 - z1);
-  g.setLineDash([5, 6]); g.strokeStyle = 'rgba(255,255,255,.18)'; g.strokeRect(zl, z1, zr - zl, z0 - z1); g.setLineDash([]);
+  const f = flyer();
+  if (!f) { text(g, w / 2, h / 2, running ? 'reading the sky…' : 'the sky ahead appears at take-off', '#9aa6d6', 13); return; }
+  camY += (f.y - camY) * (1 - Math.exp(-step * 15));   // by time, not by frame: same on a 60 Hz or 120 Hz phone
+  const sx = w / (HALF_W * 2), sy = h / 26, rr = Math.min(sx, sy);
+  const at = (x, y) => [w / 2 + x * sx, h - 30 - (y - camY + 2) * sy];
 
-  // objects: [kind, x10, y10, owner]
+  // where drops land: LEAD seconds ahead of the flyer
+  const landY = f.y + ahead(), [, ly] = at(0, landY);
+  g.setLineDash([6, 6]); g.strokeStyle = storm ? 'rgba(255,225,77,.55)' : 'rgba(125,255,216,.55)'; g.lineWidth = 2;
+  g.beginPath(); g.moveTo(0, ly); g.lineTo(w, ly); g.stroke(); g.setLineDash([]);
+  text(g, 6, ly - 6, 'DROPS LAND HERE', storm ? COL.yellow : COL.aqua, 9, 'left');
+
+  // objects: [kind, x10, y10, size10]. 0/10 Tailwind thermal (10 = PERFECT), 1/11 Storm cloud, 5 ring, 6 cloud, 7 gold.
   const o = sky.o || [];
   for (let i = 0; i + 3 < o.length; i += 4) {
-    const kind = o[i], shown = kind >= 10, k = kind % 10, [x, y] = toScreen(v, o[i + 1] / 10, o[i + 2] / 10), mine = o[i + 3] === myId && myId > 0;
-    const pulse = 1 + Math.sin(t * 4 + i) * 0.06, r = v.s;
-    if (mine) { g.fillStyle = 'rgba(255,255,255,.12)'; g.beginPath(); g.arc(x, y, r * 1.9, 0, 7); g.fill(); }
-    switch (k) {
-      case 0: ring(x, y, r * 1.1, COL.cyan, 3); break;                                   // thermal
-      case 1: blob(x, y, r * 1.3, 'rgba(199,125,255,.85)'); label(x, y + 4, '⚡', '#fff', 12); break;
-      case 2: ring(x, y, r * 1.5 * pulse, COL.red, 2.5, shown ? null : [4, 4]); label(x, y + 4, '⚡', COL.red, 14);
-              label(x, y + r * 1.5 + 12, shown ? 'SQUALL · EXPOSED' : 'HIDDEN SQUALL', COL.red, 9); break;
-      case 3: ring(x, y, r * 1.5 * pulse, COL.green, 2.5, shown ? null : [4, 4]); label(x, y + 5, '⇈', COL.green, 15);
-              label(x, y + r * 1.5 + 12, shown ? 'UPDRAFT · SHOWN' : 'SECRET UPDRAFT', COL.green, 9); break;
-      case 4: ring(x, y, r * 1.1, shown ? 'rgba(199,125,255,.35)' : COL.cyan, 3); ring(x, y, r * 1.45 * pulse, COL.violet, 2, [3, 4]);
-              label(x, y + r * 1.5 + 12, shown ? 'MIRAGE · EXPOSED' : 'MIRAGE (fake!)', COL.violet, 9); break;
-      case 5: ring(x, y, r * 0.95, 'rgba(238,243,255,.7)', 2); break;                   // the sky's own ring
-      case 6: blob(x, y, r * 1.2, 'rgba(160,150,200,.5)'); break;                        // the sky's own cloud
-      case 7: ring(x, y, r * 1.05, COL.gold, 3); break;                                  // gold ring
-      case 8: label(x, y + 8, '🌀', '#fff', 24); break;                                  // twister
+    const kind = o[i], [x, y] = at(o[i + 1] / 10, o[i + 2] / 10), size = (o[i + 3] || 10) / 10, pulse = 1 + Math.sin(t * 4 + i) * 0.06;
+    switch (kind) {
+      case 0: circle(g, x, y, rr * 1.1 * size, COL.cyan, 3); break;
+      case 10: circle(g, x, y, rr * 1.1 * size * pulse, COL.gold, 3.5); circle(g, x, y, rr * 0.6 * size, COL.aqua, 2); break;
+      case 1: cloud(g, x, y, rr * 1.2 * size, 'rgba(199,125,255,.85)'); break;
+      case 11: cloud(g, x, y, rr * 1.2 * size * pulse, 'rgba(140,70,220,.95)'); bolt(g, x, y, rr * 0.8, COL.yellow); break;
+      case 5: circle(g, x, y, rr * 0.95, 'rgba(238,243,255,.65)', 2); break;
+      case 6: cloud(g, x, y, rr * 1.1 * size, 'rgba(160,150,200,.45)'); break;
+      case 7: circle(g, x, y, rr * 1.05, COL.gold, 3); break;
     }
-    if (mine) label(x, y - r * 1.6, 'YOU', '#fff', 9);
   }
-  // flyer and where it's heading
-  const [px, py] = toScreen(v, f.x, f.y);
-  const [hx, hy] = toScreen(v, f.x + sky.vx / 10 * 1.2, f.y + sky.vy / 10 * 1.2);
-  g.setLineDash([3, 5]); g.strokeStyle = 'rgba(255,255,255,.55)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(hx, hy); g.stroke(); g.setLineDash([]);
-  g.shadowColor = '#fff'; g.shadowBlur = 16; g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py, v.s * 0.55, 0, 7); g.fill(); g.shadowBlur = 0;
-  label(px, py + v.s * 0.55 + 12, 'FLYER', '#fff', 9);
-
-  // where your taps landed
-  for (let i = drops.length - 1; i >= 0; i--) {
-    const d = drops[i], age = t - d.t;
-    if (age > 0.7) { drops.splice(i, 1); continue; }
-    const [x, y] = toScreen(v, d.x, d.y);
-    g.globalAlpha = 1 - age / 0.7; ring(x, y, v.s * (0.6 + age * 3), team === 'storm' ? COL.violet : COL.cyan, 3); g.globalAlpha = 1;
+  // your own drops: a streak falling into the lane you picked
+  for (let i = thrown.length - 1; i >= 0; i--) {
+    const d = thrown[i], age = (now() - d.at) / 1000;
+    if (age > 0.6) { thrown.splice(i, 1); continue; }
+    const x = d.lane * lw + lw / 2, [, y] = at(0, d.y), k = age / 0.6;
+    g.globalAlpha = 1 - k;
+    g.fillStyle = d.perfect ? COL.gold : storm ? COL.violet : COL.cyan;
+    g.fillRect(x - 3, y, 6, (h - y) * (1 - k));
+    circle(g, x, y, rr * (0.6 + k * 2.4), g.fillStyle, 3);
+    g.globalAlpha = 1;
   }
-  if (card?.id === 'flare' && running && !final) { g.globalAlpha = 0.35; ring(v.w / 2, (z0 + z1) / 2, v.s * 3.5, COL.gold, 1.5, [2, 6]); g.globalAlpha = 1; }
-
-  // team slots + what the line knows
-  $('mtTail').textContent = `TAILWIND ${sky.tl}/${sky.tc}`;
-  $('mtStorm').textContent = `STORM ${sky.sl}/${sky.sc}`;
-  $('secrets').textContent = sky.sec ? `👁 ${sky.sec} SECRET${sky.sec === 1 ? '' : 'S'} AHEAD` : '';
-
-  // energy refills between the game's updates (it stays the authority)
-  if (running && !final) { const e0 = Math.floor(energy); energy = Math.min(E_MAX, energy + E_REGEN * step); if (Math.floor(energy) !== e0) renderHand(); }
+  // the flyer, and where it will be when a drop lands
+  const [px, py] = at(f.x, f.y), [gx, gy] = at(Math.max(-HALF_W, Math.min(HALF_W, f.x + (sky.vx / 10) * LEAD)), landY);
+  g.setLineDash([3, 5]); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(gx, gy); g.stroke(); g.setLineDash([]);
+  circle(g, gx, gy, rr * 0.7, 'rgba(255,255,255,.75)', 2, [3, 3]);
+  text(g, gx, gy - rr * 0.7 - 5, storm ? 'ESCAPE?' : 'HEADING', 'rgba(255,255,255,.8)', 9);
+  g.shadowColor = '#fff'; g.shadowBlur = 16; g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py, rr * 0.55, 0, 7); g.fill(); g.shadowBlur = 0;
+  text(g, px, py + rr * 0.55 + 12, 'FLYER', '#fff', 9);
 }
 
-cv.addEventListener('pointerdown', e => {
-  e.preventDefault();
-  const f = flyer();
-  if (!f || !running || final) return;
-  const c = hand()[sel];
-  if (energy < c.cost) { toast(WHY.energy); buzz(60); return; }
-  const v = view(), r = cv.getBoundingClientRect();
-  const x = Math.max(-HALF_W, Math.min(HALF_W, (e.clientX - r.left - v.w / 2) / v.s));
-  const y = camY + (v.base - (e.clientY - r.top)) / v.s;
-  const ahead = Math.max(MIN_AHEAD, Math.min(MAX_AHEAD, y - f.y));
-  send({ t:'play', card:c.id, x:+x.toFixed(1), y:+ahead.toFixed(1) });
-  drops.push({ x, y: f.y + ahead, t: now() / 1000 });
-  energy -= c.cost; renderHand();   // the game's reply corrects this
-});
+// The pad: a ring that closes in on your thumb. Tailwind's is a swirling vortex, Storm's a jagged crackle.
+function drawPad() {
+  const { w, h } = fit(pc), g = pg, t = now() / 1000, storm = team === 'storm';
+  g.clearRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2 - 4, R = Math.min(w, h) / 2 - 10, core = R * 0.26;
+  if (R < 20) return;   // hidden (join or end screen): nothing to draw
+  const radius = s => R - (R - core) * Math.min(1, s / CHARGE);
+  // green zone and its PERFECT core
+  const zOut = radius(CENTER - NORMAL), zIn = radius(CENTER + NORMAL), pb = perfectBand();
+  const band = (a, b, col) => { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, a, 0, TAU); g.moveTo(cx + b, cy); g.arc(cx, cy, b, TAU, 0, true); g.fill(); };
+  band(zOut, zIn, 'rgba(125,255,178,.16)');
+  band(radius(CENTER - pb), radius(CENTER + pb), 'rgba(255,209,90,.42)');
+  circle(g, cx, cy, zOut, 'rgba(125,255,178,.5)', 1.5); circle(g, cx, cy, zIn, 'rgba(125,255,178,.5)', 1.5);
 
-function tickVote() {
-  const left = Math.max(0, voteEnd - now());
-  $('voteTimer').style.transform = `scaleX(${left / (voteSecs * 1000)})`;
-  $('voteTitle').textContent = `CROWD CALL · ${Math.ceil(left / 1000)}s`;
-  if (left > 0 && $('sheet').classList.contains('open') && !replay) requestAnimationFrame(tickVote);
+  // aim arrows
+  if (charge) for (let i = 0; i < 3; i++)
+    text(g, cx + (i - 1) * Math.min(w * 0.36, R * 1.25), 30, ['↖', '↑', '↗'][i], i === charge.aim ? '#fff' : 'rgba(255,255,255,.3)', i === charge.aim ? 24 : 17);
+
+  // the closing ring
+  const s = elapsed(), r = charge ? radius(s) : R, inZone = charge && Math.abs(s - CENTER) <= NORMAL, inPerfect = charge && Math.abs(s - CENTER) <= pb;
+  const ringCol = inPerfect ? COL.gold : inZone ? COL.green : storm ? COL.yellow : COL.cyan;
+  if (charge) label(inPerfect ? 'NOW! DEAD CENTRE' : inZone ? 'FLICK UP NOW!' : 'WAIT FOR THE GREEN…');
+  g.save(); g.shadowColor = ringCol; g.shadowBlur = charge ? 18 : 6; g.globalAlpha = charge ? 1 : 0.45;
+  if (storm) {
+    g.beginPath(); g.strokeStyle = ringCol; g.lineWidth = 3;
+    const n = 22;
+    for (let i = 0; i < n; i++) { const a = i / n * Math.PI * 2 + t * 0.7, k = i % 2 ? 0.9 : 1.04 + Math.sin(t * 23 + i) * 0.03; g.lineTo(cx + Math.cos(a) * r * k, cy + Math.sin(a) * r * k); }
+    g.closePath(); g.stroke();
+  } else {
+    g.lineCap = 'round';
+    for (let i = 0; i < 3; i++) { g.beginPath(); g.strokeStyle = i === 1 ? COL.aqua : ringCol; g.lineWidth = 4 - i; const a = t * (2.2 + i * 0.9) + i * 2.1; g.arc(cx, cy, r - i * 4, a, a + 1.6); g.stroke(); }
+    circle(g, cx, cy, r, ringCol, 1.5);
+  }
+  g.restore();
+
+  // the core under your thumb
+  if (storm) {
+    g.fillStyle = 'rgba(43,17,82,.95)'; g.strokeStyle = COL.violet; g.lineWidth = 2; g.beginPath();
+    for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2 + Math.PI / 6; g.lineTo(cx + Math.cos(a) * core, cy + Math.sin(a) * core); }
+    g.closePath(); g.fill(); g.stroke(); bolt(g, cx, cy, core * 0.6, COL.yellow);
+  } else {
+    const gr = g.createRadialGradient(cx - core * .3, cy - core * .3, 2, cx, cy, core);
+    gr.addColorStop(0, '#e9fffb'); gr.addColorStop(1, '#3aa8c8'); g.fillStyle = gr;
+    g.beginPath(); g.arc(cx, cy, core, 0, 7); g.fill();
+    text(g, cx, cy + 4, '︿', '#08405a', core * 0.9); text(g, cx, cy + core * 0.45, '︿', '#08405a', core * 0.9);
+  }
+
+  // the last result: a burst of the team's colour, or a crack when it burned
+  if (flash) {
+    const age = (now() - flash.at) / 1000, k = Math.min(1, age / 0.5);
+    g.globalAlpha = 1 - k;
+    if (flash.ok) for (let i = 0; i < 14; i++) {
+      const a = i / 14 * Math.PI * 2, d = core + k * R * 0.9;
+      g.fillStyle = flash.perfect ? COL.gold : storm ? (i % 2 ? COL.yellow : COL.violet) : (i % 2 ? COL.aqua : COL.cyan);
+      g.beginPath(); g.arc(cx + Math.cos(a) * d, cy + Math.sin(a) * d, flash.perfect ? 5 : 3.5, 0, 7); g.fill();
+    } else { g.strokeStyle = COL.red; g.lineWidth = 3; g.beginPath(); g.moveTo(cx - core, cy - core * .4); g.lineTo(cx - core * .2, cy + core * .2); g.lineTo(cx + core * .3, cy - core * .3); g.lineTo(cx + core, cy + core * .5); g.stroke(); }
+    g.globalAlpha = 1;
+  }
 }
+
 let predictEnd = 0, predictSecs = 10, myPick = -1;
 function tickPredict() {
   const left = Math.max(0, predictEnd - now());
@@ -530,25 +528,10 @@ document.querySelectorAll('.team').forEach(b => b.onclick = () => {
   name = $('name').value.trim() || name || 'Wind'; localStorage.setItem('updraft-name', name);
   setTeam(b.dataset.team); joined = true; send({ t:'join', name, team }); show('play'); buzz(20);
 });
-$('gust').addEventListener('pointerdown', e => {
-  e.preventDefault(); if (!final) return;
-  send({ t:'gust' }); buzz(6);
-  if (!reduceMotion) { const r = document.createElement('div'); r.className = 'ripple'; $('gust').appendChild(r); setTimeout(() => r.remove(), 600); }
-});
-document.querySelectorAll('#sheet button').forEach(b => b.onclick = () => {
-  send({ t:'vote', vid, opt:+b.dataset.opt }); buzz(20);
-  $('voteA').classList.toggle('mine', b.dataset.opt === '0'); $('voteB').classList.toggle('mine', b.dataset.opt === '1');
-});
-$('special').onclick = () => { if ($('special').disabled) return; specialUsed = true; send({ t:'special' }); buzz([40, 30, 120]); renderSpecial(); };
-let lastReact = 0;
-document.querySelectorAll('#reacts button').forEach(b => b.onclick = () => {
-  if (performance.now() - lastReact < 600) return;
-  lastReact = performance.now(); send({ t:'react', r:b.dataset.r }); buzz(10);
-});
-$('switch').onclick = () => { setTeam(team === 'tail' ? 'storm' : 'tail'); send({ t:'team', team }); toast(`You're on ${team === 'tail' ? 'Tailwind' : 'Storm'} now`); };
+$('switch').onclick = () => { setTeam(team === 'tail' ? 'storm' : 'tail'); send({ t:'team', team }); toast(`You're on ${T().name} now`); };
 $('myTotal').textContent = total;
-// A recorded flight: [{ rt, m }] in flight seconds, from tools/phone-recorder.mjs. "_tap" / "_vote" / "_predict" are
-// this phone's own touches, so the replay shows the card it picked and where it landed.
+// A recorded flight: [{ rt, m }] in flight seconds, from tools/phone-recorder.mjs. "_charge" / "_drop" / "_predict" are
+// this phone's own touches, so the replay shows the ring closing and the lane it went into.
 let log = [], logAt = 0;
 window.__load = data => {
   log = data.log; logAt = 0;
@@ -559,20 +542,17 @@ window.__seek = rt => {
   for (; logAt < log.length && log[logAt].rt <= rt; logAt++) {
     vnow = ms(log[logAt].rt); fireTimers();
     const m = log[logAt].m;
-    if (m.t === '_tap') {
-      sel = Math.max(0, hand().findIndex(c => c.id === m.card)); renderHand();
-      const f = flyer(); if (f) drops.push({ x: m.x, y: f.y + m.y, t: now() / 1000 });
-      energy -= CARDS[team][sel].cost; renderHand();
-    } else if (m.t === '_vote') { $('voteA').classList.toggle('mine', m.opt === 0); $('voteB').classList.toggle('mine', m.opt === 1); }
-    else if (m.t === '_predict') { myPick = m.opt; $('predictOpts').querySelectorAll('button').forEach((x, i) => x.classList.toggle('mine', i === m.opt)); }
+    if (m.t === '_charge') { charge = { at: now(), x: 0, y: 0, aim: m.lane ?? 1 }; flash = null; }
+    else if (m.t === '_drop') { charge = null; commit(m.lane, m.perfect); }
+    else if (m.t === '_predict') pick(m.opt);
     else on(m);
   }
   vnow = ms(rt); fireTimers();
   draw();
-  if ($('sheet').classList.contains('open')) tickVote();
   if ($('predictSheet').classList.contains('open')) tickPredict();
 };
 setTeam('tail');
+render();
 if (!replay) { connect(); draw(); }
 </script>
 </body>

@@ -22,20 +22,20 @@ At a Cloud9 booth one person plays and fifteen people wait. UPDRAFT turns the wh
 Most booth games are a solo aim test with a leaderboard to keep people around; in UPDRAFT the line itself plays.
 
 One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone waiting scans
-a QR code (no app, no login) and becomes the wind, and **the line knows what the flyer doesn't**. Every phone
-shows a live map of the sky ahead and a hand of cards. **Tailwind** plants thermals and secret updrafts; **Storm**
-hides squalls and mirages, fake thermals that even wear a Tailwind name. Secrets never show on the big screen, so
-half the line shouts the truth, half shouts lies, and the flyer decides whom to trust; a Tailwind Flare exposes
-Storm's tricks for everyone. Every 15 seconds the crowd votes on a sky event, and in the last 10 seconds, FINAL
-GUST, every phone becomes one big button in a tug-of-war over the flyer's altitude.
+a QR code (no app, no login) and becomes the wind with a one-thumb game of their own, **Charge & Drop**: hold
+the ring while it closes in, and when it crosses the green zone flick up into one of three lanes above the flyer.
+**Tailwind** throws lift where the flyer is going; **Storm** drops thunderclouds where it will try to escape.
+Dead-centre timing is a PERFECT, a bigger thermal or a wider cloud that hunts. Timing is a skill on the phone, aim
+is a read of the player at the booth, and each side has its own look, colours and haptics. In the last 10 seconds
+every phone's PERFECT zone doubles.
 
 Every run ends with a shareable flight card on the player's phone, daily boards for flyers *and* winds, and a
 booth dashboard that tells the events team how many people actually engaged: flights, phones joined, peak crowd,
 interactions per hour, with a one-day report to download.
 
-**How it's built:** a Unity 6 (URP 2D) game is the authority for physics, scores and votes; an ASP.NET Core
-(.NET 10) relay connects phones over WebSockets, rate-limits taps (8 per second, so an auto-clicker can't swing a
-team), stores runs and serves the flight cards, the dashboard and a WebGL build. Phone pages are plain HTML and JS.
+**How it's built:** a Unity 6 (URP 2D) game is the authority for physics, drops and scores; an ASP.NET Core
+(.NET 10) relay connects phones over WebSockets, checks every drop (a real lane, no faster than a real charge, so a
+script can't swing a team), stores runs and serves the flight cards, the dashboard and a WebGL build. Phone pages are plain HTML and JS.
 
 **JetBrains tools:** built in **Rider**, the main IDE for reviewing, fixing and running everything. **Junie**
 inside Rider wrote the relay's integration tests (12 with real WebSocket clients), the GitHub Actions CI with
@@ -43,7 +43,7 @@ inside Rider wrote the relay's integration tests (12 with real WebSocket clients
 the other code was written with Claude Code and reviewed in Rider. The `.idea` and `.junie` folders are committed.
 
 **Tested under load:** 100 simulated phones on the hosted relay, 14,702 taps, none lost, about 10 ms added over a
-single phone.
+single phone; with Charge & Drop on a local relay, 100 phones and 3,600 drops, none lost.
 
 ## About the project (Devpost story)
 
@@ -53,16 +53,15 @@ are a solo aim test with a leaderboard to keep people around. We wanted the line
 
 ## What it does
 One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone in the queue
-scans a QR code (no app, no login) and becomes the wind. Each phone is a live map of the sky ahead with a hand of
-cards: **Tailwind** plants thermals, secret updrafts and flares; **Storm** plays thunderclouds, hidden squalls and
-mirages. Secret cards show only on the phones, so the line knows what the flyer can't see, and shouts truth or
-lies. Every card carries its player's name and scores by what it did to the flyer. Every 15 seconds
-the crowd votes on a sky event, and in the last 10 seconds, FINAL GUST, every phone becomes one big button in a
-tug-of-war over the flyer's altitude. The run ends with a flight card on the player's phone, daily boards for
+scans a QR code (no app, no login) and becomes the wind with its own one-thumb game, **Charge & Drop**: hold the
+ring while it closes in, then flick up into one of three lanes above the flyer at the moment it's in the green
+zone. **Tailwind** throws lift where the flyer is going, **Storm** drops clouds where it will escape; dead-centre
+timing makes a PERFECT. Every drop carries its player's name and scores by what it did to the flyer, and in the
+last 10 seconds the PERFECT zone doubles. The run ends with a flight card on the player's phone, daily boards for
 flyers *and* winds, and a dashboard that tells the events team how many people actually engaged.
 
 ## How we built it
-- **Unity 6 (URP 2D)** booth game, the authority for physics, scores and votes; Windows and WebGL builds.
+- **Unity 6 (URP 2D)** booth game, the authority for physics, drops and scores; Windows and WebGL builds.
 - **ASP.NET Core (.NET 10)** relay: WebSockets to the phones and the game, run storage, flight cards, the
   dashboard and a one-day booth report.
 - Plain HTML/JS phone pages, so joining takes seconds.
@@ -71,19 +70,22 @@ flyers *and* winds, and a dashboard that tells the events team how many people a
   reviewed in Rider.
 
 ## Challenges
-- **Fairness:** a big team could drown a small one, so each team holds a limited number of live cards, cards keep
-  their distance, every phone pays with energy that refills slowly, and the game checks every play.
-- **Real decisions on a phone:** the first version was "tap GUST as fast as you can". It got rebuilt into a card
-  game with hidden information: which card, where, when, and whether to tell the flyer the truth.
+- **Fairness:** a big team could drown a small one, so each team keeps at most six drops in the sky (a seventh
+  retires its oldest), and a phone's cloud stings the flyer but never floors it.
+- **A game on the phone, not a button:** the first version was "tap GUST as fast as you can"; a card game with
+  hidden information came next and was too much for a noisy queue (half the plays were refused when a team's sky was
+  full). Charge & Drop keeps real skill (timing) and a real decision (which lane) in one thumb movement, and never
+  refuses a real thumb. The phone judges its own timing, so venue Wi-Fi lag never costs a PERFECT.
 - **Load:** a hundred phones and hundreds of taps a second. The relay drops excess messages instead of kicking,
   never waits on a slow phone, and caps phones per room. Load test on the hosted relay: 100 phones, 14,702 taps,
   none lost.
 - **Honest scores on a public relay:** the browser build can't keep a secret, so the relay watches every flight
   live instead. It hands the booth screen a one-time token at take-off and stores a score only for a flight it saw
   land, no higher than it saw, once. A forger would have to fly a believable 75-second fake in real time.
-- **Phones drop off Wi-Fi:** a phone keeps a key in the browser and gets its old seat, cards and points back.
+- **Phones drop off Wi-Fi:** a phone keeps a key in the browser and gets its old seat, team and points back.
 - **Real booths:** venue Wi-Fi shares one IP (so no per-IP limits), people walk away mid-screen (the game resets
-  to attract after 30 s), and the free host sleeps (a scheduled ping keeps it awake during judging).
+  to attract after 30 s), and the free host sleeps (a scheduled ping keeps it awake during judging, and if the
+  game can't reach the relay, DEMO bot phones play the crowd so the booth still shows both halves).
 
 ## What we learned
 Give the crowd agency that matters, but keep the flyer in control. And agents are fastest when each task has a
@@ -105,16 +107,16 @@ and the events team can't tell how many people actually engaged.
 
 **Approach:** give the queue a real role without slowing the line. Joining has to take seconds, so phones use a
 web page from a QR code: no app, no account. The crowd needs agency that matters, so the two teams spawn things
-in the flyer's world with cards on a live sky map, some of them secret, and vote on sky events; team card limits
-keep a big team from drowning a small one. Hidden information makes the line loud: the phones know where the traps
-are, the flyer doesn't. The flyer stays in control: the game owns all rules and physics, and the crowd shapes the sky around them.
+in the flyer's world, through a one-thumb mini-game a stranger learns in three seconds: hold a closing ring, flick
+into a lane when it's green. Timing is the skill, choosing the lane is the read of the flyer, and team limits keep a
+big team from drowning a small one. The flyer stays in control: the game owns all rules and physics, and the crowd shapes the sky around them.
 Each run is short (75 s) so the line keeps moving, and ends with something to take away (a flight card) and a
 reason to stay (daily boards, a hidden Golden Feather, secret callsigns).
 
 **For the events team:** a dashboard and a one-day report turn the booth into numbers: flights, phones joined,
 peak crowd, interactions per flight, busiest hour.
 
-**Engineering:** the relay is the trust boundary (input clamped, taps rate-limited, staff controls behind a PIN),
+**Engineering:** the relay is the trust boundary (input checked, drops rate-limited, staff controls behind a PIN),
 covered by integration tests and CI. It runs on the booth PC over local Wi-Fi (1–4 ms latency) or hosted for
 remote play.
 
@@ -124,12 +126,14 @@ remote play.
    minute to wake up on the first visit.
 2. Scan the QR code on the screen with a phone, enter a nickname and pick Tailwind or Storm.
 3. On the computer press Space, type a three-letter callsign and press Space again, pick a wisp colour and press
-   Space to take off (Space / W / ↑ to flap, hold to glide, A / D to steer). On the phone tap a card, then tap
-   the sky map: thermals and storm clouds appear on the big screen with your name, secrets only on the phones.
+   Space to take off (Space / W / ↑ to flap, hold to glide, A / D to steer). On the phone hold the ring and, when
+   it turns green, flick up into a lane (on a laptop: hold Space, press ← ↑ →): a thermal or storm cloud lands in
+   that lane on the big screen with your name.
 4. After the run, scan the results QR for the flight card. The dashboard is at `/dashboard`.
 
 No phone at hand? Open https://updraft-relay.onrender.com/join in a second browser window: it joins the game screen opened last. The Windows
-build is on the Release page above; run `UPDRAFT.exe -relay https://updraft-relay.onrender.com`.
+build is on the Release page above; run `UPDRAFT.exe -relay https://updraft-relay.onrender.com`. No phone and no
+relay: https://updraft-relay.onrender.com/play/?democrowd plays the crowd with DEMO bot phones.
 
 ## YouTube
 

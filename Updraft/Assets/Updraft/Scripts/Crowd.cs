@@ -8,32 +8,38 @@ namespace Updraft
     {
         public int Id;
         public string Name;
-        public string Team;   // "tail" | "storm"
-        public int Gusts;     // taps this run
-        public int Points;    // points this run
-        public int Total;     // points across the day (crowd leaderboard)
-        public bool SpecialUsed;   // one Jet Stream / Twister per flight
-        public float Energy = Tuning.EnergyStart;   // spent on cards, refills over time
-        public int Plays;          // cards played this flight
-        public bool Prophet;       // called the flyer's altitude right this flight
+        public string Team;      // "tail" | "storm"
+        public int Points;       // points this run
+        public int Total;        // points across the day (crowd leaderboard)
+        public int Drops;        // drops thrown this flight
+        public bool Prophet;     // called the flyer's altitude right this flight
+        public float LastDrop = float.NegativeInfinity;
     }
 
-    // The phone's hand. Tailwind helps the flyer, Storm hunts them; secrets never show on the big screen.
-    public static class Cards
+    // CHARGE & DROP: a phone charges its ring and flicks into one of three lanes above the flyer.
+    // Tailwind drops a thermal, Storm a thundercloud; a PERFECT charge drops a bigger one.
+    public class Drop
     {
-        public const string Thermal = "thermal", Updraft = "updraft", Flare = "flare", Cloud = "cloud", Squall = "squall", Mirage = "mirage";
-        public static readonly string[] TailHand = { Thermal, Updraft, Flare }, StormHand = { Cloud, Squall, Mirage };
-
-        public static int Cost(string card) => card switch { Thermal or Cloud => 2, Updraft or Squall or Mirage => 4, Flare => 5, _ => 99 };
-        public static string TeamOf(string card) => Array.IndexOf(TailHand, card) >= 0 ? Crowd.Tail : Array.IndexOf(StormHand, card) >= 0 ? Crowd.Storm : null;
-
-        // Wind points when a card does its job on the flyer.
-        public static int Points(string card) => card switch { Thermal => 8, Cloud => 10, Updraft or Squall => 15, Mirage => 20, _ => 0 };
-        public const int FlarePointsPerSecret = 5;
+        public int Id, Owner;
+        public string Team, By;
+        public int Lane;          // 0 left, 1 centre, 2 right: fixed thirds of the sky
+        public bool Perfect;
     }
 
-    // The queue's side of the game. Pure C#: the booth screen feeds it relay messages, it checks and pays for card
-    // plays, tallies crowd calls and scores the crowd at the end of a run.
+    public static class Drops
+    {
+        public static float LaneX(int lane) => (lane - 1) * Tuning.LaneWidth;
+        public static int LaneOf(float x) => Math.Clamp((int)Math.Floor((x + Tuning.HalfWidth) / Tuning.LaneWidth), 0, Tuning.Lanes - 1);
+
+        // How far above the flyer a drop lands: where it will be in DropLead seconds at its current climb.
+        public static float Ahead(float vy) => Math.Clamp(Math.Max(0, vy) * Tuning.DropLead, Tuning.DropMinAhead, Tuning.DropMaxAhead);
+
+        // Points for the thrower when the drop does its job on the flyer.
+        public static int Points(Drop d) => d.Team == Crowd.Storm ? (d.Perfect ? 16 : 10) : (d.Perfect ? 14 : 8);
+    }
+
+    // The queue's side of the game. Pure C#: the booth screen feeds it relay messages; it takes the drops,
+    // runs CALL IT and scores the crowd at the end of a run. A real phone is never refused.
     public class Crowd
     {
         public const string Tail = "tail", Storm = "storm";
@@ -64,37 +70,23 @@ namespace Updraft
             return prophets;
         }
 
-        int _voteId;
-        bool _voteOpen;
-        readonly Dictionary<int, int> _ballots = new();
+        int _dropId;
 
         public int Count(string team) => Members.Values.Count(m => m.Team == team);
 
-        public int Cap(string team) => Tuning.TeamCap(Count(team));
-
-        public void Tick(float dt)
+        // A flick from a phone. Null for an unknown phone, a lane that doesn't exist, or a second drop faster than
+        // any real charge (only a script can do that: the phone itself never sends one).
+        public Drop TryDrop(int id, int lane, bool perfect, float now)
         {
-            foreach (var m in Members.Values) m.Energy = Math.Min(Tuning.EnergyMax, m.Energy + Tuning.EnergyRegen * dt);
+            if (!Members.TryGetValue(id, out var m) || lane < 0 || lane >= Tuning.Lanes || now - m.LastDrop < Tuning.DropMinInterval) return null;
+            m.LastDrop = now;
+            m.Drops++;
+            return new Drop { Id = ++_dropId, Owner = id, Team = m.Team, By = m.Name, Lane = lane, Perfect = perfect };
         }
 
-        // Why a play can't happen ("team", "energy", "full"), or null when it can. Placement is the world's call.
-        public string CheckPlay(int id, string card, int teamLive, out CrowdMember m)
+        public CrowdMember Credit(Drop d, int points)
         {
-            if (!Members.TryGetValue(id, out m)) return "team";
-            if (Cards.TeamOf(card) != m.Team) return "team";
-            if (m.Energy < Cards.Cost(card)) return "energy";
-            return teamLive >= Cap(m.Team) ? "full" : null;
-        }
-
-        public void Spend(CrowdMember m, string card)
-        {
-            m.Energy -= Cards.Cost(card);
-            m.Plays++;
-        }
-
-        public CrowdMember Credit(int id, int points)
-        {
-            if (!Members.TryGetValue(id, out var m)) return null;
+            if (!Members.TryGetValue(d.Owner, out var m)) return null;
             m.Points += points;
             return m;
         }
@@ -109,68 +101,24 @@ namespace Updraft
 
         public void Leave(int id) => Members.Remove(id);
 
-        // Final Gust: the last seconds are a tap race; taps count toward the phone's gusts.
-        public CrowdMember Tap(int id)
-        {
-            if (!Members.TryGetValue(id, out var m)) return null;
-            m.Gusts++;
-            return m;
-        }
-
-        // A phone whose cards earned SpecialPoints this flight may fire its team special once.
-        public bool TrySpecial(int id, out CrowdMember m)
-        {
-            if (!Members.TryGetValue(id, out m) || m.SpecialUsed || m.Points < Tuning.SpecialPoints) return false;
-            m.SpecialUsed = true;
-            m.Points += 15;
-            return true;
-        }
-
-        public int OpenVote()
-        {
-            _ballots.Clear();
-            _voteOpen = true;
-            return ++_voteId;
-        }
-
-        public bool VoteIsOpen => _voteOpen;
-
-        public void Vote(int id, int voteId, int option)
-        {
-            if (!_voteOpen || voteId != _voteId || !Members.ContainsKey(id)) return;
-            _ballots[id] = option == 1 ? 1 : 0;   // last ballot wins, one per phone
-        }
-
-        public (int a, int b) Tally() => (_ballots.Values.Count(v => v == 0), _ballots.Values.Count(v => v == 1));
-
-        // Majority wins; a tie (including nobody voting) is a coin flip.
-        public int CloseVote(Random rng)
-        {
-            _voteOpen = false;
-            var (a, b) = Tally();
-            return a == b ? rng.Next(2) : a > b ? 0 : 1;
-        }
-
         public static string Verdict(float maxY) => maxY >= Tuning.ParY ? Tail : Storm;
 
-        // Winning side gets a flat bonus; everyone keeps what their cards earned.
+        // Winning side gets a flat bonus; everyone keeps what their drops earned.
         public void Award(string verdict)
         {
             foreach (var m in Members.Values)
             {
-                if (m.Team == verdict && (m.Plays > 0 || m.Gusts > 0)) m.Points += 10;
+                if (m.Team == verdict && m.Drops > 0) m.Points += 10;
                 m.Total += m.Points;
             }
         }
 
         public CrowdMember Mvp(string team) =>
-            Members.Values.Where(m => m.Team == team && m.Points > 0).OrderByDescending(m => m.Points).ThenByDescending(m => m.Plays).FirstOrDefault();
+            Members.Values.Where(m => m.Team == team && m.Points > 0).OrderByDescending(m => m.Points).ThenByDescending(m => m.Drops).FirstOrDefault();
 
         public void ResetRun()
         {
-            _voteOpen = false;
-            _ballots.Clear();
-            foreach (var m in Members.Values) { m.Gusts = m.Points = m.Plays = 0; m.SpecialUsed = m.Prophet = false; m.Energy = Tuning.EnergyStart; }
+            foreach (var m in Members.Values) { m.Points = m.Drops = 0; m.Prophet = false; m.LastDrop = float.NegativeInfinity; }
             Predictions.Clear();
             PredictionsOpen = false;
         }

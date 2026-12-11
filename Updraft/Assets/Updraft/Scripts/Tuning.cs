@@ -25,22 +25,19 @@ namespace Updraft
         public const float RingBoost = 18f;
         public const float StunSeconds = 0.8f;
 
-        public const float VoteEvery = 15f;
-        public const float VoteOpenSeconds = 6f;
-        public const float FirstVoteAt = 10f;
+        public const float FinalSeconds = 10f;   // FINAL 10: every phone's perfect band doubles
 
-        public const float FinalSeconds = 10f;   // Final Gust: the crowd's taps push the flyer directly
-        public const float FinalMaxLift = 9f;
-        public const int SpecialPoints = 25;     // wind points a phone earns this flight before its Jet Stream / Twister unlocks
-
-        // THE LINE KNOWS: every phone holds a hand of cards and plays them onto the sky ahead of the flyer.
-        public const float EnergyMax = 10, EnergyStart = 5, EnergyRegen = 0.8f;   // per phone, per second
-        public const float PlayMinAhead = 4.5f, PlayMaxAhead = 17f;              // where cards may land above the flyer
-        public const float PlayHalfWidth = 7.5f, PlaySpacing = 2.2f;
+        // CHARGE & DROP: charge the ring, flick into one of three lanes above the flyer. The phone judges its own timing.
+        // ponytail: tuned against the autopilot and the crowd sim; retune after a real booth test.
+        public const int Lanes = 3;
+        public const float LaneWidth = HalfWidth * 2 / Lanes;
+        public const float DropLead = 1.75f;                        // seconds ahead of the flyer a drop lands
+        public const float DropMinAhead = 6f, DropMaxAhead = 20f;   // ...kept inside the phone's view
+        // The green zone opens 0.6 s after the press, so no real charge flicks faster; anything quicker is a script.
+        public const float DropMinInterval = 0.3f;
+        public const float DropCloudSting = 0.75f;                  // a phone's cloud stuns for this share of a sky cloud's stun
+        public const int DropsPerTeam = 6;                          // live drops ahead of the flyer; a 7th retires the oldest
         public const float SkyBelow = 4f, SkyAbove = 24f;                         // the slice of sky the phones see
-        // Live cards a team may hold at once: a big team can't carpet the sky.
-        // ponytail: tuned against the autopilot and the crowd sim (3 phones a side); retune after a real booth test.
-        public static int TeamCap(int members) => Mathf.Min(6, 2 + members / 2);
 
         // Tailwind wins the crowd bet if the flyer passes half the sky.
         public const float ParY = SummitY * 0.5f;

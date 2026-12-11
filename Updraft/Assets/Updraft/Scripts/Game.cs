@@ -13,7 +13,8 @@ using Random = UnityEngine.Random;
 namespace Updraft
 {
     // Booth loop: Attract -> Callsign -> Countdown -> Run (75 s) -> Results -> Attract.
-    // Launch args: -relay http://host:5080  -room ABCD  -autopilot  -shots <dir> (saves stills for the README/video)
+    // Launch args: -relay http://host:5080  -room ABCD  -autopilot  -democrowd (bot phones, no relay needed)
+    //              -shots <dir> (saves stills for the README/video)
     public class Game : MonoBehaviour
     {
         [Header("Art overrides (optional: Resources/Art sprites are used otherwise)")]
@@ -22,13 +23,6 @@ namespace Updraft
         public Sprite cloudSprite;
 
         enum State { Attract, Initials, Countdown, Run, Results }
-
-        static readonly string[,] VotePairs =
-        {
-            { "THERMAL COLUMN", "LIGHTNING BARRAGE" },
-            { "GOLDEN RINGS", "HEADWIND" },
-            { "CALM SKIES", "FOG BANK" },
-        };
 
         State _state;
         Ui _ui;
@@ -45,32 +39,30 @@ namespace Updraft
 
         string _relayBase = "http://localhost:5080", _room, _shotDir;
         int _seed;
-        float _camY, _stateT, _runT, _nextVote, _voteEnds, _sendT, _recT, _bannerT, _fogT, _flashT, _attractT, _boardT, _directorT, _botCooldown, _idleT;
-        int _votePair, _voteId, _shotN;
-        bool _summit, _recordPro, _autopilot, _showWinds;
+        float _camY, _stateT, _runT, _sendT, _recT, _bannerT, _flashT, _attractT, _boardT, _directorT, _botCooldown, _idleT;
+        int _shotN;
+        bool _summit, _recordPro, _autopilot, _showWinds, _demoCrowd, _demoRun;
         readonly char[] _initials = { 'A', 'A', 'A' };
         int _initialPos;
         string _playerName = "AAA";
         GhostRun _recording, _racing;
         readonly LinkedList<string> _feed = new();
         readonly Dictionary<string, (string team, int total)> _windsToday = new();
-        static readonly System.Random VoteRng = new();
 
         RunStats _stats = new();
         SkyModifier _sky;
         int _skin;
         bool _assist, _skinStep;
         const float PredictSeconds = 8f;   // CALL IT stays open through the countdown and the first seconds of flight
-        float _tickerT, _sayCooldown, _tailPush, _stormPush, _hypeCooldown, _skyT;
+        float _tickerT, _sayCooldown, _skyT;
         readonly List<int> _skyBuf = new();
         string _flightToken;
         int _heat = -1;
         bool _finalOn, _aheadOfGhost;
+        readonly DemoCrowd _demo = new();
         float _slowT, _slowScale = 1;
         string _secret;
         List<string> _badges = new();
-        readonly Queue<float> _reactTimes = new();
-        static readonly string[] ReactionKinds = { "fire", "wow", "heart", "star" };
         static readonly string[] BotNames = { "BOT", "BOT", "BIG", "TNY", "RGB" };   // the demo loop shows off the secrets
 
         // The sky announcer: short lines for the big moments, {P} = flyer, {N} = a crowd member.
@@ -83,16 +75,13 @@ namespace Updraft
             ["hit"] = new[] { "Ouch! Team Storm loves that.", "{P} gets rattled!", "That one stung." },
             ["ghostPass"] = new[] { "{P} just overtook the ghost!", "Ghost? What ghost? {P} is ahead!" },
             ["ghostLost"] = new[] { "The ghost slips ahead again...", "{P} loses the ghost's slipstream." },
-            ["final"] = new[] { "TEN SECONDS! Everybody TAP!", "FINAL GUST! Phones up, tap like mad!" },
-            ["wild"] = new[] { "Listen to that crowd!", "The queue is losing it!" },
-            ["jet"] = new[] { "{N} calls in a JET STREAM!", "Golden lift, courtesy of {N}!" },
-            ["twister"] = new[] { "{N} unleashed a TWISTER!", "Here comes {N}'s tornado!" },
+            ["final"] = new[] { "TEN SECONDS! The perfect zone just got bigger!", "FINAL 10! Phones up, every drop counts!" },
+            ["perfectTail"] = new[] { "PERFECT lift from {N}!", "{N} reads {P} like a book!" },
+            ["perfectStorm"] = new[] { "{N} drops a PERFECT storm!", "Nowhere to hide from {N}!" },
+            ["dropTail"] = new[] { "{N}'s thermal lands right on time!", "Lift from the line, thanks {N}!" },
+            ["dropStorm"] = new[] { "{N} saw that coming!", "{N}'s cloud cuts {P} off!" },
             ["layer7"] = new[] { "Aurora Veil! The air gets thin up here.", "Northern lights for {P}!" },
             ["summit"] = new[] { "CLOUD NINE! {P} touched the top of the sky!" },
-            ["squall"] = new[] { "A HIDDEN SQUALL! The line saw it coming.", "{N} hid that squall. Did anyone warn you?" },
-            ["updraft"] = new[] { "A SECRET UPDRAFT! {N} knew it was there.", "Hidden lift, courtesy of {N}!" },
-            ["mirage"] = new[] { "MIRAGE! {N} fooled you.", "That thermal was a lie. Nice one, {N}." },
-            ["flare"] = new[] { "{N} fires a FLARE: no more secrets here!", "A flare from {N}. The truth is out." },
             ["feather"] = new[] { "{P} found today's GOLDEN FEATHER! Tell no one where.", "The Golden Feather! {P} knows the secret spot!" },
         };
 
@@ -121,33 +110,10 @@ namespace Updraft
             _world.RingTaken += OnRing;
             _world.CloudHit += p => { _sfx.Play("hit"); _fx.Shake(0.35f); _fx.Burst(p, Tuning.StormColor, 16); _fx.Text(p + Vector2.up * 1.4f, "OOF!", Tuning.StormColor); PlayerHit(); };
             _world.CloseCall += OnCloseCall;
-            _world.TwisterHit += p => { _sfx.Play("zap", 0.8f); _fx.Shake(0.6f); _fx.Burst(p, Tuning.StormColor, 24, 10); _fx.Text(p + Vector2.up * 1.6f, "SPUN OUT!", Tuning.StormColor); PlayerHit(); };
             _world.Zapped += OnZap;
             _world.FeatherTaken += OnFeather;
             _world.LayerEntered += OnLayer;
-            _world.CardHit += OnCardHit;
-            _world.SecretHit += (p, up, by) =>
-            {
-                if (_state != State.Run) return;
-                _flashT = up ? 0 : 0.15f;
-                _fx.Burst(p, up ? Tuning.TailColor : Tuning.StormColor, 28, 11);
-                _fx.Text(p + Vector2.up * 1.8f, up ? $"SECRET UPDRAFT! THANKS {by}!" : $"{by}'s HIDDEN SQUALL!", up ? Tuning.TailColor : Tuning.StormColor, 4.4f);
-                _sfx.Play(up ? "ring_gold" : "zap", 0.9f);
-                if (up) SlowMo(0.5f, 0.25f); else { _fx.Shake(0.6f); PlayerHit(); }
-                Banner(up ? $"{by}'s SECRET UPDRAFT" : $"{by}'s HIDDEN SQUALL");
-                Say(up ? "updraft" : "squall", by, force: true);
-            };
-            _world.MirageHit += (p, by) =>
-            {
-                if (_state != State.Run) return;
-                _fx.Burst(p, Tuning.StormColor, 22, 10);
-                _fx.Text(p + Vector2.up * 1.8f, "MIRAGE!", Tuning.StormColor, 4.4f);
-                _sfx.Play("hit");
-                _fx.Shake(0.45f);
-                PlayerHit();
-                Banner($"MIRAGE! {by} FOOLED YOU");
-                Say("mirage", by, force: true);
-            };
+            _world.DropHit += OnDropHit;
 
             ApplySky(Sky.ForDay(_seed));
             _relay = new Relay(_relayBase.Replace("http", "ws") + "/ws?role=game&room=" + _room);
@@ -182,6 +148,7 @@ namespace Updraft
                 }
             }
             _autopilot = args.Contains("-autopilot");
+            _demoCrowd = args.Contains("-democrowd");
             _room ??= new string(Enumerable.Range(0, 4).Select(_ => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Random.Range(0, 24)]).ToArray());
         }
 
@@ -246,16 +213,12 @@ namespace Updraft
             _bannerT -= dt;
             _ui.BannerGroup.alpha = Mathf.Clamp01(_bannerT * 2.5f);
             _ui.BannerGroup.transform.localScale = Vector3.one * (1 + Mathf.Max(0, _bannerT - 2f) * 0.4f);
-            _fogT -= dt;
-            _ui.Fog.color = new Color(0.1f, 0.07f, 0.2f, Mathf.MoveTowards(_ui.Fog.color.a, _fogT > 0 ? 0.74f : 0, dt * 2));
             // Lightning flash, capped low and short (photosensitivity: no full-white strobes).
             _flashT = Mathf.Max(0, _flashT - dt);
             _ui.Flash.color = new Color(1, 1, 0.92f, _flashT * 0.9f);
             _tickerT -= dt;
             _sayCooldown -= dt;
-            _hypeCooldown -= dt;
             _ui.Ticker.alpha = Mathf.Clamp01(_tickerT * 1.5f);
-            _ui.Tug.alpha = Mathf.MoveTowards(_ui.Tug.alpha, _finalOn && _state == State.Run ? 1 : 0, dt * 4);
             _cam.transform.position = new Vector3(0, _camY, -10) + _fx.ShakeOffset;
             _world.UpdateSky(_cam, _camY, _player, dt);
             _ui.Tick(dt);
@@ -390,7 +353,6 @@ namespace Updraft
             _crowd.ResetRun();
             _stats = new RunStats();
             _finalOn = false;
-            _tailPush = _stormPush = 0;
             _heat = -1;
             _player.SetHeat(0);
             _player.SetTint(Skins.Tints[_skin]);
@@ -404,7 +366,7 @@ namespace Updraft
             _camY = 8;
             _racing = _board.GhostToRace;
             _feed.Clear();
-            _ui.VotePanel.alpha = 0.25f;
+            _ui.VotePanel.alpha = 1;
             _ui.Show(_ui.CountdownRoot);
             _sfx.SetIntensity(0.15f);
             Feed($"<color=#ffd15a>{_playerName}</color> is on the runway");
@@ -433,19 +395,23 @@ namespace Updraft
             _state = State.Run;
             _stateT = _runT = _recT = _directorT = 0;
             _summit = false;
-            _nextVote = Tuning.FirstVoteAt;
             _recording = new GhostRun { name = _playerName, day = Leaderboard.Today, pro = _recordPro };
             _ui.Show(_ui.Hud);
+            // No relay (a sleeping host, no Wi-Fi) and nobody on a phone: bot phones play this flight, labelled DEMO,
+            // so the crowd half of the game still shows. -democrowd turns them on for every flight.
+            _demoRun = _demoCrowd || (!_relay.Connected && _crowd.Members.Keys.All(id => id < 0));
+            if (!_demoRun) foreach (var id in _crowd.Members.Keys.Where(id => id < 0).ToList()) _crowd.Leave(id);
+            else if (!_demoCrowd) Feed("<color=#ffd15a>Relay offline</color> · DEMO phones play this flight");
             _relay.Send(new RunStartMsg { player = _playerName });
-            foreach (var cm in _crowd.Members.Values) SendYou(cm, true);
+            foreach (var cm in _crowd.Members.Values) SendYou(cm);
             Say("start", force: true);
         }
 
         void TickRun(float dt)
         {
             _runT += dt;
-            _crowd.Tick(dt);
             if ((_skyT -= dt) <= 0) { _skyT = 0.2f; SendSky(); }
+            if (_demoRun) foreach (var (id, lane, perfect) in _demo.Tick(dt, _player.transform.position, _player.Velocity, _crowd)) TakeDrop(id, lane, perfect);
             var (steer, flap, held) = _autopilot ? Bot(dt) : (Steer, FlapPressed, FlapHeld);
             if (_assist && Mathf.Abs(steer) < 0.1f) steer = SteerToRing();   // one-button play: we steer, you flap
             if (_crowd.PredictionsOpen && _runT >= PredictSeconds)
@@ -460,6 +426,8 @@ namespace Updraft
                 _fx.Burst(_player.transform.position + Vector3.down * 0.7f, new Color(0.8f, 0.95f, 1f), 5, 3, 0.3f);
             }
             _world.Tick(dt, _camY, _player);
+            _world.ShowLanes(_player.transform.position.y, true);
+            if (_world.StormAhead(_player.transform.position)) _player.Wary();
             _camY = Mathf.Max(8, Mathf.Lerp(_camY, _player.transform.position.y + 3, 1 - Mathf.Exp(-5 * dt)));
 
             if ((_recT += dt) >= GhostRun.Step)
@@ -491,68 +459,23 @@ namespace Updraft
                 _aheadOfGhost = ahead;
             }
 
-            TickVote();
+            TickCallIt();
             UpdateHud();
             _sfx.SetIntensity(0.25f + Tuning.LayerOf(_player.transform.position.y) / (float)Tuning.Layers * 0.75f);
             Shot("4-run-early", 8);
             Shot("5-run-mid", 30);
             Shot("6-run-late", 55);
-            Shot("7-final-gust", 69);
+            Shot("7-final-10", 69);
 
             if (_player.transform.position.y >= Tuning.SummitY) { _summit = true; Finish(); }
             else if (_runT >= Tuning.RunSeconds) Finish();
         }
 
-        void TickVote()
+        // CALL IT shows through the countdown and the first seconds of flight, then the panel steps aside.
+        void TickCallIt()
         {
-            if (!_crowd.VoteIsOpen && _runT >= _nextVote && _runT < Tuning.RunSeconds - Tuning.FinalSeconds - Tuning.VoteOpenSeconds)
-            {
-                _votePair = Random.Range(0, VotePairs.GetLength(0));
-                _voteId = _crowd.OpenVote();
-                _voteEnds = _runT + Tuning.VoteOpenSeconds;
-                _nextVote = _runT + Tuning.VoteEvery;
-                _relay.Send(new VoteOpenMsg { vid = _voteId, a = VotePairs[_votePair, 0], b = VotePairs[_votePair, 1], secs = (int)Tuning.VoteOpenSeconds });
-                _sfx.Play("vote_open");
-                Feed("<color=#ffd15a>CROWD CALL!</color> vote on your phone");
-            }
             if (_crowd.PredictionsOpen) { ShowPredictions(); return; }
-            _ui.VotePanel.alpha = Mathf.MoveTowards(_ui.VotePanel.alpha, _crowd.VoteIsOpen ? 1 : 0.25f, Time.deltaTime * 4);
-            if (!_crowd.VoteIsOpen)
-            {
-                _ui.VoteTitle.text = $"NEXT CROWD CALL  {Mathf.Max(0, Mathf.CeilToInt(_nextVote - _runT))}s";
-                _ui.VoteA.text = _ui.VoteB.text = "";
-                Ui.SetBar(_ui.VoteABar, 0);
-                Ui.SetBar(_ui.VoteBBar, 0);
-                Ui.SetBar(_ui.VoteTimer, 0);
-                return;
-            }
-
-            var (a, b) = _crowd.Tally();
-            var total = Mathf.Max(1, a + b);
-            _ui.VoteTitle.text = $"CROWD CALL  {Mathf.CeilToInt(_voteEnds - _runT)}s";
-            _ui.VoteA.text = $"{VotePairs[_votePair, 0]}<pos=88%>{a}";
-            _ui.VoteB.text = $"{VotePairs[_votePair, 1]}<pos=88%>{b}";
-            Ui.SetBar(_ui.VoteABar, (float)a / total);
-            Ui.SetBar(_ui.VoteBBar, (float)b / total);
-            Ui.SetBar(_ui.VoteTimer, (_voteEnds - _runT) / Tuning.VoteOpenSeconds);
-            if (_runT < _voteEnds) return;
-
-            var winner = _crowd.CloseVote(VoteRng);
-            _relay.Send(new VoteCloseMsg { vid = _voteId, winner = winner });
-            var pos = (Vector2)_player.transform.position;
-            switch (_votePair * 2 + winner)
-            {
-                case 0: _world.ThermalColumn(pos); break;
-                case 1: _world.Barrage(pos.x); break;
-                case 2: _world.GoldenRings(pos); break;
-                case 3: _world.Headwind(4); break;
-                case 4: _world.Calm(pos); break;
-                case 5: _fogT = 5; break;
-            }
-            var name = VotePairs[_votePair, winner];
-            Banner($"THE CROWD CHOSE {name}");
-            Feed($"Crowd chose <color=#{(winner == 0 ? "5ee1ff" : "c77dff")}>{name}</color>  {a}–{b}");
-            _sfx.Play(winner == 0 ? "ring" : "zap", 0.7f);
+            _ui.VotePanel.alpha = Mathf.MoveTowards(_ui.VotePanel.alpha, 0, Time.deltaTime * 3);
         }
 
         // ------------------------------------------------------------------ results
@@ -564,13 +487,12 @@ namespace Updraft
             _sfx.Play(_summit ? "summit" : "end");
             if (_summit) SlowMo(0.3f, 1.2f);
             _sfx.SetIntensity(0.1f);
-            _crowd.CloseVote(VoteRng);
+            _world.ShowLanes(0, false);
 
             var maxY = _player.MaxY;
             var meters = Tuning.Meters(maxY);
             var timeLeft = Mathf.Max(0, Tuning.RunSeconds - _runT);
             var score = Mathf.RoundToInt(meters * _sky.AltitudeMult) + _stats.Style + (_summit ? Mathf.RoundToInt(timeLeft * 100) : 0);
-            _world.ExtraLift = 0;
             _finalOn = false;
             if (_summit) Say("summit", force: true);
             var layer = Tuning.LayerOf(maxY);
@@ -598,7 +520,7 @@ namespace Updraft
                 verdict = verdict, player = _playerName, alt = meters,
                 crowd = _crowd.Members.Values.Select(m => new CrowdResult
                 {
-                    id = m.Id, gusts = m.Gusts, plays = m.Plays, pts = m.Points,
+                    id = m.Id, drops = m.Drops, pts = m.Points,
                     total = _windsToday.TryGetValue(m.Name, out var t) ? t.total : m.Points,
                     rank = windRank.IndexOf(m.Name) + 1,
                     prophet = m.Prophet
@@ -624,7 +546,7 @@ namespace Updraft
             _ui.ResultsVerdict.text = _crowd.Members.Count == 0
                 ? "<color=#9aa6d6>No crowd this time.\nScan the code next run and become the weather.</color>"
                 : $"<color={(tail ? "#5ee1ff>TAILWIND" : "#c77dff>STORM")} WINS THE CROWD BET</color>\n" +
-                  (mvp != null ? $"MVP {(tail ? "wind" : "storm")}: <b>{mvp.Name}</b> · {mvp.Points} pts from {mvp.Plays} cards" : $"{_crowd.Members.Count} winds played along") +
+                  (mvp != null ? $"MVP {(tail ? "wind" : "storm")}: <b>{mvp.Name}</b> · {mvp.Points} pts from {mvp.Drops} drops" : $"{_crowd.Members.Count} winds played along") +
                   (prophets.Count > 0 ? $"\n<size=85%><color=#ffd15a>Called it:</color> {string.Join(", ", prophets.Take(4).Select(p => p.Name))}</size>" : "");
             _ui.CardQr.color = Color.clear;
             _ui.CardLabel.text = "";
@@ -685,36 +607,14 @@ namespace Updraft
                     var isNew = !_crowd.Members.ContainsKey(m.id);
                     var member = _crowd.Join(m.id, m.name, m.team);
                     if (isNew) Feed($"{TeamColor(m.team, m.name)} joined {(m.team == Crowd.Storm ? "Storm" : "Tailwind")}");
-                    SendYou(member, true);
+                    SendYou(member);
                     break;
                 case "team":
-                    SendYou(_crowd.Join(m.id, m.name, m.team), true);
+                    SendYou(_crowd.Join(m.id, m.name, m.team));
                     Feed($"{TeamColor(m.team, m.name)} switched sides");
                     break;
                 case "leave":
                     _crowd.Leave(m.id);
-                    break;
-                case "vote":
-                    _crowd.Vote(m.id, m.vid, m.opt);
-                    break;
-                case "gust" when _state == State.Run && _finalOn:
-                    var tapper = _crowd.Tap(m.id);
-                    if (tapper == null) break;
-                    if (tapper.Team == Crowd.Tail) _tailPush += 1f / Mathf.Max(1, _crowd.Count(Crowd.Tail));
-                    else _stormPush += 1f / Mathf.Max(1, _crowd.Count(Crowd.Storm));
-                    break;
-                case "special" when _state == State.Run && !_finalOn:
-                    if (!_crowd.TrySpecial(m.id, out var hero)) break;
-                    var pp = (Vector2)_player.transform.position;
-                    var jet = hero.Team == Crowd.Tail;
-                    if (jet) _world.JetStream(pp, hero.Name);
-                    else _world.AddTwister(pp, hero.Name);
-                    Banner(jet ? $"{hero.Name} CALLED A JET STREAM" : $"{hero.Name} UNLEASHED A TWISTER");
-                    Say(jet ? "jet" : "twister", hero.Name, force: true);
-                    Feed($"{TeamColor(hero.Team, hero.Name)} used <b>{(jet ? "JET STREAM" : "TWISTER")}</b>");
-                    _sfx.Play(jet ? "jet" : "twister", 0.9f);
-                    _fx.Shake(jet ? 0.15f : 0.4f);
-                    _relay.Send(new SpecialMsg { id = hero.Id, kind = jet ? "jet" : "twister", name = hero.Name });
                     break;
                 case "predict":
                     _crowd.Predict(m.id, m.opt);
@@ -726,24 +626,8 @@ namespace Updraft
                 case "admin":
                     Admin(m.cmd, m.text);
                     break;
-                case "react":
-                    if (Array.IndexOf(ReactionKinds, m.r) < 0 || !_crowd.Members.TryGetValue(m.id, out var fan)) break;
-                    _fx.Rise(Art.Reaction(m.r), new Vector2(Random.Range(-7.5f, 7.5f), _camY - 9.5f), fan.Name);
-                    _sfx.Play("react", 0.35f, 0.15f);
-                    if (_state == State.Run) _stats.Reactions++;
-                    _reactTimes.Enqueue(Time.time);
-                    while (_reactTimes.Count > 0 && Time.time - _reactTimes.Peek() > 3) _reactTimes.Dequeue();
-                    if (_reactTimes.Count >= 8 && _hypeCooldown <= 0)
-                    {
-                        _hypeCooldown = 10;
-                        Banner("THE CROWD GOES WILD!");
-                        Say("wild", force: true);
-                        _fx.Confetti(new Vector2(0, _camY));
-                        _sfx.Play("wild");
-                    }
-                    break;
-                case "play" when _state == State.Run && !_finalOn:
-                    Play(m.id, m.card, m.x / 10f, m.y / 10f);
+                case "drop" when _state == State.Run:
+                    TakeDrop(m.id, m.lane, m.perfect);
                     break;
             }
         }
@@ -815,26 +699,15 @@ namespace Updraft
             Say("hit");
         }
 
-        // Final Gust: the last seconds hand the flyer to the crowd. Per-capita taps, so a big team can't win on size alone.
+        // FINAL 10: the last seconds widen every phone's perfect band. Same game, louder.
         void TickFinal(float dt)
         {
-            var final = _runT >= Tuning.RunSeconds - Tuning.FinalSeconds;
-            if (final && !_finalOn)
-            {
-                _finalOn = true;
-                Banner("FINAL GUST · EVERYONE TAP!");
-                Say("final", force: true);
-                _sfx.Play("final");
-                Feed("<color=#ffd15a>FINAL GUST!</color> tap to push the flyer");
-            }
-            if (!_finalOn) { _world.ExtraLift = 0; return; }
-            var decay = Mathf.Exp(-1.6f * dt);
-            _tailPush *= decay;
-            _stormPush *= decay;
-            _world.ExtraLift = Mathf.Clamp((_tailPush - _stormPush) * 2.2f, -Tuning.FinalMaxLift, Tuning.FinalMaxLift);
-            var share = _tailPush + _stormPush < 0.01f ? 0.5f : _tailPush / (_tailPush + _stormPush);
-            var rt = _ui.TugTail.rectTransform;
-            rt.sizeDelta = new Vector2(Mathf.Lerp(rt.sizeDelta.x, Mathf.Lerp(26, 700, share), dt * 8), 26);
+            if (_finalOn || _runT < Tuning.RunSeconds - Tuning.FinalSeconds) return;
+            _finalOn = true;
+            Banner("FINAL 10 · PERFECT ZONE x2");
+            Say("final", force: true);
+            _sfx.Play("final");
+            Feed("<color=#ffd15a>FINAL 10!</color> the perfect zone doubles");
         }
 
         void ApplySky(SkyModifier sky)
@@ -972,12 +845,14 @@ namespace Updraft
             _ui.CrowdHeader.text = $"THE CROWD <color=#9aa6d6><size=70%>· {_crowd.Members.Count}</size></color>";
             _ui.TailCount.text = $"{_crowd.Count(Crowd.Tail)}";
             _ui.StormCount.text = $"{_crowd.Count(Crowd.Storm)}";
-            var fy = _player.transform.position.y;
-            Ui.SetBar(_ui.TailBar, (float)_world.LiveCards(Crowd.Tail, fy) / _crowd.Cap(Crowd.Tail));
-            Ui.SetBar(_ui.StormBar, (float)_world.LiveCards(Crowd.Storm, fy) / _crowd.Cap(Crowd.Storm));
-            var secrets = _state == State.Run ? _world.SecretsAhead(fy) : 0;
-            _ui.Secrets.text = secrets == 0 ? "" : $"THE LINE KNOWS {secrets} SECRET{(secrets == 1 ? "" : "S")}";
-            _ui.Secrets.alpha = secrets == 0 ? 0 : 0.75f + 0.25f * Mathf.Sin(Time.time * 5);
+            // Team bars: the share of this flight's drops each side threw.
+            var tailDrops = _crowd.Members.Values.Where(c => c.Team == Crowd.Tail).Sum(c => c.Drops);
+            var stormDrops = _crowd.Members.Values.Where(c => c.Team == Crowd.Storm).Sum(c => c.Drops);
+            var all = Mathf.Max(1, tailDrops + stormDrops);
+            Ui.SetBar(_ui.TailBar, (float)tailDrops / all);
+            Ui.SetBar(_ui.StormBar, (float)stormDrops / all);
+            _ui.Secrets.text = _demoRun ? "DEMO CROWD · BOT PHONES" : tailDrops + stormDrops == 0 ? "" : $"{tailDrops + stormDrops} DROPS THIS FLIGHT";
+            _ui.Secrets.alpha = 0.8f;
             _ui.Feed.text = _feed.Count > 0 ? string.Join("\n", _feed) : "<color=#9aa6d6>Scan the code below to\njoin the crowd mid-flight.</color>";
         }
 
@@ -1011,8 +886,7 @@ namespace Updraft
                 alt = Tuning.Meters(_player.transform.position.y),
                 layer = Tuning.LayerOf(_player.transform.position.y),
                 time = Mathf.Max(0, Tuning.RunSeconds - _runT),
-                tail = (float)_world.LiveCards(Crowd.Tail, _player.transform.position.y) / _crowd.Cap(Crowd.Tail),
-                storm = (float)_world.LiveCards(Crowd.Storm, _player.transform.position.y) / _crowd.Cap(Crowd.Storm),
+                final = _finalOn,
                 crowd = _crowd.Members.Count,
                 par = Tuning.Meters(Tuning.ParY),
                 top = Tuning.Meters(Tuning.SummitY)
@@ -1029,79 +903,45 @@ namespace Updraft
                 rt = _runT,
                 fx = Mathf.RoundToInt(f.x * 10), fy = Mathf.RoundToInt(f.y * 10),
                 vx = Mathf.RoundToInt(_player.Velocity.x * 10), vy = Mathf.RoundToInt(_player.Velocity.y * 10),
-                o = _skyBuf.ToArray(),
-                tl = _world.LiveCards(Crowd.Tail, f.y), tc = _crowd.Cap(Crowd.Tail),
-                sl = _world.LiveCards(Crowd.Storm, f.y), sc = _crowd.Cap(Crowd.Storm),
-                sec = _world.SecretsAhead(f.y)
+                o = _skyBuf.ToArray()
             });
         }
 
-        void SendYou(CrowdMember m, bool ok, string card = null, string why = null)
+        // One phone's points, plus an optional line of feedback ("your thermal lifted BOT!").
+        void SendYou(CrowdMember m, string say = null)
         {
             if (m == null) return;
-            _relay.Send(new YouMsg { id = m.Id, e = Mathf.FloorToInt(m.Energy * 10), pts = m.Points, ok = ok, card = card ?? "", why = why ?? "" });
+            _relay.Send(new YouMsg { id = m.Id, pts = m.Points, drops = m.Drops, say = say ?? "" });
         }
 
-        // THE LINE KNOWS: a phone played a card at (x, height above the flyer). The game is the authority on
-        // energy, team caps and spacing; secrets are silent, and a mirage even lies in the feed.
-        void Play(int id, string card, float x, float ahead)
+        // CHARGE & DROP: a phone flicked a charged ring into a lane. It lands in that lane, about DropLead seconds
+        // ahead of the flyer. The phone judged its own timing; the game only keeps out impossible rates.
+        void TakeDrop(int id, int lane, bool perfect)
         {
-            var fy = _player.transform.position.y;
-            var team = Cards.TeamOf(card);
-            var at = new Vector2(Mathf.Clamp(x, -Tuning.PlayHalfWidth, Tuning.PlayHalfWidth), fy + Mathf.Clamp(ahead, Tuning.PlayMinAhead, Tuning.PlayMaxAhead));
-            var why = _crowd.CheckPlay(id, card, team == null || card == Cards.Flare ? 0 : _world.LiveCards(team, fy), out var m);
-            if (why == null && card != Cards.Flare && !_world.CanPlace(at)) why = "space";
-            if (why != null) { SendYou(m, false, card, why); return; }
-
-            _crowd.Spend(m, card);
-            switch (card)
-            {
-                case Cards.Thermal:
-                    _world.AddRing(at, false, m.Name, m.Id);
-                    _sfx.Play("spawn_tail", 0.6f);
-                    Feed($"{TeamColor(m.Team, m.Name)} opened a thermal");
-                    break;
-                case Cards.Cloud:
-                    _world.AddCloud(at, 1.5f, 0.6f, true, m.Name, m.Id);
-                    _sfx.Play("spawn_storm", 0.6f);
-                    Feed($"{TeamColor(m.Team, m.Name)} brewed a storm");
-                    break;
-                case Cards.Updraft:
-                case Cards.Squall:
-                    _world.AddSecret(at, card == Cards.Updraft, m.Name, m.Id);
-                    break;
-                case Cards.Mirage:
-                    var tails = _crowd.Members.Values.Where(t => t.Team == Crowd.Tail).ToList();
-                    var shown = tails.Count > 0 ? tails[Random.Range(0, tails.Count)].Name : null;
-                    _world.AddMirage(at, shown, m.Name, m.Id);
-                    _sfx.Play("spawn_tail", 0.6f);
-                    if (shown != null) Feed($"{TeamColor(Crowd.Tail, shown)} opened a thermal");
-                    break;
-                case Cards.Flare:
-                    var exposed = _world.Flare(at, 3.5f);
-                    _fx.Burst(at, Tuning.Gold, 34, 12);
-                    _fx.Text(at + Vector2.up * 1.6f, exposed > 0 ? $"FLARE! {exposed} EXPOSED" : "FLARE", Tuning.Gold, 4);
-                    _sfx.Play("secret", 0.8f);
-                    if (exposed > 0)
-                    {
-                        m.Points += exposed * Cards.FlarePointsPerSecret;
-                        Banner($"{m.Name}'s FLARE EXPOSED {exposed} SECRET{(exposed == 1 ? "" : "S")}");
-                        Say("flare", m.Name, force: true);
-                    }
-                    Feed($"{TeamColor(m.Team, m.Name)} fired a <color=#ffd15a>flare</color>");
-                    break;
-            }
-            _relay.Send(new SpawnMsg { id = m.Id, kind = card });
-            SendYou(m, true, card);
+            var d = _crowd.TryDrop(id, lane, perfect, Time.unscaledTime);   // unscaled: slow-mo must not refuse real drops
+            if (d == null) return;
+            var f = (Vector2)_player.transform.position;
+            var at = new Vector2(Drops.LaneX(d.Lane) + Random.Range(-1.1f, 1.1f), f.y + Drops.Ahead(_player.Velocity.y));
+            at = _world.DropIn(d, at);
+            _stats.CrowdDrops++;
+            var tail = d.Team == Crowd.Tail;
+            var c = tail ? Tuning.TailColor : Tuning.StormColor;
+            _fx.Burst(at, perfect ? Tuning.Gold : c, perfect ? 26 : 12, perfect ? 10 : 6);
+            if (perfect) _fx.Text(at + Vector2.up * 2.4f, "PERFECT!", Tuning.Gold, 3.6f);
+            _sfx.Play(tail ? "spawn_tail" : "spawn_storm", perfect ? 0.8f : 0.5f, 0.1f);
+            if (perfect) Say(tail ? "perfectTail" : "perfectStorm", d.By);
+            Feed($"{TeamColor(d.Team, d.By)} {(tail ? "lift" : "storm")} {(d.Lane == 0 ? "left" : d.Lane == 1 ? "centre" : "right")}{(perfect ? " <color=#ffd15a>PERFECT</color>" : "")}");
         }
 
-        void OnCardHit(int owner, string card, Vector2 p)
+        void OnDropHit(Drop d, Vector2 p)
         {
             if (_state != State.Run) return;
-            var m = _crowd.Credit(owner, Cards.Points(card));
+            var pts = Drops.Points(d);
+            var m = _crowd.Credit(d, pts);
             if (m == null) return;
-            _fx.Text(p + Vector2.down * 1.4f, $"+{Cards.Points(card)} {m.Name}", m.Team == Crowd.Tail ? Tuning.TailColor : Tuning.StormColor, 3);
-            SendYou(m, true);
+            var tail = d.Team == Crowd.Tail;   // the ring/cloud already names the thrower on screen
+            Say(tail ? "dropTail" : "dropStorm", m.Name);
+            SendYou(m, tail ? $"+{pts} · your lift caught {_playerName}!" : $"+{pts} · your storm hit {_playerName}!");
         }
 
         // Stills for README/devpost: -shots <dir> saves one PNG per moment, once.

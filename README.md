@@ -4,11 +4,11 @@
 
 A 75-second arcade climb for the Cloud9 booth (Cloud9 × JetBrains *Sky's the Limit* 2026, Category 3).
 One fan flies a little sky spirit up through nine cloud layers. **Everyone waiting in line scans a QR code and
-becomes the wind**, and **the line knows what the flyer doesn't**. Every phone shows a live map of the sky ahead and
-a hand of cards. Tailwind plants thermals and *secret* updrafts; Storm hides squalls and *mirages*, fake thermals
-that even carry a Tailwind name. Secrets never show on the big screen, so half the line shouts the truth, half
-shouts lies, and the flyer has to decide whom to trust. A Tailwind **Flare** exposes Storm's tricks for everyone.
-Every 15 seconds the whole crowd also votes on a sky event.
+becomes the wind** with a one-thumb game of their own: **Charge & Drop**. Hold the ring on your phone while it
+closes in, and flick up into one of three lanes above the flyer at the moment it crosses the green zone. Tailwind
+throws lift where the flyer is *going*; Storm drops thunderclouds where it will try to *escape*. Dead-centre timing
+is a PERFECT: a bigger thermal, a wider cloud that hunts. Your timing is a skill on the phone, your aim is a read of
+the player at the booth, and the two sides each have their own look, colours and haptics.
 
 ## 60-second judge test
 
@@ -19,10 +19,14 @@ Every 15 seconds the whole crowd also votes on a sky event.
    game screen opened last (the link printed under the QR always joins that exact screen). Enter a nickname, pick
    Tailwind or Storm.
 3. In the game press Space to start, Enter to keep the callsign, Space to take off. Tap Space to flap, hold it to
-   glide, A / D to steer. On the phone tap a card, then tap the sky map: a thermal or storm cloud appears with your
-   nickname on it, and a secret card shows only on the phones.
+   glide, A / D to steer. On the phone hold the ring, and when it turns green flick up (or sideways-up) into a
+   lane: a thermal or storm cloud lands in that lane on the big screen with your nickname on it. On a laptop:
+   hold Space, then press ← ↑ →.
 4. Open [the dashboard](https://updraft-relay.onrender.com/dashboard): your flight, the phone you joined with and
-   the crowd's card plays and taps are counted, and **Download report** in Booth report saves the day as CSV and JSON.
+   the crowd's drops are counted, and **Download report** in Booth report saves the day as CSV and JSON.
+
+No phone and no relay at all? [/play/?democrowd](https://updraft-relay.onrender.com/play/?democrowd) plays the
+crowd with four bot phones labelled DEMO; the game also does this by itself when it can't reach the relay.
 
 Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?autopilot) flies the wisp by itself.
 
@@ -47,37 +51,36 @@ team gets a live dashboard of how many people actually engaged.
 | | |
 |---|---|
 | ![Run](docs/media/run.png) | ![Results](docs/media/results.png) |
-| **During the run:** time ring, altimeter with the crowd's *win line*, each team's live cards against its limit, *THE LINE KNOWS 2 SECRETS*, card banners with the player's name (*Rook's HIDDEN SQUALL*, *MIRAGE! Rook FOOLED YOU*), Crowd Call votes, a mini QR so late arrivals join mid-flight. | **Results:** score and daily rank, ghost comparison, crowd verdict + MVP, and a QR to the player's **flight card**. |
+| **During the run:** time ring, altimeter with the crowd's *win line*, faint lane lines above the flyer, every drop signed with its thrower's name, each team's share of the drops, a feed of who threw what, a mini QR so late arrivals join mid-flight. | **Results:** score and daily rank, ghost comparison, crowd verdict + MVP, and a QR to the player's **flight card**. |
 
-| The booth screen: *Gale's HIDDEN SQUALL* | The same second on a Storm phone |
+| The booth screen | The same second on a phone |
 |---|---|
-| ![Secret on the booth screen](docs/media/secret-screen.png) | ![Secrets on the phone](docs/media/secret-phone.jpg) |
-| The flyer only learns about a secret card when it hits. The banner names the player who set it. | The phone shows the sky ahead with every secret marked (squalls, mirages, secret updrafts, and which ones a Flare exposed), the hand of cards, energy and each team's live cards. |
+| ![Drops on the booth screen](docs/media/drop-screen.png) | ![Charge & Drop on the phone](docs/media/drop-phone.jpg) |
+| Each drop lands about 1.75 s ahead of the flyer in the lane it was flicked into, with the thrower's name on it. | The phone: the three lanes with the flyer, its heading and where drops land, and the charge ring under the thumb. |
 
 ## What's in it
 
 - **Flyer** — tap to flap (costs energy), hold to glide, steer. Nine layers from *Mistfield* to *Cloud Nine*,
   each with its own sky, weather and hazards (rain, gales, telegraphed lightning, hail, aurora, stars).
-- **The line knows** — no app, no login: scan, pick a side, and your phone becomes a live map of the sky ahead
-  with a hand of three cards paid for with energy that refills over time. Tailwind: **Thermal** (lift everyone
-  sees), **Secret Updraft** (hidden, big lift), **Flare** (exposes Storm's secrets on the big screen). Storm:
-  **Thundercloud** (visible, hunts the flyer), **Hidden Squall** (invisible knock-down), **Mirage** (a fake thermal
-  wearing a Tailwind player's name). You choose the card, the spot and the moment; points come from what your
-  card did to the flyer, not from tapping. Each team holds a limited number of live cards and cards keep their
-  distance, so a big team can't carpet the sky. The game checks every play; the phones only ask.
+- **Charge & Drop** — no app, no login: scan, pick a side, and your phone becomes a one-thumb game. Hold the ring:
+  it closes in over 1.1 s. Flick up while it's in the green zone to drop; dead centre (±70 ms) is a PERFECT. Too
+  early or too late burns the charge and locks the pad for 1 s; lifting the thumb without a flick takes it back for
+  free. Slide sideways while charging to aim left or right. The phone judges its own timing, so Wi-Fi lag never
+  costs a PERFECT. Points come from what your drop did to the flyer (thermal 8, PERFECT 14; cloud 10, PERFECT 16),
+  plus 10 for each phone on the winning side that played. Nothing a real thumb does is ever refused: a team with
+  six drops in the sky retires its oldest instead, and a busy lane stacks upward instead of piling up.
+- **Two sides, two worlds** — Tailwind's phone is dawn and turquoise, round, with a swirling vortex ring and soft
+  haptics; Storm's is night and violet with electric-yellow sparks, sharp clipped corners, a jagged crackling ring,
+  lightning flicker and a sharp double buzz.
+- **Practice in line** — before take-off the same pad works as practice (nothing is sent), so people learn the
+  timing while they wait.
 - **Phones keep their seat** — a phone that drops off the venue Wi-Fi comes back as the same player, with its
-  cards, energy and points (a random key kept in the browser; the newest connection with that key wins).
-- **Crowd Calls** — every 15 s: Thermal Column / Lightning Barrage, Golden Rings / Headwind, Calm Skies / Fog Bank.
+  team and points (a random key kept in the browser; the newest connection with that key wins).
 - **Flight card** — every run gets a shareable 1080×1350 card (altitude curve vs. the win line, rank, crowd verdict),
   downloadable or shared from the phone. Served by the relay itself: no cloud bucket needed.
 - **Daily boards** — Top Flyers *and* Top Winds (the crowd scores too), rotating on the attract screen.
 - **Ghosts** — race today's best run; staff press **F1** to record a Cloud9 pro's run as the PRO ghost.
-- **FINAL GUST** — the last 10 seconds hand the flyer to the crowd: every phone becomes one big button and
-  Tailwind vs Storm play tug-of-war with the flyer's altitude (per-capita, so the smaller team can still win).
-- **Specials** — a phone whose cards earn 25 points unlocks one hero moment per flight: Tailwind calls a golden
-  **Jet Stream**, Storm unleashes a **Twister** that sweeps the sky. The caller's name goes up in lights.
-- **Reactions** — 🔥 😱 ❤️ ⭐ from phones float up the booth screen with names; 8 in 3 seconds and
-  *THE CROWD GOES WILD* (confetti, banner, sound).
+- **FINAL 10** — in the last 10 seconds every phone's PERFECT zone doubles: the same game, louder.
 - **Combo & close calls** — chaining rings within 4 s builds a x5 combo (the trail heats from cyan to gold to pink);
   skimming past a storm cloud or a lightning bolt scores a CLOSE CALL. Style points add to altitude.
 - **Badges** — Cloud Nine, Ghostbuster, Untouchable, Combo King, Thermal Surfer, Daredevil, Storm Survivor,
@@ -95,7 +98,7 @@ team gets a live dashboard of how many people actually engaged.
 - **Secret callsigns** — enter `BIG`, `TNY` or `RGB` as your callsign for big-head, tiny or rainbow mode
   (cosmetic only, same hitbox and score). Pure booth rumour material; the demo bot uses them too.
 - **Slow-mo beats** — hit-stop on impacts, a slow-motion beat on close calls, the x5 combo, the feather and the summit.
-- **Sky announcer** — a commentary ticker calls the big moments ("Inches from the thunder!", "Kite unleashed a TWISTER!").
+- **Sky announcer** — a commentary ticker calls the big moments ("Inches from the thunder!", "Kite drops a PERFECT storm!").
 - **Sky Director** — a flyer far behind pace gets an extra thermal, so a rough start still has a story.
 - **Booth dashboard** (`/dashboard`) — live flights, phones joined, peak crowd, crowd per flight, flights per hour,
   top flyers/winds, recent flights with card links. Its one-day Booth report includes crowd interactions, summit rate,
@@ -107,8 +110,7 @@ team gets a live dashboard of how many people actually engaged.
   (each a drop-in file, see [docs/SOUND_PROMPTS.md](docs/SOUND_PROMPTS.md)), screen shake, sparks,
   speed lines, a capped lightning flash (no full-white strobes), haptics and reduced-motion support on phones.
 - **A wisp with moods** — its face is its own layer: a grin on every boost, `><` when it's hit, a blink now and then,
-  and a nervous sideways glance when a secret card is close. The glance shows for a squall and an updraft alike, so
-  it's a hint, not a giveaway.
+  and a nervous sideways glance when a Storm drop waits just ahead in its path.
 - **Original everything** — all art is drawn by code in [`tools/make_art.py`](tools/make_art.py) (Pillow, 4×
   supersampled); no Riot or Cloud9 assets.
 
@@ -116,9 +118,9 @@ team gets a live dashboard of how many people actually engaged.
 |---|---|
 | ![Wisp picker](docs/media/wisp-picker.png) | ![Call it](docs/media/call-it.png) |
 
-| Final Gust on the booth screen | …and on every phone |
+| FINAL 10 on the booth screen | Storm's phone |
 |---|---|
-| ![Final Gust](docs/media/final-gust.png) | ![Phone final](docs/media/phone-final.jpg) |
+| ![Final 10](docs/media/final-10.png) | ![Storm phone](docs/media/phone-storm.jpg) |
 
 | Phone during a flight | Flight card |
 |---|---|
@@ -138,7 +140,7 @@ daily resets**. UPDRAFT starts there:
 | spectators watch | spectators *are* the weather, in two teams, with their own board |
 | achievement card via S3 | flight card with the run's altitude curve, served by the relay |
 | global leaderboard | daily Flyers + Winds boards, best/PRO ghosts |
-| (planned) spectator & team modes | shipped: crowd teams, Crowd Calls, live booth dashboard |
+| (planned) spectator & team modes | shipped: crowd teams with their own mini-game, live booth dashboard |
 
 ## Play it in a browser (local)
 
@@ -184,25 +186,25 @@ Updraft/Builds/Windows/UPDRAFT.exe         # or press Play in Unity on Scenes/Ma
 
 Phones on the same Wi-Fi scan the QR on the attract screen (allow port 5080 through the Windows firewall once).
 No venue Wi-Fi? Any Wi-Fi router or phone hotspot will do: the PC and the phones only need to share one network,
-nothing goes to the internet. If the relay can't be reached the game still plays solo, and a callsign screen left
+nothing goes to the internet. If the relay can't be reached the game still plays, with DEMO bot phones as the crowd, and a callsign screen left
 alone for 30 seconds returns to attract for the next fan.
 Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot plays: soak test / demo loop) ·
-`-shots <dir>` (saves stills) · `-record <dir> -recordSeconds N` (one JPG per frame at 30 fps, plus each frame's
+`-democrowd` (four DEMO bot phones play every flight) · `-shots <dir>` (saves stills) · `-record <dir> -recordSeconds N` (one JPG per frame at 30 fps, plus each frame's
 flight time in `clock.txt`). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
 
 | Who | Controls |
 |---|---|
 | Flyer | **Tap** Space / W / ↑ / pad A = flap · **Hold** = glide · A/D / ←→ / stick = steer |
-| Crowd | Pick a side · tap a card, then the sky map · shout at the flyer · vote in **Crowd Calls** · tap **FINAL GUST** |
+| Crowd | Pick a side · **hold** the ring · **flick** up into a lane when it's green (laptop: hold Space, press ← ↑ →) · call the altitude in **CALL IT** |
 | Staff | **F1** = next run records the PRO ghost · `/dashboard` on any laptop |
 
 ## How it fits together
 
 ```mermaid
 flowchart LR
-  P["Phones<br/>relay/wwwroot/index.html"] -- "join · cards · vote" --> R["Relay<br/>ASP.NET Core · relay/Program.cs"]
+  P["Phones<br/>relay/wwwroot/index.html"] -- "join · drops · calls" --> R["Relay<br/>ASP.NET Core · relay/Program.cs"]
   R -- "stamped crowd events" --> G["Booth game<br/>Unity 6 · URP 2D"]
-  G -- "state · crowd calls · results" --> R
+  G -- "state · sky ahead · results" --> R
   R -- "live state · sky map" --> P
   R -- "one-time flight token" --> G
   G -- "POST /api/run + token" --> R
@@ -210,11 +212,11 @@ flowchart LR
   R --> D["/dashboard<br/>booth metrics"]
 ```
 
-The game is the authority (physics, cards, energy, votes, scoring); the relay stamps phone messages with id/name/team,
-rate-limits taps and card plays, watches every flight live (see *Scores are witnessed* below), stores runs (`relay/data/runs.jsonl`) and serves the web pages and QR codes.
+The game is the authority (physics, drops, scoring); the relay stamps phone messages with id/name/team,
+checks each drop names a real lane and comes no faster than a real charge can, watches every flight live (see *Scores are witnessed* below), stores runs (`relay/data/runs.jsonl`) and serves the web pages and QR codes.
 
 - `Updraft/Assets/Updraft/Scripts` — `Game` (state machine + booth flow), `World` (seeded sky, hazards, sky rig),
-  `Player` (incl. the face moods), `Crowd` (pure C#: cards, energy, team limits, votes, crowd scoring), `Leaderboard` (daily board + ghosts, atomic save),
+  `Player` (incl. the face moods), `Crowd` (pure C#: drops, lanes, crowd scoring), `Leaderboard` (daily board + ghosts, atomic save),
   `Relay`, `Ui` (all screens), `Fx`, `Sfx` (SFX + procedural music), `Art` (sprite + font loading).
 - All gameplay numbers live in `Tuning.cs`.
 - Tests: Unity Test Runner → EditMode (`Assets/Updraft/Tests`), or
@@ -244,9 +246,9 @@ rate-limits taps and card plays, watches every flight live (see *Scores are witn
 ## Load test: can a whole queue play at once?
 
 [`tools/load-test.mjs`](tools/load-test.mjs) connects simulated phones and a stand-in game to a relay, in a room of
-their own. Every phone taps GUST 5 times a second for 30 s, one extra phone hammers 22 taps a second, and the game
-pings every phone 4 times a second. Run on 2026-12-06 against the hosted relay (Render free tier, Oregon) from one
-PC; the latencies include the trip there and back.
+their own. The table below is the run of 2026-12-06 against the hosted relay (Render free tier, Oregon) from one PC,
+from the version where phones tapped GUST 5 times a second for 30 s, one extra phone hammered 22 taps a second,
+and the game pinged every phone 4 times a second; the latencies include the trip there and back.
 
 | Phones | Connected | Gusts sent → reached the game | Tap → game p50 / p95 | Game → phones p50 / p95 | Spammer let through |
 |---|---|---|---|---|---|
@@ -255,8 +257,9 @@ PC; the latencies include the trip there and back.
 | 100 | 100/100 | 14,702 → 14,702 | 263 / 329 ms | 249 / 283 ms | 7.9/s |
 
 A hundred phones cost about 10 ms over one: nothing is lost, and the delay is the distance to the host, not the
-load. On a relay running on the booth PC over local Wi-Fi the same test with 50 phones gives 1 ms (p50) and 4 ms
-(p95). The 8-taps-a-second cap holds, so one auto-clicker can't swing a team.
+load. Charge & Drop sends far less than tapping did: the same test with drops (every phone drops every 0.4 s, faster
+than any real charge, and a script tries 21 a second) on a local relay on 2026-12-11 gave 100/100 phones, 3,600
+drops sent and 3,600 received, 1 ms (p50) / 4 ms (p95) drop to game, and the script held to 2.6 drops a second.
 
 The relay also guards against what a crowd or a script can do beyond tapping: each phone may send 20 messages a
 second of any kind (extra ones are dropped, nobody is kicked), a phone on bad Wi-Fi can't stall the others (at most
@@ -290,8 +293,7 @@ node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
 
 ## Not done yet
 
-A playtest with a real crowd. Balance (card costs, energy, team card limits, the 75-second run) is tuned with bots
-and simulated phones, not yet with a queue of strangers. In the last three recorded runs with 6 to 9 simulated phones Storm
-won two, and in the busiest ones about half the plays were refused because the team's sky was full: both worth
-checking with real people. The load test above shows the relay keeps up with a crowd; it can't
+A playtest with a real crowd. Charge & Drop's timing (1.1 s ring, ±200 ms green zone, ±70 ms PERFECT) and its
+points are tuned against the autopilot and simulated phones, not yet with a queue of strangers. With 8 simulated phones
+the last four autopilot flights split 2–2 between Tailwind and Storm; real thumbs may tip it either way. The load test above shows the relay keeps up with a crowd; it can't
 show whether strangers find the game fun.

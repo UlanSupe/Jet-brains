@@ -11,7 +11,7 @@ namespace Updraft
         public const int MaxComboLevel = 5;
 
         public const int FeatherPoints = 100;
-        public int Rings, Hits, CloseCalls, Combo, MaxCombo, Style, Reactions;
+        public int Rings, Hits, CloseCalls, Combo, MaxCombo, Style, CrowdDrops;   // CrowdDrops: drops the line threw this flight
         public bool Feather;
         float _lastRing = -99;
 
@@ -66,7 +66,7 @@ namespace Updraft
             if (s.Rings >= 8) b.Add("THERMAL SURFER");
             if (s.CloseCalls >= 3) b.Add("DAREDEVIL");
             if (s.Hits >= 3 && layer >= 5) b.Add("STORM SURVIVOR");
-            if (s.Reactions >= 10) b.Add("CROWD FAVOURITE");
+            if (s.CrowdDrops >= 10) b.Add("CROWD FAVOURITE");
             if (s.Feather) b.Add("FEATHER FINDER");
             return b;
         }

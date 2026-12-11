@@ -100,6 +100,16 @@ the design and the plan are committed before the code.
 - **Review caught a real bug in the instructions:** the hosted game picks a random room, but the judge text said to
   open `?room=BOOTH` without a phone, which joins nobody's game. Fixed with a `/join` link to the newest game screen,
   test first.
+- **Charge & Drop** ([spec](superpowers/specs/2026-12-11-charge-and-drop-design.md)): the phone game was rebuilt
+  twice. A card game with hidden information was too much for a noisy queue, and in busy runs about half the plays
+  were refused. The design (a one-thumb charge ring and a flick into one of three lanes) came from me; the agent
+  wrote the spec, the code and the checks. The relay test for drops went red first, and for a reason I didn't expect:
+  a drop with a bad lane used up the phone's rate-limit slot, so the next real drop was thrown away. Driving the phone
+  page in a real browser found two more: a canvas on a hidden screen drew with a negative radius, and a browser that
+  refuses pointer capture stopped the charge before it started. A run with nine simulated phones showed drops
+  piling into one unreadable spot on the big screen and a Storm crowd pinning the flyer at layer 2, so drops now
+  stack upward in a busy lane and a phone's cloud stings without flooring the flyer. The first fix overshot
+  (Tailwind 3 of 3); the second came out 2–2 over four flights. Tuned against bots, so it still needs real thumbs.
 
 ## Numbers
 
@@ -111,4 +121,4 @@ the design and the plan are committed before the code.
 | CI | 3 jobs (tests, Qodana, HTTP Client), green on the first run |
 | Bugs found in review / on deploy | 3: board-day mismatch, README placeholders, Docker `unzip` exit code |
 | Load test (after) | 100 simulated phones on the hosted relay, 0 taps lost — see the README |
-| Relay tests today | 18 (Junie's 11 still guard the core), CI now 4 jobs with the Docker image build |
+| Relay tests today | 23 (Junie's tests still guard the core), CI now 4 jobs with the Docker image build |

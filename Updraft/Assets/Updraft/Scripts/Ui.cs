@@ -31,8 +31,8 @@ namespace Updraft
         public TextMeshProUGUI SkyChip, HudSky;
         // hud: flyer
         public TextMeshProUGUI Time, Altitude, LayerName, GhostDelta, Combo, Ticker;
-        public Image ComboBar, TugTail;
-        public CanvasGroup Tug, ComboGroup;
+        public Image ComboBar;
+        public CanvasGroup ComboGroup;
         public Image TimeRing;
         public Image[] Pips = new Image[Tuning.MaxStamina];
         public RectTransform AltTrack, AltPlayer, AltGhost, AltPar;
@@ -44,7 +44,7 @@ namespace Updraft
         // overlays
         public TextMeshProUGUI Countdown, Banner;
         public CanvasGroup BannerGroup;
-        public Image Fog, Flash;
+        public Image Flash;
         // results
         public TextMeshProUGUI ResultsKicker, ResultsTitle, ResultsLayer, ResultsStats, ResultsBadges, ResultsVerdict, ResultsPrompt, CardLabel;
         public Image VerdictStrip;
@@ -65,7 +65,6 @@ namespace Updraft
             scaler.matchWidthOrHeight = 1;
             var root = (RectTransform)canvasGo.transform;
 
-            ui.Fog = Fill(root, "Fog", new Color(0.1f, 0.07f, 0.2f, 0));
             ui.BuildHud(root);
             ui.BuildAttract(root);
             ui.BuildInitials(root);
@@ -172,19 +171,6 @@ namespace Updraft
 
         void BuildOverlays(RectTransform root)
         {
-            // Final Gust tug-of-war across the top of the play column
-            Tug = Group(root, "Tug");
-            Pill(Tug.transform, 960, 248, 800, 130, new Color(0.04f, 0.06f, 0.16f, 0.72f));
-            var tugTitle = Txt(Tug.transform, 960, 205, 700, 50, 34, Art.Display, Tuning.Gold);
-            tugTitle.text = "FINAL GUST · TAP!";
-            tugTitle.characterSpacing = 6;
-            Img(Tug.transform, "TugTrack", Art.Get("ui_pill"), 960, 252, 700, 26, Tuning.StormColor, sliced: true);
-            TugTail = Img(Tug.transform, "TugTail", Art.Get("ui_pill"), 610, 252, 700, 26, Tuning.TailColor, sliced: true);
-            TugTail.rectTransform.pivot = new Vector2(0, 0.5f);
-            Txt(Tug.transform, 710, 290, 200, 30, 18, Art.Display, Tuning.TailColor, TextAlignmentOptions.Left).text = "▲ TAILWIND";
-            Txt(Tug.transform, 1210, 290, 200, 30, 18, Art.Display, Tuning.StormColor, TextAlignmentOptions.Right).text = "STORM ▼";
-            Tug.alpha = 0;
-
             // Sky announcer ticker under the play column
             Ticker = Txt(root, 960, 1030, 900, 50, 26, Art.Body, Ink);
             Ticker.fontStyle = FontStyles.Italic;
@@ -222,7 +208,7 @@ namespace Updraft
             var card = Img(join, "QrCard", Art.Get("ui_panel"), 200, 270, 310, 310, Color.white, sliced: true);
             Qr = Raw(card.rectTransform, 0, 0, 280, 280);
             var steps = Txt(join, 200, 520, 340, 170, 22, Art.Body, Ink, TextAlignmentOptions.Left);
-            steps.text = "<color=#5ee1ff>1</color>  Scan with your phone camera\n<color=#5ee1ff>2</color>  Pick <color=#5ee1ff>Tailwind</color> or <color=#c77dff>Storm</color>\n<color=#5ee1ff>3</color>  Play cards on the sky map";
+            steps.text = "<color=#5ee1ff>1</color>  Scan with your phone camera\n<color=#5ee1ff>2</color>  Pick <color=#5ee1ff>Tailwind</color> or <color=#c77dff>Storm</color>\n<color=#5ee1ff>3</color>  Charge the ring, flick into a lane";
             steps.lineSpacing = 22;
             JoinUrl = Txt(join, 200, 650, 360, 30, 16, Art.Body, Dim);
             JoinUrl.enableAutoSizing = true;
