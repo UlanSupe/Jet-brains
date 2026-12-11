@@ -59,9 +59,11 @@ PERFECT every time, which only changes size and points. Documented as a known li
 
 ## Offline and judge paths
 - Keep-awake workflow already pings the hosted relay during judging.
-- `-democrowd` (Windows) / `?democrowd` (browser): bot phones play the same mini-game inside the game, labelled DEMO,
-  so the crowd mechanic shows with no relay and no phones. Without the flag the game does the same by itself for a
-  flight that starts with no relay connection and no real phones.
+- Sky spirits (added the same day): at take-off any side with no phones gets two bot phones named "Sky …" that play
+  the same mini-game, so the first fan of the day, alone, still meets a crowd. A person joining that side takes it over
+  at once; spirits never count as people (boards, crowd counts, CROWD FAVOURITE, MVP over a person).
+- `-democrowd` (Windows) / `?democrowd` (browser): bot phones play the same mini-game inside the game on both sides,
+  every flight, for demos and recordings.
 
 ## Numbers (builder's call, tuned with the autopilot and the crowd sim)
 Ring closes over 1.1 s; band centre at 0.8 s; PERFECT ±70 ms (±140 ms in the final 10 s); normal ±200 ms.

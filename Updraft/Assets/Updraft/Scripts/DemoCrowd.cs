@@ -1,16 +1,20 @@
 using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 namespace Updraft
 {
-    // -democrowd (or ?democrowd in a browser): four bot phones play CHARGE & DROP inside the game, so the crowd
-    // mechanic shows with no relay and no phones. Their names start with DEMO so nobody mistakes them for people.
+    // Sky spirits: bot phones that play CHARGE & DROP for any side nobody in the line is playing, so a flyer who walks
+    // up alone still meets a crowd (both sides), and a lone Tailwind phone still has a Storm to beat. -democrowd (or
+    // ?democrowd in a browser) puts them on both sides every flight. Their names start with "Sky" and they never
+    // count as people (see Crowd.IsSpirit).
     public class DemoCrowd
     {
         static readonly (int id, string name, string team)[] Bots =
         {
-            (-1, "DEMO Ember", Crowd.Tail), (-2, "DEMO Rook", Crowd.Storm), (-3, "DEMO Nova", Crowd.Tail), (-4, "DEMO Kite", Crowd.Storm),
+            (-1, "Sky Ember", Crowd.Tail), (-2, "Sky Rook", Crowd.Storm), (-3, "Sky Nova", Crowd.Tail), (-4, "Sky Kite", Crowd.Storm),
         };
+        public string[] Sides = { };   // the sides the spirits play this flight
         readonly float[] _next = { 1.2f, 1.9f, 2.6f, 3.3f };
         readonly System.Random _rng = new(7);
 
@@ -20,6 +24,7 @@ namespace Updraft
             for (var i = 0; i < Bots.Length; i++)
             {
                 var (id, name, team) = Bots[i];
+                if (!Sides.Contains(team)) continue;
                 if (!crowd.Members.ContainsKey(id)) crowd.Join(id, name, team);
                 if ((_next[i] -= dt) > 0) continue;
                 _next[i] = 2.2f + (float)_rng.NextDouble() * 1.6f;

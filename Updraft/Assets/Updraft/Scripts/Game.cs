@@ -283,7 +283,7 @@ namespace Updraft
             }
             _camY = Mathf.Max(8, focus.y + 3);
             _world.Tick(dt, _camY, null);
-            _ui.CrowdCount.text = _crowd.Members.Count switch { 0 => "Be the first wind", 1 => "1 wind connected", var n => $"{n} winds connected" };
+            _ui.CrowdCount.text = _crowd.People.Count() switch { 0 => "Be the first wind", 1 => "1 wind connected", var n => $"{n} winds connected" };
             Shot("1-attract", 4);
             if (FlapPressed || (_autopilot && _stateT > 5)) EnterInitials();
         }
@@ -397,13 +397,17 @@ namespace Updraft
             _summit = false;
             _recording = new GhostRun { name = _playerName, day = Leaderboard.Today, pro = _recordPro };
             _ui.Show(_ui.Hud);
-            // No relay (a sleeping host, no Wi-Fi) and nobody on a phone: bot phones play this flight, labelled DEMO,
-            // so the crowd half of the game still shows. -democrowd turns them on for every flight.
-            _demoRun = _demoCrowd || (!_relay.Connected && _crowd.Members.Keys.All(id => id < 0));
-            if (!_demoRun) foreach (var id in _crowd.Members.Keys.Where(id => id < 0).ToList()) _crowd.Leave(id);
-            else if (!_demoCrowd) Feed("<color=#ffd15a>Relay offline</color> · DEMO phones play this flight");
+            // A side nobody in the line plays gets sky spirits (bot phones), so a flyer who walks up alone still meets
+            // a crowd and a lone phone still has someone to beat. No relay means no phones: spirits play both sides.
+            foreach (var id in _crowd.Members.Keys.Where(Crowd.IsSpirit).ToList()) _crowd.Leave(id);
+            _demo.Sides = _demoCrowd ? new[] { Crowd.Tail, Crowd.Storm } : _crowd.EmptySides();
+            _demoRun = _demo.Sides.Length > 0;
+            if (!_demoCrowd && _demoRun)
+                Feed(!_relay.Connected ? "<color=#ffd15a>Relay offline</color> · sky spirits play the crowd"
+                    : _demo.Sides.Length == 2 ? "<color=#ffd15a>No phones yet</color> · sky spirits play the wind"
+                    : $"Nobody on {SideName(_demo.Sides[0])} yet · sky spirits play it");
             _relay.Send(new RunStartMsg { player = _playerName });
-            foreach (var cm in _crowd.Members.Values) SendYou(cm);
+            foreach (var cm in _crowd.People) SendYou(cm);
             Say("start", force: true);
         }
 
@@ -503,7 +507,7 @@ namespace Updraft
             _crowd.ClosePredictions();
             var prophets = _crowd.AwardPredictions(layer);
             _crowd.Award(verdict);
-            foreach (var m in _crowd.Members.Values)
+            foreach (var m in _crowd.People)
                 if (m.Points > 0 || _windsToday.ContainsKey(m.Name))
                     _windsToday[m.Name] = (m.Team, (_windsToday.TryGetValue(m.Name, out var w) ? w.total : 0) + m.Points);
             var mvp = _crowd.Mvp(verdict);
@@ -513,12 +517,12 @@ namespace Updraft
             if (_recordPro) { _board.proGhost = _recording; _recordPro = false; }
             else if (_board.bestGhost == null || _board.bestGhost.day != Leaderboard.Today || score > _board.bestGhost.score) _board.bestGhost = _recording;
             try { _board.Save(); } catch (Exception ex) { Debug.LogError($"Could not save leaderboard: {ex.Message}"); }
-            Debug.Log($"UPDRAFT run: {_playerName} score={score} meters={meters} layer={layer} summit={_summit} feather={_stats.Feather} secret={_secret} verdict={verdict} crowd={_crowd.Members.Count}");
+            Debug.Log($"UPDRAFT run: {_playerName} score={score} meters={meters} layer={layer} summit={_summit} feather={_stats.Feather} secret={_secret} verdict={verdict} crowd={_crowd.People.Count()}{(_demoRun ? $" spirits={string.Join("+", _demo.Sides)}" : "")}");
 
             _relay.Send(new RunEndMsg
             {
                 verdict = verdict, player = _playerName, alt = meters,
-                crowd = _crowd.Members.Values.Select(m => new CrowdResult
+                crowd = _crowd.People.Select(m => new CrowdResult
                 {
                     id = m.Id, drops = m.Drops, pts = m.Points,
                     total = _windsToday.TryGetValue(m.Name, out var t) ? t.total : m.Points,
@@ -543,15 +547,17 @@ namespace Updraft
                                     $"<size=80%><color=#9aa6d6>{meters:N0} m climbed{(_sky.AltitudeMult != 1 ? $" x{_sky.AltitudeMult:0.##} {_sky.Name.ToLowerInvariant()}" : "")}  +  {_stats.Style:N0} style  ·  best combo x{_stats.MaxCombo}</color></size>{ghostLine}";
             var tail = verdict == Crowd.Tail;
             _ui.VerdictStrip.color = (tail ? Tuning.TailColor : Tuning.StormColor) * new Color(1, 1, 1, 0.2f);
+            var people = _crowd.People.Count();
             _ui.ResultsVerdict.text = _crowd.Members.Count == 0
                 ? "<color=#9aa6d6>No crowd this time.\nScan the code next run and become the weather.</color>"
                 : $"<color={(tail ? "#5ee1ff>TAILWIND" : "#c77dff>STORM")} WINS THE CROWD BET</color>\n" +
-                  (mvp != null ? $"MVP {(tail ? "wind" : "storm")}: <b>{mvp.Name}</b> · {mvp.Points} pts from {mvp.Drops} drops" : $"{_crowd.Members.Count} winds played along") +
+                  (people == 0 ? "<color=#9aa6d6>The sky spirits played the crowd.\nScan the code and take their place next flight.</color>"
+                   : mvp != null ? $"MVP {(tail ? "wind" : "storm")}: <b>{mvp.Name}</b> · {mvp.Points} pts from {mvp.Drops} drops" : $"{people} winds played along") +
                   (prophets.Count > 0 ? $"\n<size=85%><color=#ffd15a>Called it:</color> {string.Join(", ", prophets.Take(4).Select(p => p.Name))}</size>" : "");
             _ui.CardQr.color = Color.clear;
             _ui.CardLabel.text = "";
             _ui.Show(_ui.Results);
-            StartCoroutine(PostRun(score, meters, layer, rank, verdict, mvp?.Name));
+            StartCoroutine(PostRun(score, meters, layer, rank, verdict, mvp != null && !Crowd.IsSpirit(mvp.Id) ? mvp.Name : null));
         }
 
         // Flight card: the relay stores the run, the results screen shows a QR to it.
@@ -562,10 +568,10 @@ namespace Updraft
             var body = JsonUtility.ToJson(new RunPost
             {
                 room = _room, name = _playerName, score = score, meters = meters, layer = layer, summit = _summit, verdict = verdict, mvp = mvp ?? "",
-                crowd = _crowd.Members.Count, rank = rank + 1, day = Leaderboard.Today, top = Tuning.Meters(Tuning.SummitY), par = Tuning.Meters(Tuning.ParY),
+                crowd = _crowd.People.Count(), rank = rank + 1, day = Leaderboard.Today, top = Tuning.Meters(Tuning.SummitY), par = Tuning.Meters(Tuning.ParY),
                 path = path.ToArray(),
                 style = _stats.Style, badges = _badges.ToArray(), sky = _sky.Name, assist = _assist, token = _flightToken ?? "",
-                winds = _crowd.Members.Values.Select(m => new WindPost { name = m.Name, team = m.Team, pts = m.Points, total = _windsToday.TryGetValue(m.Name, out var t) ? t.total : m.Points }).ToArray()
+                winds = _crowd.People.Select(m => new WindPost { name = m.Name, team = m.Team, pts = m.Points, total = _windsToday.TryGetValue(m.Name, out var t) ? t.total : m.Points }).ToArray()
             });
             using var req = new UnityWebRequest($"{_relayBase}/api/run", "POST")
             {
@@ -606,12 +612,15 @@ namespace Updraft
                 case "join":
                     var isNew = !_crowd.Members.ContainsKey(m.id);
                     var member = _crowd.Join(m.id, m.name, m.team);
-                    if (isNew) Feed($"{TeamColor(m.team, m.name)} joined {(m.team == Crowd.Storm ? "Storm" : "Tailwind")}");
+                    if (isNew) Feed($"{TeamColor(m.team, m.name)} joined {SideName(member.Team)}");
+                    TakeOverFromSpirits(member);
                     SendYou(member);
                     break;
                 case "team":
-                    SendYou(_crowd.Join(m.id, m.name, m.team));
+                    var switched = _crowd.Join(m.id, m.name, m.team);
                     Feed($"{TeamColor(m.team, m.name)} switched sides");
+                    TakeOverFromSpirits(switched);
+                    SendYou(switched);
                     break;
                 case "leave":
                     _crowd.Leave(m.id);
@@ -842,7 +851,7 @@ namespace Updraft
                 _ui.Combo.transform.localScale = Vector3.one * (1 + _stats.ComboLeft(_runT) * 0.08f);
             }
             Ui.SetBar(_ui.ComboBar, _stats.ComboLeft(_runT));
-            _ui.CrowdHeader.text = $"THE CROWD <color=#9aa6d6><size=70%>· {_crowd.Members.Count}</size></color>";
+            _ui.CrowdHeader.text = $"THE CROWD <color=#9aa6d6><size=70%>· {_crowd.People.Count()}</size></color>";
             _ui.TailCount.text = $"{_crowd.Count(Crowd.Tail)}";
             _ui.StormCount.text = $"{_crowd.Count(Crowd.Storm)}";
             // Team bars: the share of this flight's drops each side threw.
@@ -851,7 +860,7 @@ namespace Updraft
             var all = Mathf.Max(1, tailDrops + stormDrops);
             Ui.SetBar(_ui.TailBar, (float)tailDrops / all);
             Ui.SetBar(_ui.StormBar, (float)stormDrops / all);
-            _ui.Secrets.text = _demoRun ? "DEMO CROWD · BOT PHONES" : tailDrops + stormDrops == 0 ? "" : $"{tailDrops + stormDrops} DROPS THIS FLIGHT";
+            _ui.Secrets.text = _demoRun ? (_demo.Sides.Length == 2 ? "SKY SPIRITS PLAY THE WIND" : $"SKY SPIRITS PLAY {SideName(_demo.Sides[0]).ToUpperInvariant()}") : tailDrops + stormDrops == 0 ? "" : $"{tailDrops + stormDrops} DROPS THIS FLIGHT";
             _ui.Secrets.alpha = 0.8f;
             _ui.Feed.text = _feed.Count > 0 ? string.Join("\n", _feed) : "<color=#9aa6d6>Scan the code below to\njoin the crowd mid-flight.</color>";
         }
@@ -887,7 +896,7 @@ namespace Updraft
                 layer = Tuning.LayerOf(_player.transform.position.y),
                 time = Mathf.Max(0, Tuning.RunSeconds - _runT),
                 final = _finalOn,
-                crowd = _crowd.Members.Count,
+                crowd = _crowd.People.Count(),
                 par = Tuning.Meters(Tuning.ParY),
                 top = Tuning.Meters(Tuning.SummitY)
             });
@@ -923,7 +932,7 @@ namespace Updraft
             var f = (Vector2)_player.transform.position;
             var at = new Vector2(Drops.LaneX(d.Lane) + Random.Range(-1.1f, 1.1f), f.y + Drops.Ahead(_player.Velocity.y));
             at = _world.DropIn(d, at);
-            _stats.CrowdDrops++;
+            if (!Crowd.IsSpirit(d.Owner)) _stats.CrowdDrops++;   // CROWD FAVOURITE is earned from people
             var tail = d.Team == Crowd.Tail;
             var c = tail ? Tuning.TailColor : Tuning.StormColor;
             _fx.Burst(at, perfect ? Tuning.Gold : c, perfect ? 26 : 12, perfect ? 10 : 6);
@@ -931,6 +940,18 @@ namespace Updraft
             _sfx.Play(tail ? "spawn_tail" : "spawn_storm", perfect ? 0.8f : 0.5f, 0.1f);
             if (perfect) Say(tail ? "perfectTail" : "perfectStorm", d.By);
             Feed($"{TeamColor(d.Team, d.By)} {(tail ? "lift" : "storm")} {(d.Lane == 0 ? "left" : d.Lane == 1 ? "centre" : "right")}{(perfect ? " <color=#ffd15a>PERFECT</color>" : "")}");
+        }
+
+        static string SideName(string team) => team == Crowd.Storm ? "Storm" : "Tailwind";
+
+        // A person who joins a side the sky spirits are playing takes it over at once: the spirits on it leave.
+        void TakeOverFromSpirits(CrowdMember m)
+        {
+            if (m == null || Crowd.IsSpirit(m.Id) || _demoCrowd || !_demo.Sides.Contains(m.Team)) return;
+            _demo.Sides = _demo.Sides.Where(s => s != m.Team).ToArray();
+            foreach (var id in _crowd.Members.Values.Where(c => Crowd.IsSpirit(c.Id) && c.Team == m.Team).Select(c => c.Id).ToList()) _crowd.Leave(id);
+            _demoRun = _demo.Sides.Length > 0;
+            if (_state == State.Run) Feed($"{TeamColor(m.Team, m.Name)} takes {SideName(m.Team)} from the sky");
         }
 
         void OnDropHit(Drop d, Vector2 p)

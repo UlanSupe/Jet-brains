@@ -25,8 +25,9 @@ the player at the booth, and the two sides each have their own look, colours and
 4. Open [the dashboard](https://updraft-relay.onrender.com/dashboard): your flight, the phone you joined with and
    the crowd's drops are counted, and **Download report** in Booth report saves the day as CSV and JSON.
 
-No phone and no relay at all? [/play/?democrowd](https://updraft-relay.onrender.com/play/?democrowd) plays the
-crowd with four bot phones labelled DEMO; the game also does this by itself when it can't reach the relay.
+No phone at hand? The game never flies empty: any side nobody in the line is playing gets **sky spirits**, bot phones
+named "Sky …" that charge and drop like people. [/play/?democrowd](https://updraft-relay.onrender.com/play/?democrowd)
+keeps them on both sides every flight.
 
 Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?autopilot) flies the wisp by itself.
 
@@ -74,6 +75,10 @@ team gets a live dashboard of how many people actually engaged.
   lightning flicker and a sharp double buzz.
 - **Practice in line** — before take-off the same pad works as practice (nothing is sent), so people learn the
   timing while they wait.
+- **Nobody in line? The sky plays** — the first fan of the day flies alone, so at take-off any side with no phones
+  gets two sky spirits (bot phones named "Sky …"): a solo flyer meets both sides, and a lone Tailwind phone still has
+  a Storm to beat. The moment a person joins that side, even mid-flight, the spirits hand it over. Spirits never count
+  as people: not on the boards, in the crowd counts, in CROWD FAVOURITE, or as MVP over a person.
 - **Phones keep their seat** — a phone that drops off the venue Wi-Fi comes back as the same player, with its
   team and points (a random key kept in the browser; the newest connection with that key wins).
 - **Flight card** — every run gets a shareable 1080×1350 card (altitude curve vs. the win line, rank, crowd verdict),
@@ -186,10 +191,10 @@ Updraft/Builds/Windows/UPDRAFT.exe         # or press Play in Unity on Scenes/Ma
 
 Phones on the same Wi-Fi scan the QR on the attract screen (allow port 5080 through the Windows firewall once).
 No venue Wi-Fi? Any Wi-Fi router or phone hotspot will do: the PC and the phones only need to share one network,
-nothing goes to the internet. If the relay can't be reached the game still plays, with DEMO bot phones as the crowd, and a callsign screen left
+nothing goes to the internet. If the relay can't be reached the game still plays, with sky spirits as the crowd, and a callsign screen left
 alone for 30 seconds returns to attract for the next fan.
 Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot plays: soak test / demo loop) ·
-`-democrowd` (four DEMO bot phones play every flight) · `-shots <dir>` (saves stills) · `-record <dir> -recordSeconds N` (one JPG per frame at 30 fps, plus each frame's
+`-democrowd` (sky spirits play both sides every flight) · `-shots <dir>` (saves stills) · `-record <dir> -recordSeconds N` (one JPG per frame at 30 fps, plus each frame's
 flight time in `clock.txt`). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
 
 | Who | Controls |

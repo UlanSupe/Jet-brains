@@ -1,3 +1,5 @@
+using System.Linq;
+using UnityEngine;
 using NUnit.Framework;
 using Updraft;
 
@@ -52,6 +54,27 @@ public class LogicTests
         c.Leave(1);
         c.Credit(d, 10);   // the thrower left mid-flight: nothing to credit, nothing breaks
         Assert.IsFalse(c.Members.ContainsKey(1));
+    }
+
+    [Test]
+    public void SkySpiritsPlayOnlyTheEmptySideAndNeverOutrankPeople()
+    {
+        var c = new Crowd();
+        CollectionAssert.AreEquivalent(new[] { "tail", "storm" }, c.EmptySides(), "a solo flyer: the sky plays both sides");
+        c.Join(1, "Ann", "tail");
+        CollectionAssert.AreEqual(new[] { "storm" }, c.EmptySides(), "Ann has Tailwind, the sky plays Storm");
+
+        var spirits = new DemoCrowd { Sides = c.EmptySides() };
+        spirits.Tick(5, Vector2.zero, Vector2.zero, c);
+        Assert.IsTrue(c.Members.Keys.Where(Crowd.IsSpirit).All(id => c.Members[id].Team == "storm"), "no spirit joins Ann's side");
+        Assert.AreEqual(1, c.People.Count(), "spirits are not people");
+        Assert.AreEqual(1, c.Count("tail"));
+        Assert.AreEqual(0, c.Count("storm"), "team counts are people only");
+
+        c.Join(-9, "Sky Gale", "tail");                           // a spirit on Ann's side that out-scored her
+        c.Credit(c.TryDrop(-9, 1, true, now: 0), 50);
+        c.Credit(c.TryDrop(1, 1, false, now: 0), 8);
+        Assert.AreEqual("Ann", c.Mvp("tail").Name, "a person is MVP over any spirit");
     }
 
     [Test]

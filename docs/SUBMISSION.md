@@ -85,7 +85,10 @@ flyers *and* winds, and a dashboard that tells the events team how many people a
 - **Phones drop off Wi-Fi:** a phone keeps a key in the browser and gets its old seat, team and points back.
 - **Real booths:** venue Wi-Fi shares one IP (so no per-IP limits), people walk away mid-screen (the game resets
   to attract after 30 s), and the free host sleeps (a scheduled ping keeps it awake during judging, and if the
-  game can't reach the relay, DEMO bot phones play the crowd so the booth still shows both halves).
+  game can't reach the relay, sky spirits play the crowd so the booth still shows both halves).
+- **The first fan of the day has no queue:** any side nobody is playing gets sky spirits, bot phones that charge and
+  drop like people, so a solo flyer still meets a crowd. A person who joins takes their side over at once, and spirits
+  never count on boards, crowd stats or badges.
 
 ## What we learned
 Give the crowd agency that matters, but keep the flyer in control. And agents are fastest when each task has a
@@ -133,7 +136,8 @@ remote play.
 
 No phone at hand? Open https://updraft-relay.onrender.com/join in a second browser window: it joins the game screen opened last. The Windows
 build is on the Release page above; run `UPDRAFT.exe -relay https://updraft-relay.onrender.com`. No phone and no
-relay: https://updraft-relay.onrender.com/play/?democrowd plays the crowd with DEMO bot phones.
+phone: the game fills any empty side with sky spirits (bot phones named "Sky …");
+https://updraft-relay.onrender.com/play/?democrowd keeps them on both sides.
 
 ## YouTube
 

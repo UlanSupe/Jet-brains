@@ -72,7 +72,12 @@ namespace Updraft
 
         int _dropId;
 
-        public int Count(string team) => Members.Values.Count(m => m.Team == team);
+        // Sky spirits are bot phones (negative ids) that play a side nobody in the line is playing. They throw and
+        // score like phones, but never count as people: not in team counts, boards, badges or over a person as MVP.
+        public static bool IsSpirit(int id) => id < 0;
+        public IEnumerable<CrowdMember> People => Members.Values.Where(m => !IsSpirit(m.Id));
+        public int Count(string team) => People.Count(m => m.Team == team);
+        public string[] EmptySides() => new[] { Tail, Storm }.Where(t => Count(t) == 0).ToArray();
 
         // A flick from a phone. Null for an unknown phone, a lane that doesn't exist, or a second drop faster than
         // any real charge (only a script can do that: the phone itself never sends one).
@@ -114,7 +119,8 @@ namespace Updraft
         }
 
         public CrowdMember Mvp(string team) =>
-            Members.Values.Where(m => m.Team == team && m.Points > 0).OrderByDescending(m => m.Points).ThenByDescending(m => m.Drops).FirstOrDefault();
+            Members.Values.Where(m => m.Team == team && m.Points > 0)
+                .OrderBy(m => IsSpirit(m.Id)).ThenByDescending(m => m.Points).ThenByDescending(m => m.Drops).FirstOrDefault();
 
         public void ResetRun()
         {
