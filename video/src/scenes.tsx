@@ -3,6 +3,9 @@ import { AbsoluteFill, Audio, Img, Sequence, interpolate, random, spring, static
 import { C, FPS, Scene, beat, body, display } from './theme';
 import { Browser, Chip, Clip, Crop, Flash, Flyer, Focus, Label, Phone, Pop, Screen, Sky, Slam, Stream, Words, art, clamp, glass } from './kit';
 
+// Seconds into footage/gameplay.mp4 (and the phone clips recorded against it). Re-check after a re-record.
+const AT = { howOpen: 13, howStorm: 21, howNames: 42, perfect: 26.5, themes: 46, final: 83, cold: [22, 44, 62, 30] };
+
 export type SceneProps = { s: Scene; vo: number; dur: number };
 
 export const Sfx: React.FC<{ name: string; at: number; volume?: number; game?: boolean }> = ({ name, at, volume = 0.6, game }) => (
@@ -45,11 +48,11 @@ const Queue: React.FC<{ top: number; appear: number; lit?: number; dimAt?: numbe
 export const Cold: React.FC<SceneProps> = ({ dur }) => {
   const f = useCurrentFrame();
   const shots = [
-    { at: 44.5, zoom: 1.5, focus: [0.5, 0.25] as [number, number] },  // MIRAGE! Rook fooled you
-    { at: 60.4, zoom: 1.5, focus: [0.5, 0.3] as [number, number] },   // Rook's hidden squall
-    { at: 37.1, zoom: 1.5, focus: [0.5, 0.3] as [number, number] },   // Rook unleashed a twister
-    { at: 28.1, zoom: 1.5, focus: [0.5, 0.25] as [number, number] },  // Juno called a jet stream
-    { at: 85.5, zoom: 1.35, focus: [0.5, 0.35] as [number, number] }, // final gust
+    { at: AT.cold[0], zoom: 1.5, focus: [0.5, 0.35] as [number, number] },
+    { at: AT.cold[1], zoom: 1.5, focus: [0.5, 0.35] as [number, number] },
+    { at: AT.cold[2], zoom: 1.5, focus: [0.5, 0.35] as [number, number] },
+    { at: AT.cold[3], zoom: 1.5, focus: [0.5, 0.35] as [number, number] },
+    { at: AT.final + 3, zoom: 1.35, focus: [0.5, 0.4] as [number, number] },
   ];
   const len = Math.floor(dur / shots.length);
   return (
@@ -134,6 +137,7 @@ export const Turn: React.FC<SceneProps> = ({ s, vo }) => {
 export const How: React.FC<SceneProps> = ({ s, vo }) => {
   const f = useCurrentFrame();
   const split = beat(s, vo, 'everyone');
+  const hold = beat(s, vo, 'hold');
   const tail = beat(s, vo, 'tailwind');
   const storm = beat(s, vo, 'storm');
   const names = beat(s, vo, 'every');
@@ -147,26 +151,30 @@ export const How: React.FC<SceneProps> = ({ s, vo }) => {
     <AbsoluteFill>
       <Sky tone={0.35} />
       <Screen width={w} style={{ left, top }}>
-        <Clip at={12} />
-        <Sequence from={names}><Clip at={20.5} zoom={1.5} focus={[0.52, 0.45]} /></Sequence>
+        <Clip at={AT.howOpen} />
+        <Sequence from={storm}><Clip at={AT.howStorm} /></Sequence>
+        <Sequence from={names}><Clip at={AT.howNames} zoom={1.6} focus={[0.5, 0.5]} /></Sequence>
       </Screen>
       <Pop at={Math.round(s.lead * FPS) + 8} style={{ left: left + 30, top: top + (w * 9) / 16 - 90, opacity: interpolate(f, [split - 10, split], [1, 0], clamp) }}>
         <div style={{ display: 'flex', gap: 16 }}><Chip text="1 player" size={26} /><Chip text="75 seconds" size={26} color={C.gold} /><Chip text="9 skies" size={26} color={C.violet} /></div>
       </Pop>
       {f >= split && (
         <div style={{ position: 'absolute', left: phoneLeft + (1 - ph) * 700, top: phoneTop, transform: `rotate(${(1 - ph) * 8}deg)` }}>
-          {f < tail ? <Phone src="phone/join.jpg" width={330} /> : <Phone at={12} team="tail" width={330} />}
+          {f < hold ? <Phone src="phone/join.jpg" width={330} />
+            : f < storm ? <Phone at={AT.howOpen + hold / FPS} team="tail" width={330} />
+            : <Phone at={AT.howStorm} team="storm" width={330} />}
         </div>
       )}
       <Pop at={split + 18} style={{ left: 110, top: 800 }}><Chip text="No app" size={28} color={C.ink} /></Pop>
       <Pop at={split + 30} style={{ left: 360, top: 800 }}><Chip text="No login" size={28} color={C.ink} /></Pop>
-      <Pop at={tail} style={{ left: 640, top: 800 }}><Chip text="Tailwind · thermals" icon="icon_tail" size={28} /></Pop>
-      <Pop at={storm} style={{ left: 640, top: 890 }}><Chip text="Storm · thunderclouds" icon="icon_storm" size={28} color={C.violet} /></Pop>
-      <Pop at={names + 4} style={{ left: 110, top: 890 }}><Chip text="Every card has a name" size={28} color={C.gold} /></Pop>
+      <Pop at={hold} style={{ left: 640, top: 800 }}><Chip text="Hold · release in the green · flick a lane" size={28} color={C.gold} /></Pop>
+      <Pop at={tail} style={{ left: 110, top: 890 }}><Chip text="Tailwind · lift where it's going" icon="icon_tail" size={28} /></Pop>
+      <Pop at={storm} style={{ left: 640, top: 890 }}><Chip text="Storm · clouds where it escapes" icon="icon_storm" size={28} color={C.violet} /></Pop>
+      <Pop at={names + 4} style={{ left: 110, top: 980 }}><Chip text="Every drop has a name" size={28} color={C.gold} /></Pop>
       <Stream from={[phoneLeft + 165, phoneTop + 360]} to={[650, 430]} at={tail + 4} until={storm - 6} color={C.cyan} />
       <Stream from={[phoneLeft + 165, phoneTop + 360]} to={[520, 330]} at={storm + 4} until={names - 6} color={C.violet} />
       <Sfx name="whoosh" at={split} volume={0.5} />
-      {[split + 18, split + 30, tail, storm, names + 4].map((a, i) => <Sfx key={i} name="pop" at={a} volume={0.45} />)}
+      {[split + 18, split + 30, hold, tail, storm, names + 4].map((a, i) => <Sfx key={i} name="pop" at={a} volume={0.45} />)}
       <Sfx name="spawn_tail" at={tail + 20} game volume={0.5} />
       <Sfx name="twister" at={storm + 20} game volume={0.35} />
     </AbsoluteFill>
@@ -178,35 +186,53 @@ export const How: React.FC<SceneProps> = ({ s, vo }) => {
 export const Montage: React.FC<SceneProps> = ({ s, vo, dur }) => {
   const f = useCurrentFrame();
   const b = (w: string, n = 0) => beat(s, vo, w, n);
-  // Each cut: the booth screen, and (when `phone`) the phone of the fan who made it happen, frame for frame.
-  const cuts = [
-    { at: 0, clip: 42.9, zoom: 1.25, focus: [0.5, 0.3] as [number, number], title: 'SECRET CARDS', sub: 'the phones see them · the big screen doesn\'t', color: C.violet, phone: 'storm', sfx: 'secret' },
-    { at: b('so'), clip: 58.7, zoom: 1.25, focus: [0.5, 0.3] as [number, number], title: 'HIDDEN SQUALL', sub: '"go left, it\'s safe!"', color: C.violet, phone: 'storm', sfx: 'hit' },
-    { at: b('tailwind'), clip: 47.0, zoom: 1.25, focus: [0.5, 0.3] as [number, number], title: 'FLARE', sub: 'Tailwind exposes the lies', color: C.cyan, phone: 'tail', sfx: 'ring' },
-    { at: b('win'), clip: 27.2, zoom: 1.3, focus: [0.5, 0.3] as [number, number], title: 'JET STREAM', sub: "Tailwind's hero move", color: C.gold, phone: 'tail', sfx: 'jet' },
-    { at: b('twister'), clip: 36.4, zoom: 1.3, focus: [0.5, 0.35] as [number, number], title: 'TWISTER', sub: 'Storm strikes back', color: C.violet, phone: 'storm', sfx: 'twister' },
-    { at: b('last'), clip: 82.6, zoom: 1.2, focus: [0.5, 0.45] as [number, number], title: 'THE LINE TAKES OVER', color: C.cyan, sfx: 'wild' },
-    { at: b('final'), clip: 85.4, zoom: 1.15, focus: [0.45, 0.5] as [number, number], title: 'FINAL GUST', sub: 'tug-of-war for the last 10 s', color: C.gold, phone: 'storm', sfx: 'final' },
-  ];
+  const each = b('each'), nobody = b('nobody'), last = b('last');
+  const cut = (from: number, until: number, children: React.ReactNode, i: number) => (
+    <Sequence key={i} from={from} durationInFrames={until - from}>
+      {children}
+      {i > 0 && <Flash at={0} strength={0.35} />}
+      {i > 0 && <Sfx name="whoosh" at={0} volume={0.45} />}
+    </Sequence>
+  );
+  const shade = <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(3,5,20,.75) 0%, transparent 45%)' }} />;
+  const k = interpolate(f - nobody, [0, last - nobody], [1.05, 1.25], clamp);
   return (
     <AbsoluteFill style={{ background: '#000' }}>
-      {cuts.map((c, i) => {
-        const until = i + 1 < cuts.length ? cuts[i + 1].at : dur;
-        return (
-          <Sequence key={i} from={c.at} durationInFrames={until - c.at}>
-            <Clip at={c.clip} zoom={c.zoom} focus={c.focus} drift={0.08} />
-            <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(3,5,20,.75) 0%, transparent 45%)' }} />
-            <Label title={c.title} sub={c.sub} color={c.color} at={4} />
-            {c.phone && <PhoneIn team={c.phone as 'tail' | 'storm'} at={c.clip} />}
-            {i > 0 && <Flash at={0} strength={0.35} />}
-            {i > 0 && <Sfx name="whoosh" at={0} volume={0.45} />}
-            <Sfx name={c.sfx} at={6} game volume={0.45} />
-          </Sequence>
-        );
-      })}
-      {f < 0 && null}
+      {cut(0, each, <>
+        <Clip at={AT.perfect} zoom={1.25} focus={[0.5, 0.35]} drift={0.08} />{shade}
+        <Label title="PERFECT" sub="dead centre: a golden thermal · a cloud that hunts" color={C.gold} at={4} />
+        <PhoneIn team="tail" at={AT.perfect} />
+        <Sfx name="ring_gold" at={8} game volume={0.5} />
+      </>, 0)}
+      {cut(each, nobody, <>
+        <AbsoluteFill style={{ filter: 'blur(14px) brightness(.55)' }}><Clip at={AT.themes} /></AbsoluteFill>
+        <Label title="TWO PHONES" sub="dawn & turquoise · night & lightning" color={C.cyan} at={4} />
+        <TwoPhones at={AT.themes} />
+      </>, 1)}
+      {cut(nobody, last, <>
+        <AbsoluteFill style={{ overflow: 'hidden' }}>
+          <Img src={staticFile('art/solo-spirits.png')} style={{ width: '100%', height: '100%', transform: `scale(${k})`, transformOrigin: '80% 30%' }} />
+        </AbsoluteFill>{shade}
+        <Label title="SKY SPIRITS" sub="nobody in line? the sky plays the empty side" color={C.violet} at={4} />
+        <Sfx name="spawn_tail" at={8} game volume={0.45} />
+      </>, 2)}
+      {cut(last, dur, <>
+        <Clip at={AT.final} zoom={1.15} focus={[0.45, 0.5]} drift={0.08} />{shade}
+        <Label title="FINAL 10" sub="every PERFECT zone doubles" color={C.gold} at={4} />
+        <PhoneIn team="storm" at={AT.final} />
+        <Sfx name="final" at={6} game volume={0.45} />
+      </>, 3)}
     </AbsoluteFill>
   );
+};
+
+const TwoPhones: React.FC<{ at: number }> = ({ at }) => {
+  const a = useSpring(2, { damping: 18, stiffness: 110 });
+  const b = useSpring(10, { damping: 18, stiffness: 110 });
+  return <>
+    <div style={{ position: 'absolute', left: 1020 + (1 - a) * 900, top: 150, transform: `rotate(${(1 - a) * 10 - 4}deg)` }}><Phone at={at} team="tail" width={330} /></div>
+    <div style={{ position: 'absolute', left: 1440 + (1 - b) * 700, top: 190, transform: `rotate(${(1 - b) * 10 + 4}deg)` }}><Phone at={at} team="storm" width={330} /></div>
+  </>;
 };
 
 const PhoneIn: React.FC<{ team: 'tail' | 'storm'; at: number }> = ({ team, at }) => {
@@ -285,7 +311,7 @@ export const Card: React.FC<SceneProps> = ({ s, vo }) => {
       <Pop at={land + 10} style={{ left: 1290, top: 940 }}><Chip text="Your flight card" size={26} color={C.gold} /></Pop>
       <Pop at={board} style={{ left: 200, top: 520 }}>
         <div style={{ ...glass, padding: 16, borderColor: `${C.cyan}55` }}>
-          <Crop src="phone/dashboard-full.png" region={[1109, 653, 460, 404]} width={560} style={{ position: 'relative', borderRadius: 18 }} />
+          <Crop src="phone/dashboard-full.png" region={[1109, 1316, 460, 440]} width={560} style={{ position: 'relative', borderRadius: 18 }} />
         </div>
       </Pop>
       <Sfx name="whoosh" at={land - 12} volume={0.45} />
@@ -303,17 +329,17 @@ export const Events: React.FC<SceneProps> = ({ s, vo }) => {
   const b = (w: string) => beat(s, vo, w);
   const kpi = b('flights'), chart = b('engagement'), staff = b('staff'), pin = b('pin');
   const S = 1500 / 1320; // source px -> screen px
-  const scroll = interpolate(f, [staff - 6, staff + 26], [70, 640], { ...clamp, easing: (t: number) => t * t * (3 - 2 * t) });
+  const scroll = interpolate(f, [staff - 6, staff + 26], [100, 1300], { ...clamp, easing: (t: number) => t * t * (3 - 2 * t) });
   const box = (x: number, y: number, w: number, h: number) => ({ x: (x - 300) * S, y: (y - scroll) * S, w: w * S, h: h * S });
   return (
     <AbsoluteFill>
       <Sky tone={0.4} rush={0.5} />
       <Browser width={1500} height={880} url="updraft relay  /dashboard" style={{ left: 210, top: 100 }}>
         <Img src={staticFile('phone/dashboard-full.png')} style={{ position: 'absolute', left: -300 * S, top: -scroll * S, width: 1920 * S }} />
-        <Sequence from={kpi} durationInFrames={chart - kpi} layout="none"><Focus {...box(349, 135, 1220, 138)} at={0} label="LIVE KPIs" /></Sequence>
-        <Sequence from={chart} durationInFrames={staff - chart} layout="none"><Focus {...box(349, 297, 738, 333)} at={0} label="FLIGHTS PER HOUR" color={C.cyan} /></Sequence>
-        <Sequence from={staff + 28} durationInFrames={pin - staff - 28} layout="none"><Focus {...box(349, 1080, 1220, 270)} at={0} label="BOOTH CONTROLS" color={C.gold} /></Sequence>
-        <Sequence from={pin} layout="none"><Focus {...box(571, 1157, 196, 39)} at={0} label="STAFF PIN" color={C.pink} /></Sequence>
+        <Sequence from={kpi} durationInFrames={chart - kpi} layout="none"><Focus {...box(349, 135, 1220, 158)} at={0} label="LIVE KPIs" /></Sequence>
+        <Sequence from={chart} durationInFrames={staff - chart} layout="none"><Focus {...box(349, 314, 1220, 360)} at={0} label="ONE-DAY REPORT" color={C.cyan} /></Sequence>
+        <Sequence from={staff + 28} durationInFrames={pin - staff - 28} layout="none"><Focus {...box(349, 1776, 1220, 272)} at={0} label="BOOTH CONTROLS" color={C.gold} /></Sequence>
+        <Sequence from={pin} layout="none"><Focus {...box(584, 1852, 204, 42)} at={0} label="STAFF PIN" color={C.pink} /></Sequence>
       </Browser>
       {[kpi, chart, staff + 28, pin].map((a, i) => <Sfx key={i} name="pop" at={a} volume={0.45} />)}
       <Sfx name="whoosh" at={staff - 6} volume={0.35} />
