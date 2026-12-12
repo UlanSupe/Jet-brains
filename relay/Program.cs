@@ -60,11 +60,14 @@ string PublicBase(HttpContext ctx) =>
     (Environment.GetEnvironmentVariable("PUBLIC_URL") ?? $"http://{LanIp()}:{ctx.Connection.LocalPort}").TrimEnd('/');
 
 string JoinUrl(HttpContext ctx, string room) => $"{PublicBase(ctx)}/?room={Uri.EscapeDataString(room)}";
-string CardUrl(HttpContext ctx, string id) => $"{PublicBase(ctx)}/card/{Uri.EscapeDataString(id)}";
+// The card link carries the flight itself (base64url JSON after #): a booth relay's LAN address is gone once the fan
+// leaves the booth Wi-Fi, and a hosted relay forgets its runs on restart, but the card page can still draw from the link.
+string CardUrl(HttpContext ctx, string id) => $"{PublicBase(ctx)}/card/{Uri.EscapeDataString(id)}{CardFragment(runs.Get(id))}";
 
 // ponytail: two screens opened seconds apart race for /join; the QR and the link under it are always exact.
 app.MapGet("/join", () => Results.Redirect($"/?room={Uri.EscapeDataString(newestGameRoom ?? "BOOTH")}"));
 app.MapGet("/join-url", (HttpContext ctx, string room) => Results.Text(JoinUrl(ctx, room)));
+app.MapGet("/card-url", (HttpContext ctx, string id) => Results.Text(CardUrl(ctx, id)));
 
 // QR for the join page (?room=) or for a finished run's flight card (?card=).
 app.MapGet("/qr", (HttpContext ctx, string? room, string? card) =>
@@ -89,6 +92,7 @@ app.MapPost("/api/run", async (HttpContext ctx) =>
     for (var i = 0; i < 30 && r.Flight.InFlight; i++) await Task.Delay(100);
     if (!PlausibleRun(run) || !r.Flight.Claim(run)) return Results.UnprocessableEntity();
     run["name"] = Clean(run["name"]?.GetValue<string>(), 12);
+    if (!Names.Ok(run["name"]!.GetValue<string>())) run["name"] = "???";
     run["room"] = room;
     run.Remove("token");   // stored runs are public
     return Results.Json(new { id = runs.Add(run) });
@@ -125,6 +129,8 @@ app.MapGet("/api/top", (string? room, string? day) =>
 app.MapGet("/card/{id}", () => Results.File(Path.Combine(app.Environment.WebRootPath, "card.html"), "text/html"));
 app.MapGet("/dashboard", () => Results.File(Path.Combine(app.Environment.WebRootPath, "dashboard.html"), "text/html"));
 // Judge mode: the booth screen (autopilot, sky spirits), one phone and that room's dashboard on one page.
+// Second monitor facing the line: join QR, today's best flyers and winds, the last flight.
+app.MapGet("/stage", () => Results.File(Path.Combine(app.Environment.WebRootPath, "stage.html"), "text/html"));
 app.MapGet("/judge", () => Results.File(Path.Combine(app.Environment.WebRootPath, "judge.html"), "text/html"));
 
 // Booth metrics for the events team: how many runs, how many phones, peak crowd.
@@ -216,6 +222,7 @@ async Task RunPhone(Room room, Conn ws, int id)
             case "join":
                 p.Name = Clean(n!["name"]?.GetValue<string>(), 12);
                 if (p.Name.Length == 0) p.Name = $"Wind{id}";
+                if (!Names.Ok(p.Name)) p.Name = $"Wind {id}";   // names go up on the booth's big screen
                 p.Team = n["team"]?.GetValue<string>() == "storm" ? "storm" : "tail";
                 p.Joined = true;
                 await SendGame(room, Stamp("join", p));
@@ -296,6 +303,19 @@ static bool PlausibleRun(JsonObject run)
 }
 
 // Letters, digits, space, - and _ only: names are shown on the booth screen.
+// What a flight card needs, short enough for a scannable QR: the path is cut to 20 points.
+static string CardFragment(JsonObject? run)
+{
+    if (run == null) return "";
+    var card = new JsonObject();
+    foreach (var k in new[] { "name", "score", "meters", "layer", "summit", "day", "sky", "style", "rank", "crowd", "verdict", "mvp", "top", "par" })
+        if (run[k] is { } v) card[k] = v.DeepClone();
+    if (run["badges"] is JsonArray b) card["badges"] = new JsonArray(b.Take(4).Select(x => x?.DeepClone()).ToArray());
+    if (run["path"] is JsonArray p && p.Count > 1)
+        card["path"] = new JsonArray(Enumerable.Range(0, 20).Select(i => p[(int)Math.Round(i * (p.Count - 1) / 19.0)]?.DeepClone()).ToArray());
+    return "#" + System.Buffers.Text.Base64Url.EncodeToString(Encoding.UTF8.GetBytes(card.ToJsonString()));
+}
+
 static string Clean(string? s, int max) =>
     new string((s ?? "").Where(c => char.IsLetterOrDigit(c) || c is ' ' or '-' or '_').Take(max).ToArray()).Trim();
 
@@ -694,6 +714,25 @@ public static class BoardDay
 
     public static string For(DateTimeOffset utcNow, string? timeZoneId) =>
         TimeZoneInfo.ConvertTime(utcNow, Resolve(timeZoneId)).ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+}
+
+// Nicknames and callsigns show on the booth's big screen in front of a crowd.
+// ponytail: a word list after leetspeak folding; spaced-out letters or look-alike characters still slip through.
+static class Names
+{
+    static readonly string[] Anywhere = ["fuck", "shit", "cunt", "nigg", "bitch", "whore", "slut", "nazi", "hitler", "penis",
+        "pussy", "porn", "twat", "wank", "retard", "faggot", "хуй", "хуе", "пизд", "ебат", "ебан", "бля", "шлюх", "сука", "пидор", "пидр"];
+    static readonly string[] Whole = ["ass", "fuk", "fuc", "fck", "sex", "kkk", "nig", "fag", "cum", "dik", "tit", "xxx", "naz", "sht",
+        "pns", "vag", "cok", "dick", "cock", "rape", "anal", "hoe"];
+
+    public static bool Ok(string name)
+    {
+        var f = new string(name.ToLowerInvariant().Select(c => c switch
+        {
+            '0' => 'o', '1' or '!' => 'i', '3' => 'e', '4' or '@' => 'a', '5' or '$' => 's', '7' => 't', _ => c
+        }).Where(char.IsLetter).ToArray());
+        return !Whole.Contains(f) && !Anywhere.Any(f.Contains);
+    }
 }
 
 public partial class Program { }

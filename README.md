@@ -43,6 +43,7 @@ Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?
 | [Booth game](https://updraft-relay.onrender.com/play/) | Open on a laptop or TV in Chrome, Edge or Firefox. |
 | [Phone page](https://updraft-relay.onrender.com/join) | Scan the QR the booth game shows, or open this link: it joins the game screen opened last. Each screen has its own four-letter room. No app, no login. |
 | [Booth dashboard](https://updraft-relay.onrender.com/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |
+| [Stage screen](https://updraft-relay.onrender.com/stage) | A second monitor for the line: join QR, today's top flyers and winds. |
 
 Opening the bare link on a computer starts the game; phones land on the join page. The free host sleeps after 15 idle minutes: the first visit can take about a minute, and boards reset on restart.
 
@@ -91,7 +92,12 @@ signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as p
 - **Phones keep their seat** — a phone that drops off the venue Wi-Fi comes back as the same player, with its
   team and points (a random key kept in the browser; the newest connection with that key wins).
 - **Flight card** — every run gets a shareable 1080×1350 card (altitude curve vs. the win line, rank, crowd verdict),
-  downloadable or shared from the phone. Served by the relay itself: no cloud bucket needed.
+  downloadable or shared from the phone. Served by the relay itself: no cloud bucket needed. The card link carries the
+  flight inside it, so the card still opens after the fan leaves the booth Wi-Fi, and *Share* hands out a public link.
+- **Clean names on the big screen** — nicknames and callsigns pass a word filter in the relay (leetspeak folded,
+  English and Russian); a blocked nickname becomes `Wind 7`, a blocked callsign `???`. Real names like *Cassie* pass.
+- **Stage screen** (`/stage?room=BOOTH`) — for a second monitor facing the line: a big join QR, today's top flyers and
+  top winds, phones in the sky right now and the last flight. Nothing to click; it refreshes every 5 s.
 - **Daily boards** — Top Flyers *and* Top Winds (the crowd scores too), rotating on the attract screen.
 - **Ghosts** — race today's best run; staff press **F1** to record a Cloud9 pro's run as the PRO ghost.
 - **FINAL 10** — in the last 10 seconds every phone's PERFECT zone doubles: the same game, louder.

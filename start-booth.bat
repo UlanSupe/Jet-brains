@@ -36,6 +36,7 @@ rem 3. The events team's dashboard for this screen.
 start "" "%RELAY%/dashboard?room=%ROOM%"
 echo.
 echo   UPDRAFT booth is up: room %ROOM%. Phones scan the QR on the game screen.
+echo   Second monitor for the line: %RELAY%/stage?room=%ROOM%
 echo   Staff PIN: in the relay window. Stop the booth: close the relay window.
 echo   First start: if Windows asks, allow dotnet on PRIVATE networks so phones can reach port 5080.
 exit /b 0

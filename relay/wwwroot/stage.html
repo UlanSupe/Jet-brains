@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UPDRAFT · stage</title>
+<link rel="stylesheet" href="/style.css?v=4">
+<style>
+  /* A second monitor facing the line: readable from across the booth, nothing to click. */
+  html, body { height:100%; overflow:hidden; cursor:none; }
+  main { height:100vh; box-sizing:border-box; padding:3vh 3vw; display:grid; grid-template-columns:auto 1fr 1fr; grid-template-rows:auto 1fr auto; gap:2.4vh 3vw; }
+  header { grid-column:1 / -1; display:flex; align-items:baseline; justify-content:space-between; gap:2vw; }
+  header .wordmark { font-size:6vh; } header .wordmark::after { margin-left:0; width:100%; }
+  header .tag { font-size:2.6vh; color:var(--dim); font-weight:700; letter-spacing:.18em; text-transform:uppercase; }
+  .join { display:grid; justify-items:center; align-content:center; gap:2vh; text-align:center; }
+  .join img { width:38vh; height:38vh; border-radius:2vh; background:#fff; padding:1.4vh; image-rendering:pixelated; }
+  .join h2 { margin:0; font-size:4.2vh; letter-spacing:.08em; }
+  .join p { margin:0; font-size:2.2vh; color:var(--dim); font-weight:600; max-width:44vh; }
+  .join .url { font-size:2vh; color:var(--gold); letter-spacing:.04em; word-break:break-all; }
+  .panel { display:grid; grid-template-rows:auto 1fr; gap:1.6vh; padding:2.6vh 2vw; border-radius:2.4vh; min-height:0; }
+  .panel h3 { margin:0; font-size:2.6vh; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; }
+  ol { margin:0; padding:0; list-style:none; display:grid; gap:1.3vh; align-content:start; counter-reset:n; }
+  li { display:grid; grid-template-columns:5vh 1fr auto; align-items:baseline; gap:1.2vw; font-size:3.6vh; font-weight:800; counter-increment:n; }
+  li::before { content:counter(n); color:var(--dim); font-size:2.8vh; }
+  li:first-child { color:var(--gold); font-size:4.6vh; }
+  li span:last-child { font-variant-numeric:tabular-nums; }
+  li small { display:block; font-size:2vh; color:var(--dim); font-weight:600; }
+  .tail { color:#5ee1ff; } .storm { color:#c77dff; }
+  .empty { color:var(--dim); font-size:2.6vh; font-weight:600; }
+  footer { grid-column:1 / -1; display:flex; justify-content:space-between; gap:3vw; font-size:2.6vh; font-weight:700; color:var(--dim); }
+  footer b { color:var(--ink); }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="wordmark">UPDRAFT</div>
+    <div class="tag">The queue is the weather</div>
+  </header>
+  <section class="join glass">
+    <h2>BE THE WIND</h2>
+    <img id="qr" alt="QR code to join from your phone">
+    <p>Scan, pick Tailwind or Storm, and play the flyer's sky from the line.</p>
+    <div class="url" id="url"></div>
+  </section>
+  <section class="panel glass"><h3>Today's top flyers</h3><ol id="flyers"></ol></section>
+  <section class="panel glass"><h3>Today's top winds</h3><ol id="winds"></ol></section>
+  <footer><span id="live"></span><span id="last"></span></footer>
+</main>
+<script>
+const room = (new URLSearchParams(location.search).get('room') || 'BOOTH').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'BOOTH';
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const num = n => (n || 0).toLocaleString('en');
+$('qr').src = '/qr?room=' + room;
+fetch('/join-url?room=' + room).then(r => r.text()).then(u => $('url').textContent = u).catch(() => {});
+
+async function refresh() {
+  try {
+    const [top, stats, last] = await Promise.all([
+      fetch(`/api/top?room=${room}&day=${today()}`).then(r => r.json()),
+      fetch('/stats').then(r => r.json()),
+      fetch(`/api/runs?room=${room}&limit=1`).then(r => r.json())]);
+    $('flyers').innerHTML = top.flyers.slice(0, 6).map(f =>
+      `<li><span>${esc(f.name)}<small>layer ${f.layer} · ${num(f.meters)} m</small></span><span>${num(f.score)}</span></li>`).join('')
+      || '<li class="empty">No flights yet. Be the first legend of the day.</li>';
+    $('winds').innerHTML = top.winds.slice(0, 6).map(w =>
+      `<li><span class="${w.team === 'storm' ? 'storm' : 'tail'}">${esc(w.name)}<small>${w.team === 'storm' ? 'Storm' : 'Tailwind'}</small></span><span>${num(w.total)}</span></li>`).join('')
+      || '<li class="empty">No winds yet. Scan the code and be the first.</li>';
+    const s = stats.find(x => x.room === room);
+    $('live').innerHTML = s
+      ? `<b>${s.phonesNow}</b> phone${s.phonesNow === 1 ? '' : 's'} in the sky now · <b>${top.runs}</b> flight${top.runs === 1 ? '' : 's'} today`
+      : `<b>${top.runs}</b> flight${top.runs === 1 ? '' : 's'} today`;
+    const r = last[0];
+    $('last').innerHTML = r ? `Last flight: <b>${esc(r.name)}</b> · ${r.summit ? 'SUMMIT' : num(r.meters) + ' m'} · ${r.verdict === 'storm' ? '<span class="storm">Storm</span>' : '<span class="tail">Tailwind</span>'} won the sky${r.mvp ? ' · MVP ' + esc(r.mvp) : ''}` : '';
+  } catch { /* relay restarting: keep the last board on screen and try again */ }
+}
+refresh(); setInterval(refresh, 5000);
+</script>
+</body>
+</html>

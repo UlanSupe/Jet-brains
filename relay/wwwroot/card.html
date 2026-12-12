@@ -34,7 +34,23 @@ const LAYERS = ['MISTFIELD','DRIZZLE DECK','CUMULUS REACH','GALE SHELF','THUNDER
 const SKY = ['#9fc4e8','#7fa8d8','#5e87c9','#4a68b5','#3b4a94','#2f3577','#2a2360','#1a1640','#0d0b24'];
 const FONT = '"Segoe UI Black","Segoe UI",-apple-system,system-ui,sans-serif';
 
-fetch('/api/run/' + encodeURIComponent(id)).then(r => r.ok ? r.json() : Promise.reject()).then(draw).catch(() => $('err').textContent = 'This flight card could not be found.');
+// The link carries the flight (base64url JSON after #), so the card draws with no booth relay behind it: a booth's
+// LAN address is gone once the fan leaves its Wi-Fi. Old links without it ask the relay.
+const PUBLIC = 'https://updraft-relay.onrender.com';
+const b64url = { enc: s => btoa(String.fromCharCode(...new TextEncoder().encode(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''),
+  dec: s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0))) };
+function fromLink() {
+  try {
+    const r = JSON.parse(b64url.dec(location.hash.slice(1))), n = v => Math.max(0, Math.min(1e7, Number(v) || 0)), s = (v, k) => String(v ?? '').slice(0, k);
+    return { name: s(r.name, 12), score: n(r.score), meters: n(r.meters), layer: n(r.layer), summit: !!r.summit, day: s(r.day, 10), sky: s(r.sky, 20),
+      style: n(r.style), rank: n(r.rank) || '', crowd: n(r.crowd), verdict: r.verdict === 'storm' ? 'storm' : 'tail', mvp: s(r.mvp, 12),
+      top: n(r.top) || 5400, par: n(r.par) || 2700, badges: (Array.isArray(r.badges) ? r.badges : []).slice(0, 4).map(b => s(b, 24)),
+      path: (Array.isArray(r.path) ? r.path : []).slice(0, 60).map(n) };
+  } catch { return null; }
+}
+const linked = location.hash.length > 1 && fromLink();
+if (linked) draw(linked);
+else fetch('/api/run/' + encodeURIComponent(id)).then(r => r.ok ? r.json() : Promise.reject()).then(draw).catch(() => $('err').textContent = 'This flight card could not be found.');
 function $(x) { return document.getElementById(x); }
 
 function draw(run) {
@@ -102,14 +118,17 @@ function draw(run) {
   g.fillStyle = '#9aa6d6'; g.font = `600 22px ${FONT}`; g.fillText('Flown live at the booth — the queue was the weather.', W / 2, 1262);
 
   const url = c.toDataURL('image/png');
+  // A link that opens anywhere: the public card page, with this flight inside it.
+  const shareUrl = `${PUBLIC}/card/flight#${location.hash.length > 1 ? location.hash.slice(1) : b64url.enc(JSON.stringify({ ...run, winds: undefined, id: undefined,
+    path: (run.path || []).filter((_, i, a) => i % Math.ceil(a.length / 20) === 0) }))}`;
   $('card').src = url; $('card').hidden = false; $('err').hidden = true; $('actions').hidden = false;
   $('save').onclick = () => { const a = document.createElement('a'); a.href = url; a.download = `updraft-${run.name || 'flight'}.png`; a.click(); };
   $('share').onclick = async () => {
     const blob = await (await fetch(url)).blob();
     const file = new File([blob], 'updraft.png', { type: 'image/png' });
     if (navigator.canShare?.({ files: [file] })) navigator.share({ files: [file], title: 'My UPDRAFT flight' });
-    else if (navigator.share) navigator.share({ url: location.href, title: 'My UPDRAFT flight' });
-    else { navigator.clipboard?.writeText(location.href); $('share').textContent = 'Link copied'; }
+    else if (navigator.share) navigator.share({ url: shareUrl, title: 'My UPDRAFT flight' });
+    else { navigator.clipboard?.writeText(shareUrl); $('share').textContent = 'Link copied'; }
   };
 }
 

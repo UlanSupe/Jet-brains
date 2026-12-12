@@ -284,6 +284,71 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
         Assert.DoesNotContain(RelayFactory.AdminPin, _factory.StartupOutput);
     }
 
+    [Theory]
+    [InlineData("FuckYou", false)]
+    [InlineData("5h1t", false)]      // leetspeak is folded first
+    [InlineData("сука", false)]
+    [InlineData("Cassie", true)]     // no Scunthorpe-style false alarms on real names
+    [InlineData("Dickson", true)]
+    [InlineData("Juno", true)]
+    public async Task Offensive_nicknames_never_reach_the_big_screen(string name, bool kept)
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        using var phone = await ConnectPhoneAsync(room);
+        using (await ReceiveJsonAsync(phone)) { }   // welcome
+
+        await SendJsonAsync(phone, new { t = "join", name, team = "tail" });
+        using var joined = await ReceiveJsonAsync(game);
+        var id = joined.RootElement.GetProperty("id").GetInt32();
+        Assert.Equal(kept ? name : $"Wind {id}", joined.RootElement.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task An_offensive_callsign_is_not_stored_on_the_board_or_card()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        await FlyAsync(game, room, 300);
+        using var posted = await PostRunAsync(new { room, name = "ASS", day = "2030-01-01", score = 300, meters = 300, layer = 1 });
+        using var body = await JsonDocument.ParseAsync(await posted.Content.ReadAsStreamAsync());
+        using var stored = await JsonDocument.ParseAsync(await _client.GetStreamAsync($"/api/run/{body.RootElement.GetProperty("id").GetString()}"));
+        Assert.Equal("???", stored.RootElement.GetProperty("name").GetString());
+    }
+
+    [Fact]
+    public async Task Flight_card_link_carries_the_flight_so_it_opens_without_the_booth()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        await FlyAsync(game, room, 900);
+        var path = Enumerable.Range(0, 450).Select(i => i * 2).ToArray();
+        using var posted = await PostRunAsync(new { room, name = "Ace", day = "2030-01-01", score = 1100, meters = 900, layer = 2, path, badges = new[] { "CLOSE CALL" } });
+        using var body = await JsonDocument.ParseAsync(await posted.Content.ReadAsStreamAsync());
+        var id = body.RootElement.GetProperty("id").GetString();
+
+        var url = await _client.GetStringAsync($"/card-url?id={id}");
+        Assert.Contains($"/card/{id}#", url);
+        var fragment = url[(url.IndexOf('#') + 1)..];
+        using var card = JsonDocument.Parse(System.Buffers.Text.Base64Url.DecodeFromChars(fragment));
+        Assert.Equal("Ace", card.RootElement.GetProperty("name").GetString());
+        Assert.Equal(900, card.RootElement.GetProperty("meters").GetInt32());
+        Assert.Equal("CLOSE CALL", card.RootElement.GetProperty("badges")[0].GetString());
+        Assert.InRange(card.RootElement.GetProperty("path").GetArrayLength(), 2, 24);   // short enough for a scannable QR
+        Assert.True(url.Length < 700);
+    }
+
+    [Fact]
+    public async Task Stage_route_serves_the_second_monitor_page()
+    {
+        using var response = await _client.GetAsync("/stage?room=ABCD");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("/api/top?room=", html);
+        Assert.Contains("/qr?room=", html);
+    }
+
     [Fact]
     public async Task Runs_require_a_live_game_socket_and_are_stored_when_accepted()
     {
