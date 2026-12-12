@@ -194,15 +194,42 @@ free demo tier: Render's free service sleeps after 15 idle minutes (the first re
 
 ## Run it (booth PC)
 
+The Render link is the **online demo**, for trying UPDRAFT from anywhere. A real booth runs everything on the booth
+PC: relay, game and dashboard on one machine, phones on the booth's own Wi-Fi router or a phone hotspot. No cloud, no
+internet, no sleeping server, 1–4 ms from phone to screen.
+
+**One click:** `start-booth.bat` (Windows) or `./start-booth.sh` (macOS/Linux; it opens the browser build). It starts
+the relay in its own window (that window shows the staff PIN; close it to stop the booth), waits until the relay
+answers, opens the booth screen in room `BOOTH` and the dashboard for that room. Needs the .NET 10 SDK. With no game
+build in the folder it downloads the release once; after that it needs no internet. Arguments go to the game
+(`start-booth.bat -democrowd`); `set ROOM=HALL2` before it starts a second screen on the same relay. Because the room
+is fixed, a printed QR or join link stays valid all day, across restarts.
+
+By hand:
 ```
 cd relay && dotnet run                     # relay + phone page on http://0.0.0.0:5080
 Updraft/Builds/Windows/UPDRAFT.exe         # or press Play in Unity on Scenes/Main
 ```
 
-Phones on the same Wi-Fi scan the QR on the attract screen (allow port 5080 through the Windows firewall once).
-No venue Wi-Fi? Any Wi-Fi router or phone hotspot will do: the PC and the phones only need to share one network,
-nothing goes to the internet. If the relay can't be reached the game still plays, with sky spirits as the crowd, and a callsign screen left
-alone for 30 seconds returns to attract for the next fan.
+Phones on the same Wi-Fi scan the QR on the attract screen (allow port 5080 through the Windows firewall once, on
+private networks). If the relay can't be reached the game still plays, with sky spirits as the crowd, and a callsign
+screen left alone for 30 seconds returns to attract for the next fan.
+
+**A restart mid-shift.** The game and every phone reconnect on their own (within a few seconds) and a
+phone rejoins with its name and side; nobody has to rescan. Tested by killing the relay 15 s into a flight with a
+phone playing: both came back, the phone's next drops landed and scored, and the next flight was stored as usual. The
+one thing lost is the score of the flight that was in the air: the relay only accepts a score with the one-time token
+it issued at that flight's take-off, and a restarted relay has never seen it.
+
+| What | Where it lives | Relay restart | *Reset the day* (dashboard) |
+|---|---|---|---|
+| Every scored flight (score, path, crowd, winds, card) | `relay/data/runs.jsonl` on the booth PC | kept | kept |
+| Report flights, top flyers, flight cards, `/api/runs` | read from `runs.jsonl` | kept | kept |
+| Phones joined, peak crowd, drops, CALL IT counters | relay memory | reset (the report says so) | kept |
+| Today's board, best ghost, PRO ghost | game's `updraft-board.json` (`%USERPROFILE%\AppData\LocalLow\Updraft\UPDRAFT`) | kept | cleared |
+| Today's top winds on the attract screen | game memory | kept | cleared |
+| A phone's name and side | phone's `localStorage` | kept (the phone rejoins by itself) | kept |
+
 Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot plays: soak test / demo loop) ·
 `-democrowd` (sky spirits play both sides every flight) · `-shots <dir>` (saves stills) · `-record <dir> -recordSeconds N` (one JPG per frame at 30 fps, plus each frame's
 flight time in `clock.txt`). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.

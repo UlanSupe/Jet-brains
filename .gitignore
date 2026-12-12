@@ -29,3 +29,4 @@ relay/data/
 
 # WebGL build output (rebuild with Updraft > Build WebGL)
 relay/wwwroot/play/
+booth-game/

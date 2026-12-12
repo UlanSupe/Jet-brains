@@ -1,0 +1,50 @@
+@echo off
+rem UPDRAFT booth mode: relay + booth screen + dashboard on this PC. Phones join over the booth's own Wi-Fi router
+rem or a phone hotspot; nothing goes to the internet. Only the very first start may download the game (if this
+rem folder has no build); after that it runs offline.
+rem   start-booth.bat               the booth, room BOOTH (the printed QR / join link stays valid across restarts)
+rem   start-booth.bat -autopilot    extra arguments go to the game (-autopilot, -democrowd, ...)
+rem   set ROOM=HALL2 ^& start-booth.bat   a second booth screen on the same relay
+setlocal
+cd /d "%~dp0"
+if not defined ROOM set ROOM=BOOTH
+set RELAY=http://localhost:5080
+
+where dotnet >nul 2>nul || (echo The relay needs the .NET 10 SDK: https://dotnet.microsoft.com/download & pause & exit /b 1)
+
+rem 1. Relay, in its own window (it prints the staff PIN). Already running? Reuse it.
+curl -fs -o nul %RELAY%/stats && goto relay_up
+start "UPDRAFT relay - close this window to stop the booth" cmd /k "cd /d relay && dotnet run -c Release --urls http://0.0.0.0:5080"
+echo Starting the relay (the first start also builds it, up to a minute)...
+for /l %%i in (1,1,180) do (
+  curl -fs -o nul %RELAY%/stats && goto relay_up
+  ping -n 2 127.0.0.1 >nul
+)
+echo The relay did not start: see its window.
+pause
+exit /b 1
+:relay_up
+
+rem 2. The booth screen: this repo's build, else the release unpacked into booth-game\, else the browser build.
+set GAME=
+if exist "Updraft\Builds\Windows\UPDRAFT.exe" set "GAME=Updraft\Builds\Windows\UPDRAFT.exe"
+if not defined GAME if exist "booth-game\UPDRAFT.exe" set "GAME=booth-game\UPDRAFT.exe"
+if not defined GAME call :download
+if defined GAME (start "" "%GAME%" -relay %RELAY% -room %ROOM% %*) else (start "" "%RELAY%/play/?room=%ROOM%")
+
+rem 3. The events team's dashboard for this screen.
+start "" "%RELAY%/dashboard?room=%ROOM%"
+echo.
+echo   UPDRAFT booth is up: room %ROOM%. Phones scan the QR on the game screen.
+echo   Staff PIN: in the relay window. Stop the booth: close the relay window.
+echo   First start: if Windows asks, allow dotnet on PRIVATE networks so phones can reach port 5080.
+exit /b 0
+
+:download
+set /p URL=<relay\webgl-release-url.txt
+set "URL=%URL:updraft-webgl.zip=UPDRAFT-windows.zip%"
+echo No game build in this folder: downloading it once from %URL%
+curl -fL --retry 2 -o "%TEMP%\updraft-windows.zip" "%URL%" || (echo No internet and no game build: opening the browser build instead. & exit /b 0)
+if not exist booth-game mkdir booth-game
+tar -xf "%TEMP%\updraft-windows.zip" -C booth-game && set "GAME=booth-game\UPDRAFT.exe"
+exit /b 0
