@@ -184,7 +184,7 @@ let last = Date.now();
 // The game stamps runs with the booth PC's local date; this browser sits at the booth too, so ask for its day.
 const today = () => new Date().toLocaleDateString('sv');
 let reportRoomsInitialized = false;
-let reportData = null;
+let reportData = null, reportSig = '';
 $('tableBtn').onclick = () => { const t = $('hourTable'); t.hidden = !t.hidden; $('chart').hidden = !t.hidden; $('tableBtn').textContent = t.hidden ? 'Table' : 'Chart'; };
 
 async function refresh() {
@@ -197,10 +197,13 @@ async function refresh() {
     const reportSel = $('reportRoom'), reportKeep = reportSel.value;
     reportSel.innerHTML = '<option value="">All screens</option>' + [...stats].sort((a, b) => a.room.localeCompare(b.room)).map(s => `<option value="${esc(s.room)}">Screen ${esc(s.room)}</option>`).join('');
     if (!reportRoomsInitialized) {
-      reportSel.value = room ? room.toUpperCase() : '';
       if (room && ![...reportSel.options].some(o => o.value === room.toUpperCase())) reportSel.add(new Option('Screen ' + room.toUpperCase(), room.toUpperCase()));
+      reportSel.value = room ? room.toUpperCase() : '';
       reportRoomsInitialized = true;
-    } else if ([...reportSel.options].some(o => o.value === reportKeep)) reportSel.value = reportKeep;
+    } else {
+      if (reportKeep && ![...reportSel.options].some(o => o.value === reportKeep)) reportSel.add(new Option('Screen ' + reportKeep, reportKeep));
+      reportSel.value = reportKeep;
+    }
     const sum = k => rs.reduce((a, s) => a + s[k], 0);
     const day = recent.filter(r => r.day === today());
     $('kRuns').textContent = top.runs;
@@ -209,6 +212,10 @@ async function refresh() {
     $('kPer').textContent = day.length ? (day.reduce((a, r) => a + (r.crowd || 0), 0) / day.length).toFixed(1) : '0';
     $('kDrops').textContent = sum('drops').toLocaleString('en');
     $('kCalls').textContent = sum('calls').toLocaleString('en');
+    // The report is loaded on demand; reload it when a flight lands or a phone joins so it never shows a stale day.
+    const sig = top.runs + '/' + sum('phonesEver');
+    if (reportData && sig !== reportSig) loadReport();
+    reportSig = sig;
 
     $('flyers').innerHTML = top.flyers.length ? top.flyers.map((f, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(f.name)}</td><td class="num">${f.score.toLocaleString('en')}</td><td class="num"><a href="/card/${esc(f.id)}" target="_blank">open</a></td></tr>`).join('') : '<tr><td colspan="4" class="empty">No flights yet today.</td></tr>';
     $('winds').innerHTML = top.winds.length ? top.winds.map((w, i) => `<tr><td class="rank">${i + 1}</td><td>${esc(w.name)}</td><td><span class="team ${w.team === 'storm' ? 'storm' : 'tail'}">${ICON[w.team === 'storm' ? 'storm' : 'tail']}</span></td><td class="num">${w.total}</td></tr>`).join('') : '<tr><td colspan="4" class="empty">No crowd points yet.</td></tr>';

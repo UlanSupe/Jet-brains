@@ -12,6 +12,10 @@ the player at the booth, and the two sides each have their own look, colours and
 
 ## 60-second judge test
 
+**Fastest: [/judge](https://updraft-relay.onrender.com/judge).** One page, one room: the booth screen flying itself
+with sky spirits on both sides, a phone in the line that you play with the mouse (pick a side and the spirits hand
+it to you), and that room's dashboard, which fills in when the flight lands. To play every part yourself:
+
 1. Open [the booth game](https://updraft-relay.onrender.com/play/) on a computer. The first visit can take up to a
    minute if the free host was asleep.
 2. Scan the QR code on the game screen with a phone. No phone at hand? Open
@@ -35,6 +39,7 @@ Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?
 
 | Open | What to do |
 |---|---|
+| [Judge mode](https://updraft-relay.onrender.com/judge) | Booth screen, one phone and the room's dashboard on one page. Nothing to set up. |
 | [Booth game](https://updraft-relay.onrender.com/play/) | Open on a laptop or TV in Chrome, Edge or Firefox. |
 | [Phone page](https://updraft-relay.onrender.com/join) | Scan the QR the booth game shows, or open this link: it joins the game screen opened last. Each screen has its own four-letter room. No app, no login. |
 | [Booth dashboard](https://updraft-relay.onrender.com/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |

@@ -59,6 +59,9 @@ PERFECT every time, which only changes size and points. Documented as a known li
 
 ## Offline and judge paths
 - Keep-awake workflow already pings the hosted relay during judging.
+- `/judge` (added 2026-12-12): one page, one fresh room: the booth screen on `?autopilot` (sky spirits fill both
+  sides), the phone page in a 390 x 844 frame, and `/dashboard?room=` for that room. Picking a side on that phone
+  takes it from the spirits, so a judge plays against the sky with no setup. No game change, no release needed.
 - Sky spirits (added the same day): at take-off any side with no phones gets two bot phones named "Sky …" that play
   the same mini-game, so the first fan of the day, alone, still meets a crowd. A person joining that side takes it over
   at once; spirits never count as people (boards, crowd counts, CROWD FAVOURITE, MVP over a person).

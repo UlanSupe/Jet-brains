@@ -267,6 +267,18 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
+    public async Task Judge_route_serves_one_page_with_game_phone_and_dashboard_in_one_room()
+    {
+        using var response = await _client.GetAsync("/judge");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("/play/?autopilot&room=", html);
+        Assert.Contains("/?room=", html);
+        Assert.Contains("/dashboard?room=", html);
+    }
+
+    [Fact]
     public void Configured_admin_pin_is_not_written_to_startup_output()
     {
         Assert.DoesNotContain(RelayFactory.AdminPin, _factory.StartupOutput);

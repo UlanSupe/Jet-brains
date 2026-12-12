@@ -51,6 +51,16 @@ client.test("GET /api/runs returns a run list", function () {
 });
 %}
 
+### Judge mode
+GET {{host}}/judge
+
+> {%
+client.test("GET /judge serves the one-page judge mode", function () {
+    client.assert(response.status === 200, "Expected HTTP 200");
+    client.assert(String(response.body).includes("/play/?autopilot&room="), "Expected the booth screen on autopilot");
+});
+%}
+
 ### Booth dashboard
 GET {{host}}/dashboard
 

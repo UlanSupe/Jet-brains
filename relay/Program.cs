@@ -124,6 +124,8 @@ app.MapGet("/api/top", (string? room, string? day) =>
         : Results.Json(runs.Top(room, day)));
 app.MapGet("/card/{id}", () => Results.File(Path.Combine(app.Environment.WebRootPath, "card.html"), "text/html"));
 app.MapGet("/dashboard", () => Results.File(Path.Combine(app.Environment.WebRootPath, "dashboard.html"), "text/html"));
+// Judge mode: the booth screen (autopilot, sky spirits), one phone and that room's dashboard on one page.
+app.MapGet("/judge", () => Results.File(Path.Combine(app.Environment.WebRootPath, "judge.html"), "text/html"));
 
 // Booth metrics for the events team: how many runs, how many phones, peak crowd.
 app.MapGet("/stats", () => Results.Json(rooms.Values.Select(r => new

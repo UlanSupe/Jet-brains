@@ -125,7 +125,11 @@ remote play.
 
 ## Testing instructions
 
-1. Open https://updraft-relay.onrender.com on a computer (Chrome, Edge or Firefox). The free host may take about a
+Fastest: open https://updraft-relay.onrender.com/judge on a computer. One page holds the booth screen (it flies
+itself, sky spirits play both sides of the crowd), a phone in the line that you play with the mouse, and that
+room's dashboard, which fills in when the flight lands. To play every part yourself:
+
+1. Open https://updraft-relay.onrender.com/play/ on a computer (Chrome, Edge or Firefox). The free host may take about a
    minute to wake up on the first visit.
 2. Scan the QR code on the screen with a phone, enter a nickname and pick Tailwind or Storm.
 3. On the computer press Space, type a three-letter callsign and press Space again, pick a wisp colour and press
@@ -136,7 +140,7 @@ remote play.
 
 No phone at hand? Open https://updraft-relay.onrender.com/join in a second browser window: it joins the game screen opened last. The Windows
 build is on the Release page above; run `UPDRAFT.exe -relay https://updraft-relay.onrender.com`. No phone and no
-phone: the game fills any empty side with sky spirits (bot phones named "Sky …");
+crowd: the game fills any empty side with sky spirits (bot phones named "Sky …");
 https://updraft-relay.onrender.com/play/?democrowd keeps them on both sides.
 
 ## YouTube
