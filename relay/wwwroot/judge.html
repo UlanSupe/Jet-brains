@@ -14,6 +14,7 @@
   .actions { display:flex; gap:10px; flex-wrap:wrap; align-items:center; }
   .actions a, .actions button { font:inherit; font-size:14px; font-weight:700; padding:10px 14px; border-radius:12px; cursor:pointer;
     border:1px solid var(--line); background:rgba(255,255,255,.06); color:var(--ink); text-decoration:none; }
+  .actions .wave { background:linear-gradient(90deg, #ffd15a, #ffb347); color:#1a1030; border-color:transparent; font-weight:900; }
   .room { font-size:14px; color:var(--dim); } .room b { color:var(--gold); letter-spacing:.2em; }
   .stage { display:grid; grid-template-columns:1fr auto; gap:18px; align-items:start; }
   .game { width:100%; aspect-ratio:16/9; border:0; border-radius:16px; background:#0b0a26; display:block; }
@@ -31,6 +32,8 @@
     <div><div class="wordmark">UPDRAFT</div><p>Judge mode · the booth screen, one phone in the line and the dashboard, all in one room</p></div>
     <div class="actions">
       <span class="room">room <b id="room"></b></span>
+      <button id="wave" class="wave" title="What booth staff press when Cloud9 takes a round on stage">✦ Cloud9 wave</button>
+      <a id="watch" target="_blank" rel="noopener" title="The stream overlay: what fans watching online see, and how they join">Online view ↗</a>
       <button id="fresh" title="Start over in a new, empty room">New room</button>
       <a href="/play/" target="_blank" rel="noopener" title="Your own booth screen: you fly, the line drops">Fly it yourself ↗</a>
     </div>
@@ -47,6 +50,8 @@
     <li><b>You are the phone on the right:</b> enter a nickname, pick Tailwind or Storm. The spirits leave your side.
       Hold the ring, release when it turns green, flick up into a lane (or click the phone, hold Space, press ← ↑ →).
       Your drop lands on the big screen with your name on it.</li>
+    <li><b>Cloud9 just won a round on stage?</b> Press <b>✦ Cloud9 wave</b>: golden lift for the flyer, a gold flash on
+      every phone and on the <b>online view</b>, the stream overlay that fans at home play from (scan its QR with your own phone).</li>
     <li><b>The dashboard below</b> is this room's: your phone joins at once, the flight, the drops and the report
       (Download report) fill in when the flight lands, about 90 seconds in.</li>
   </ol>
@@ -54,20 +59,29 @@
   <iframe class="dash" id="dash" title="Booth dashboard"></iframe>
 </main>
 <script>
-const letters = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
-const pick = () => Array.from({ length: 4 }, () => letters[Math.floor(Math.random() * letters.length)]).join('');
+const $ = id => document.getElementById(id);
 const asked = new URLSearchParams(location.search).get('room');
-const room = /^[A-Z]{4}$/i.test(asked || '') ? asked.toUpperCase() : pick();
-history.replaceState(null, '', '/judge?room=' + room);
-document.getElementById('room').textContent = room;
-document.getElementById('game').src = '/play/?autopilot&room=' + room;
-document.getElementById('phone').src = '/?room=' + room;
-document.getElementById('dash').src = '/dashboard?room=' + room;
-document.getElementById('fresh').onclick = () => location.href = '/judge';
+// The relay hands out a demo room: there the Cloud9 wave needs no staff PIN.
+(async () => {
+  const room = await fetch('/api/demo-room' + (/^[A-Z]{4}$/i.test(asked || '') ? '?room=' + asked.toUpperCase() : ''), { method: 'POST' })
+    .then(r => r.ok ? r.text() : Promise.reject()).catch(() => 'J' + Math.random().toString(36).slice(2, 5).toUpperCase());
+  history.replaceState(null, '', '/judge?room=' + room);
+  $('room').textContent = room;
+  $('game').src = '/play/?autopilot&room=' + room;
+  $('phone').src = '/?room=' + room;
+  $('dash').src = '/dashboard?room=' + room;
+  $('watch').href = '/overlay?bg=1&room=' + room;
+  $('wave').onclick = async () => {
+    const r = await fetch('/api/wave?room=' + room, { method: 'POST' }).catch(() => null);
+    $('wave').textContent = !r ? 'Relay unreachable' : r.ok ? '✦ Wave sent!' : r.status === 429 ? 'One wave per 30 s' : r.status === 404 ? 'Game still loading' : 'Not sent';
+    setTimeout(() => $('wave').textContent = '✦ Cloud9 wave', 2500);
+  };
+})();
+$('fresh').onclick = () => location.href = '/judge';
 
 // The phone page is laid out for a real phone: render it at 390 x 844 and scale it to the game's height.
 const fit = () => {
-  const h = document.getElementById('game').getBoundingClientRect().height;
+  const h = $('game').getBoundingClientRect().height;
   const s = innerWidth <= 900 ? Math.min(1, (innerWidth - 48) / 390) : Math.max(0.55, Math.min(1, h / 844));
   document.getElementById('phone').style.transform = `scale(${s})`;
   Object.assign(document.getElementById('phoneBox').style, { width: 390 * s + 'px', height: 844 * s + 'px' });

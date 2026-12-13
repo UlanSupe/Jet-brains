@@ -350,6 +350,127 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
+    public async Task Phones_from_the_booth_network_count_at_the_booth_and_the_rest_online()
+    {
+        var room = NewRoom();
+        using var game = await ConnectAsync($"ws://localhost/ws?room={room}&role=game", "203.0.113.7");
+        using var atBooth = await ConnectAsync($"ws://localhost/ws?room={room}", "203.0.113.7");
+        using var remote = await ConnectAsync($"ws://localhost/ws?room={room}", "198.51.100.20");
+        foreach (var (phone, name) in new[] { (atBooth, "Nova"), (remote, "Kite") })
+        {
+            using (await ReceiveJsonAsync(phone)) { }
+            await SendJsonAsync(phone, new { t = "join", name, team = "tail" });
+        }
+        var online = new Dictionary<string, bool>();
+        for (var i = 0; i < 2; i++)
+        {
+            using var j = await ReceiveJsonAsync(game);   // the two joins race: match them by name
+            online[j.RootElement.GetProperty("name").GetString()!] = j.RootElement.GetProperty("online").GetBoolean();
+        }
+        Assert.False(online["Nova"]);
+        Assert.True(online["Kite"]);
+
+        var stats = await WaitForRoomAsync(room, s => s.GetProperty("phonesOnline").GetInt32() == 1);
+        Assert.Equal(1, stats.GetProperty("onlineEver").GetInt32());
+        Assert.Equal(2, stats.GetProperty("phonesNow").GetInt32());
+    }
+
+    [Fact]
+    public async Task A_booth_on_a_private_network_counts_its_wifi_phones_at_the_booth()
+    {
+        var room = NewRoom();
+        using var game = await ConnectAsync($"ws://localhost/ws?room={room}&role=game", "127.0.0.1");
+        using var phone = await ConnectAsync($"ws://localhost/ws?room={room}", "192.168.1.23");
+        using (await ReceiveJsonAsync(phone)) { }
+        await SendJsonAsync(phone, new { t = "join", name = "Gale", team = "storm" });
+        using var joined = await ReceiveJsonAsync(game);
+        Assert.False(joined.RootElement.GetProperty("online").GetBoolean());
+    }
+
+    [Fact]
+    public async Task A_watcher_sees_the_sky_and_every_drop_but_is_not_a_player()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        using var watcher = await ConnectAsync($"ws://localhost/ws?room={room}&role=watch", null);
+        await WaitForRoomAsync(room, s => s.GetProperty("watchers").GetInt32() == 1);
+        using var phone = await ConnectPhoneAsync(room);
+        using (await ReceiveJsonAsync(phone)) { }
+        await SendJsonAsync(phone, new { t = "join", name = "Juno", team = "storm" });
+        await SendJsonAsync(phone, new { t = "drop", lane = 2, perfect = true });
+        using (await ReceiveJsonAsync(game)) { }   // join
+        using (await ReceiveJsonAsync(game)) { }   // drop
+        await SendJsonAsync(game, new { t = "state", phase = "run", alt = 120 });
+
+        var seen = new List<string>();
+        for (var i = 0; i < 3; i++)
+        {
+            using var m = await ReceiveJsonAsync(watcher);
+            seen.Add(m.RootElement.GetProperty("t").GetString()!);
+            if (seen[^1] == "drop") Assert.Equal("Juno", m.RootElement.GetProperty("name").GetString());
+        }
+        Assert.Equal(["join", "drop", "state"], seen);
+
+        await SendJsonAsync(watcher, new { t = "join", name = "Sneaky", team = "tail" });   // watchers can't play
+        Assert.False(await ReceivesWithinAsync(game, TimeSpan.FromMilliseconds(300)));
+        var stats = await WaitForRoomAsync(room, _ => true);
+        Assert.Equal(1, stats.GetProperty("phonesNow").GetInt32());
+    }
+
+    [Fact]
+    public async Task Cloud9_wave_reaches_the_game_every_phone_and_every_watcher()
+    {
+        var room = NewRoom();
+        using var game = await ConnectGameAsync(room);
+        using var phone = await ConnectPhoneAsync(room);
+        using (await ReceiveJsonAsync(phone)) { }
+        using var watcher = await ConnectAsync($"ws://localhost/ws?room={room}&role=watch", null);
+        await WaitForRoomAsync(room, s => s.GetProperty("watchers").GetInt32() == 1);
+
+        using var wave = await _client.PostAsJsonAsync("/api/admin", new { pin = RelayFactory.AdminPin, cmd = "wave", room });
+        Assert.Equal(HttpStatusCode.OK, wave.StatusCode);
+        using (var g = await ReceiveJsonAsync(game)) Assert.Equal("wave", g.RootElement.GetProperty("cmd").GetString());
+        using (var p = await ReceiveJsonAsync(phone)) Assert.Equal("wave", p.RootElement.GetProperty("t").GetString());
+        using (var w = await ReceiveJsonAsync(watcher)) Assert.Equal("wave", w.RootElement.GetProperty("t").GetString());
+    }
+
+    [Fact]
+    public async Task Judges_can_fire_a_cloud9_wave_without_a_pin_only_in_a_demo_room()
+    {
+        var booth = NewRoom();
+        using var boothGame = await ConnectGameAsync(booth);
+        using (var refused = await _client.PostAsync($"/api/wave?room={booth}", null))
+            Assert.Equal(HttpStatusCode.Forbidden, refused.StatusCode);   // a real booth's wave stays behind the staff PIN
+        using (var taken = await _client.PostAsync($"/api/demo-room?room={booth}", null))
+            Assert.Equal(HttpStatusCode.Conflict, taken.StatusCode);      // and a live booth room can't be turned into a demo
+
+        using var made = await _client.PostAsync("/api/demo-room", null);
+        var demo = await made.Content.ReadAsStringAsync();
+        Assert.Matches("^[A-Z]{4}$", demo);
+        using var game = await ConnectGameAsync(demo);
+        using (var ok = await _client.PostAsync($"/api/wave?room={demo}", null)) Assert.Equal(HttpStatusCode.OK, ok.StatusCode);
+        using (var g = await ReceiveJsonAsync(game)) Assert.Equal("wave", g.RootElement.GetProperty("cmd").GetString());
+        using (var again = await _client.PostAsync($"/api/wave?room={demo}", null))
+            Assert.Equal(HttpStatusCode.TooManyRequests, again.StatusCode);   // one wave per 30 s
+    }
+
+    [Fact]
+    public async Task Overlay_route_serves_the_stream_overlay()
+    {
+        using var response = await _client.GetAsync("/overlay?room=ABCD");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("role=watch", html);
+    }
+
+    async Task<WebSocket> ConnectAsync(string url, string? forwardedFor)
+    {
+        var client = _factory.Server.CreateWebSocketClient();
+        if (forwardedFor != null) client.ConfigureRequest = r => r.Headers["X-Forwarded-For"] = forwardedFor;
+        return await client.ConnectAsync(new Uri(url), CancellationToken.None);
+    }
+
+    [Fact]
     public async Task Runs_require_a_live_game_socket_and_are_stored_when_accepted()
     {
         var room = NewRoom();

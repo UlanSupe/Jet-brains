@@ -14,7 +14,9 @@ the player at the booth, and the two sides each have their own look, colours and
 
 **Fastest: [/judge](https://updraft-relay.onrender.com/judge).** One page, one room: the booth screen flying itself
 with sky spirits on both sides, a phone in the line that you play with the mouse (pick a side and the spirits hand
-it to you), and that room's dashboard, which fills in when the flight lands. To play every part yourself:
+it to you), and that room's dashboard, which fills in when the flight lands. Press **✦ Cloud9 wave** to see what booth
+staff press when Cloud9 takes a round on stage, and open **Online view** to see what fans at home see (scan its QR with
+your own phone to play the same flight from anywhere). To play every part yourself:
 
 1. Open [the booth game](https://updraft-relay.onrender.com/play/) on a computer. The first visit can take up to a
    minute if the free host was asleep.
@@ -43,6 +45,7 @@ Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?
 | [Booth game](https://updraft-relay.onrender.com/play/) | Open on a laptop or TV in Chrome, Edge or Firefox. |
 | [Phone page](https://updraft-relay.onrender.com/join) | Scan the QR the booth game shows, or open this link: it joins the game screen opened last. Each screen has its own four-letter room. No app, no login. |
 | [Booth dashboard](https://updraft-relay.onrender.com/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |
+| [Online view](https://updraft-relay.onrender.com/overlay?bg=1) | The stream overlay as a live view of a booth: sky, feed and join QR. Room `BOOTH` unless `&room=`. |
 | [Stage screen](https://updraft-relay.onrender.com/stage) | A second monitor for the line: join QR, today's top flyers and winds. |
 
 Opening the bare link on a computer starts the game; phones land on the join page. The free host sleeps after 15 idle minutes: the first visit can take about a minute, and boards reset on restart.
@@ -98,6 +101,16 @@ signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as p
   English and Russian); a blocked nickname becomes `Wind 7`, a blocked callsign `???`. Real names like *Cassie* pass.
 - **Stage screen** (`/stage?room=BOOTH`) — for a second monitor facing the line: a big join QR, today's top flyers and
   top winds, phones in the sky right now and the last flight. Nothing to click; it refreshes every 5 s.
+- **The sky beyond the booth** — with `ONLINE` (see *Run it*) the booth plays on the public relay, so anyone watching
+  a Cloud9 stream, or at home, scans the same QR and plays the same flight as the line, from their phone's live map
+  of the sky. The relay tells the two apart (a phone on the booth screen's network is *at the booth*, any other is
+  *online*), and the dashboard and the day's report count both: reach beyond the 15 people in line, in numbers.
+- **Stream overlay** (`/overlay?room=…`) — an OBS browser source (1920×1080, transparent): the join QR, the live sky
+  around the flyer, each side's pull over the last 20 s, a feed of who threw what (at the booth or online) and how
+  many play online. Add `&bg=1` and it's a live view of the booth for anyone, in any browser.
+- **✦ Cloud9 wave** — a staff button on the dashboard for when Cloud9 takes a round on stage: a column of golden lift
+  for the flyer, a gold flash and buzz on every phone, and the banner on every overlay, at the same moment. Judge mode
+  has it without the PIN (only in its own demo rooms, once per 30 s).
 - **Daily boards** — Top Flyers *and* Top Winds (the crowd scores too), rotating on the attract screen.
 - **Ghosts** — race today's best run; staff press **F1** to record a Cloud9 pro's run as the PRO ghost.
 - **FINAL 10** — in the last 10 seconds every phone's PERFECT zone doubles: the same game, louder.
@@ -211,6 +224,11 @@ build in the folder it downloads the release once; after that it needs no intern
 (`start-booth.bat -democrowd`); `set ROOM=HALL2` before it starts a second screen on the same relay. Because the room
 is fixed, a printed QR or join link stays valid all day, across restarts.
 
+**Online sky:** `set ONLINE=1` before `start-booth.bat` plays the booth on the public relay instead (wakes it first),
+in a room of its own (`C9` + digits, so no other screen can take it over), and opens the stream overlay. Fans on the
+stream or at home join with that room's link; the line at the booth scans the QR as usual. It needs internet and runs
+at the public host's latency instead of 1–4 ms; without `ONLINE` the booth stays fully local.
+
 By hand:
 ```
 cd relay && dotnet run                     # relay + phone page on http://0.0.0.0:5080
@@ -287,6 +305,8 @@ checks each drop names a real lane and comes no faster than a real charge can, w
   booth report with its board timezone (in `relay/Program.cs` and the dashboard). Its rules live in [.junie/guidelines.md](.junie/guidelines.md), its deploy plan in
   [.junie/plans/](.junie/plans/), and the task cards it worked from in [docs/JUNIE_TASKS.md](docs/JUNIE_TASKS.md).
 - **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
+- **JetBrains Air** — two cards are written for it in [docs/AIR_TASKS.md](docs/AIR_TASKS.md) (the flight clip for
+  social media, the phone page in five languages); they are not done yet.
 - The `.idea` and `.junie` folders are committed as they were used.
 - Outside JetBrains: most of the code was written with Claude Code (as the commit messages say); Rider is where it
   was reviewed, fixed and run.

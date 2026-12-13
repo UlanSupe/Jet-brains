@@ -33,6 +33,13 @@ Every run ends with a shareable flight card on the player's phone, daily boards 
 booth dashboard that tells the events team how many people actually engaged: flights, phones joined, peak crowd,
 interactions per hour, with a one-day report to download.
 
+**The sky beyond the booth:** in online mode the booth plays on the public relay, so fans watching a Cloud9 stream
+or at home scan the same QR and play the same flight as the line, from their phone's live map of the sky. A stream
+overlay (an OBS browser source) shows the join QR, the live sky, who threw what and how many play online, and the
+report counts phones *at the booth* and *online* apart: reach beyond the 15 people in line, in numbers. When Cloud9
+takes a round on stage, staff press **Cloud9 wave**: golden lift for the flyer and a gold flash on every phone and
+overlay at once.
+
 **How it's built:** a Unity 6 (URP 2D) game is the authority for physics, drops and scores; an ASP.NET Core
 (.NET 10) relay connects phones over WebSockets, checks every drop (a real lane, no faster than a real charge, so a
 script can't swing a team), stores runs and serves the flight cards, the dashboard and a WebGL build. Phone pages are plain HTML and JS.
@@ -59,6 +66,13 @@ zone. **Tailwind** throws lift where the flyer is going, **Storm** drops clouds 
 timing makes a PERFECT. Every drop carries its player's name and scores by what it did to the flyer, and in the
 last 10 seconds the PERFECT zone doubles. The run ends with a flight card on the player's phone, daily boards for
 flyers *and* winds, and a dashboard that tells the events team how many people actually engaged.
+
+**The sky beyond the booth:** in online mode the booth plays on the public relay, so fans watching a Cloud9 stream
+or at home scan the same QR and play the same flight as the line, from their phone's live map of the sky. A stream
+overlay (an OBS browser source) shows the join QR, the live sky, who threw what and how many play online, and the
+report counts phones *at the booth* and *online* apart: reach beyond the 15 people in line, in numbers. When Cloud9
+takes a round on stage, staff press **Cloud9 wave**: golden lift for the flyer and a gold flash on every phone and
+overlay at once.
 
 ## How we built it
 - **Unity 6 (URP 2D)** booth game, the authority for physics, drops and scores; Windows and WebGL builds.
@@ -117,7 +131,8 @@ Each run is short (75 s) so the line keeps moving, and ends with something to ta
 reason to stay (daily boards, a hidden Golden Feather, secret callsigns).
 
 **For the events team:** a dashboard and a one-day report turn the booth into numbers: flights, phones joined,
-peak crowd, interactions per flight, busiest hour.
+peak crowd, interactions per flight, busiest hour, and how many played at the booth and how many online. In online
+mode a stream overlay and the Cloud9 wave carry the booth to everyone watching the event, not only the line.
 
 **Engineering:** the relay is the trust boundary (input checked, drops rate-limited, staff controls behind a PIN),
 covered by integration tests and CI. It runs on the booth PC over local Wi-Fi (1–4 ms latency) or hosted for
@@ -127,7 +142,9 @@ remote play.
 
 Fastest: open https://updraft-relay.onrender.com/judge on a computer. One page holds the booth screen (it flies
 itself, sky spirits play both sides of the crowd), a phone in the line that you play with the mouse, and that
-room's dashboard, which fills in when the flight lands. To play every part yourself:
+room's dashboard, which fills in when the flight lands. Press **Cloud9 wave** (what staff press when Cloud9 takes a
+round on stage) and open **Online view** (what fans watching online see; scan its QR with your own phone to play
+from anywhere). To play every part yourself:
 
 1. Open https://updraft-relay.onrender.com/play/ on a computer (Chrome, Edge or Firefox). The free host may take about a
    minute to wake up on the first visit.

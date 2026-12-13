@@ -73,6 +73,9 @@
   #padc { position:absolute; inset:0; width:100%; height:100%; display:block; }
   .padlbl { position:absolute; left:0; right:0; bottom:10px; text-align:center; font-size:12px; font-weight:900; letter-spacing:.16em; color:var(--team); pointer-events:none; }
   .practice { position:absolute; top:10px; left:12px; font-size:10px; font-weight:900; letter-spacing:.16em; color:var(--dim); pointer-events:none; }
+  body.wave::after { content:''; position:fixed; inset:0; pointer-events:none; z-index:50;
+    background:radial-gradient(circle at 50% 40%, rgba(255,209,90,.7), rgba(255,209,90,0) 70%); animation:wave 2.4s ease-out forwards; }
+  @keyframes wave { 0% { opacity:0; } 12% { opacity:1; } 100% { opacity:0; } }
   body.final .pad { box-shadow:0 0 0 2px var(--gold), 0 0 40px -6px var(--gold); }
   body.final .lanehint { color:var(--gold); }
   .mine-stats { text-align:center; color:#d6e2ff; font-weight:600; font-size:13px; text-shadow:0 1px 6px rgba(0,0,0,.7); }
@@ -265,6 +268,11 @@ function on(m) {
       render();
       break;
     }
+    // Cloud9 wave: staff pressed it because Cloud9 just took a round on stage. The whole line (and everyone online) lights up.
+    case 'wave':
+      document.body.classList.remove('wave'); void document.body.offsetWidth; document.body.classList.add('wave');
+      toast('✦ CLOUD9 WAVE! The sky lifts for everyone', 3200); buzz([90, 50, 90, 50, 260]);
+      break;
     case 'run_start':
       pts = 0; myDrops = 0; $('myPts').textContent = 0; $('myDrops').textContent = 0;
       toast(T().start(m.player)); buzz(60);

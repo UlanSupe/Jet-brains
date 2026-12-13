@@ -5,8 +5,11 @@ rem folder has no build); after that it runs offline.
 rem   start-booth.bat               the booth, room BOOTH (the printed QR / join link stays valid across restarts)
 rem   start-booth.bat -autopilot    extra arguments go to the game (-autopilot, -democrowd, ...)
 rem   set ROOM=HALL2 ^& start-booth.bat   a second booth screen on the same relay
+rem   set ONLINE=1 ^& start-booth.bat     online sky: the booth plays on the public relay, so fans watching the stream
+rem                                      or at home play the same flight as the line (needs internet)
 setlocal
 cd /d "%~dp0"
+if defined ONLINE goto online
 if not defined ROOM set ROOM=BOOTH
 set RELAY=http://localhost:5080
 
@@ -25,6 +28,17 @@ pause
 exit /b 1
 :relay_up
 
+goto game
+
+:online
+rem A room of its own on the public relay: a fixed public code could be taken over by any other screen.
+if not defined ROOM set ROOM=C9%RANDOM%
+set RELAY=https://updraft-relay.onrender.com
+echo Waking the public relay (a free host can take up to a minute)...
+curl -fs -o nul --retry 6 --retry-delay 10 --retry-all-errors --max-time 90 %RELAY%/stats || (echo The public relay is unreachable: run start-booth.bat without ONLINE for an offline booth. & pause & exit /b 1)
+start "" "%RELAY%/overlay?room=%ROOM%&bg=1"
+
+:game
 rem 2. The booth screen: this repo's build, else the release unpacked into booth-game\, else the browser build.
 set GAME=
 if exist "Updraft\Builds\Windows\UPDRAFT.exe" set "GAME=Updraft\Builds\Windows\UPDRAFT.exe"
@@ -37,8 +51,14 @@ start "" "%RELAY%/dashboard?room=%ROOM%"
 echo.
 echo   UPDRAFT booth is up: room %ROOM%. Phones scan the QR on the game screen.
 echo   Second monitor for the line: %RELAY%/stage?room=%ROOM%
-echo   Staff PIN: in the relay window. Stop the booth: close the relay window.
-echo   First start: if Windows asks, allow dotnet on PRIVATE networks so phones can reach port 5080.
+if defined ONLINE (
+  echo   Online sky: anyone can play this flight at %RELAY%/?room=%ROOM%
+  echo   Stream overlay for OBS ^(browser source, 1920x1080^): %RELAY%/overlay?room=%ROOM%
+  echo   Staff PIN: the public relay's ADMIN_PIN.
+) else (
+  echo   Staff PIN: in the relay window. Stop the booth: close the relay window.
+  echo   First start: if Windows asks, allow dotnet on PRIVATE networks so phones can reach port 5080.
+)
 exit /b 0
 
 :download

@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>UPDRAFT · stream overlay</title>
+<style>
+  /* OBS browser source at 1920x1080, transparent: everything sits in the corners, the stream stays in the middle.
+     ?bg=1 paints a dark sky behind it, for watching in a normal browser tab. */
+  :root { --ink:#eef3ff; --dim:#9aa6d6; --tail:#5ee1ff; --storm:#c77dff; --gold:#ffd15a; --glass:rgba(8,12,34,.78); --line:rgba(255,255,255,.16); }
+  html, body { margin:0; height:100%; background:transparent; color:var(--ink); overflow:hidden;
+    font-family:"Segoe UI Black","Segoe UI",-apple-system,system-ui,sans-serif; }
+  body.bg { background:radial-gradient(circle at 20% 10%, #23306b, #0b0a26 60%); }
+  .card { position:absolute; background:var(--glass); border:1px solid var(--line); border-radius:22px; backdrop-filter:blur(6px); }
+  #join { left:28px; bottom:28px; display:flex; gap:18px; align-items:center; padding:16px 22px 16px 16px; }
+  #join img { width:150px; height:150px; border-radius:12px; background:#fff; padding:6px; image-rendering:pixelated; }
+  #join h2 { margin:0; font-size:34px; letter-spacing:.06em; }
+  #join p { margin:6px 0 0; color:var(--dim); font-size:18px; font-weight:600; max-width:330px; }
+  #join .url { color:var(--gold); font-size:16px; margin-top:8px; }
+  #reach { margin-top:10px; font-size:18px; font-weight:700; color:var(--dim); } #reach b { color:var(--ink); }
+  #side { right:28px; top:28px; width:360px; padding:16px; display:grid; gap:12px; }
+  #sky { width:100%; height:300px; border-radius:14px; background:linear-gradient(#1a1640, #3b4a94); display:block; }
+  .flyer { display:flex; justify-content:space-between; font-size:20px; } .flyer span:last-child { color:var(--gold); }
+  .bar { height:16px; border-radius:8px; background:rgba(255,255,255,.08); display:flex; overflow:hidden; }
+  .bar i { display:block; transition:width .4s; } .bar .t { background:var(--tail); } .bar .s { background:var(--storm); }
+  .legend { display:flex; justify-content:space-between; font-size:15px; font-weight:800; letter-spacing:.08em; }
+  #feed { list-style:none; margin:0; padding:0; display:grid; gap:6px; font-size:17px; font-weight:700; min-height:150px; align-content:end; }
+  #feed li { animation:in .25s ease-out; } #feed small { color:var(--dim); font-weight:600; }
+  @keyframes in { from { opacity:0; transform:translateX(16px); } }
+  .tail { color:var(--tail); } .storm { color:var(--storm); } .p { color:var(--gold); }
+  #wave { position:absolute; inset:0; display:grid; place-items:center; pointer-events:none; opacity:0;
+    background:radial-gradient(circle, rgba(255,209,90,.45), transparent 65%); }
+  #wave b { font-size:120px; letter-spacing:.06em; color:#fff; text-shadow:0 0 40px var(--gold), 0 0 90px var(--gold); }
+  #wave.on { animation:wave 3.2s ease-out; }
+  @keyframes wave { 0% { opacity:0; transform:scale(.9); } 10% { opacity:1; transform:scale(1.04); } 75% { opacity:1; } 100% { opacity:0; transform:scale(1); } }
+</style>
+</head>
+<body>
+<div id="join" class="card">
+  <img id="qr" alt="QR code to play">
+  <div>
+    <h2>BE THE WIND</h2>
+    <p>Scan and play this flight from wherever you are: throw lift or drop storms on the flyer.</p>
+    <div class="url" id="url"></div>
+    <div id="reach"></div>
+  </div>
+</div>
+<div id="side" class="card">
+  <canvas id="sky" width="656" height="600"></canvas>
+  <div class="flyer"><span id="who">Waiting for the next flyer</span><span id="alt"></span></div>
+  <div class="legend"><span class="tail">TAILWIND <span id="nt">0</span></span><span class="storm"><span id="ns">0</span> STORM</span></div>
+  <div class="bar"><i class="t" id="bt" style="width:50%"></i><i class="s" id="bs" style="width:50%"></i></div>
+  <ul id="feed"></ul>
+</div>
+<div id="wave"><b>CLOUD9 WAVE!</b></div>
+<script>
+const q = new URLSearchParams(location.search);
+const room = (q.get('room') || 'BOOTH').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'BOOTH';
+if (q.has('bg')) document.body.classList.add('bg');
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+$('qr').src = '/qr?room=' + room;
+fetch('/join-url?room=' + room).then(r => r.text()).then(u => $('url').textContent = u).catch(() => {});
+
+// Team pull = drops in the last 20 s.
+let drops = [], sky = null;
+function pull() {
+  const cut = Date.now() - 20000; drops = drops.filter(d => d.at > cut);
+  const t = drops.filter(d => d.team !== 'storm').length, s = drops.length - t, all = Math.max(1, t + s);
+  $('nt').textContent = t; $('ns').textContent = s;
+  $('bt').style.width = (t + s ? t / all * 100 : 50) + '%'; $('bs').style.width = (t + s ? s / all * 100 : 50) + '%';
+}
+function feed(html) {
+  const li = document.createElement('li'); li.innerHTML = html; $('feed').append(li);
+  while ($('feed').children.length > 6) $('feed').firstChild.remove();
+}
+const where = m => m.online ? '<small>· online</small>' : '<small>· at the booth</small>';
+
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=watch&room=${room}`);
+  ws.onclose = () => setTimeout(connect, 2000);
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    const cls = m.team === 'storm' ? 'storm' : 'tail';
+    switch (m.t) {
+      case 'join': feed(`<span class="${cls}">${esc(m.name)}</span> joins ${m.team === 'storm' ? 'Storm' : 'Tailwind'} ${where(m)}`); break;
+      case 'drop':
+        drops.push({ at: Date.now(), team: m.team }); pull();
+        feed(`<span class="${cls}">${esc(m.name)}</span> ${m.team === 'storm' ? '⚡ storm' : '▲ lift'} · ${['left', 'centre', 'right'][m.lane]}${m.perfect ? ' <span class="p">PERFECT</span>' : ''}`);
+        break;
+      case 'state':
+        $('who').textContent = m.phase === 'run' ? `${m.player || 'Flyer'} · layer ${m.layer || 1}` : m.phase === 'results' ? `${m.player || 'Flyer'} landed` : 'Waiting for the next flyer';
+        $('alt').textContent = m.phase === 'attract' ? '' : (m.alt || 0).toLocaleString('en') + ' m';
+        if (m.phase !== 'run') sky = null;
+        break;
+      case 'sky': sky = m; break;
+      case 'wave': $('wave').classList.remove('on'); void $('wave').offsetWidth; $('wave').classList.add('on'); break;
+    }
+  };
+}
+connect(); setInterval(pull, 1000);
+
+async function reach() {
+  try {
+    const s = (await (await fetch('/stats')).json()).find(x => x.room === room);
+    if (!s) return;
+    const online = s.phonesOnline || 0, booth = Math.max(0, s.phonesNow - online);
+    $('reach').innerHTML = `<b>${online}</b> playing online · <b>${booth}</b> at the booth`;
+  } catch { }
+}
+reach(); setInterval(reach, 5000);
+
+const HALF_W = 8;   // the game's half-width of the sky, same as the phone page
+// The live sky around the flyer, from the same state the phones draw: objects are [kind, x10, y10, size10].
+const cv = $('sky'), g = cv.getContext('2d');
+function draw() {
+  requestAnimationFrame(draw);
+  const W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  if (!sky) { g.fillStyle = 'rgba(255,255,255,.4)'; g.font = '700 26px sans-serif'; g.textAlign = 'center'; g.fillText('the sky opens at take-off', W / 2, H / 2); return; }
+  const fx = sky.fx / 10, fy = sky.fy / 10, s = W / (HALF_W * 2), at = (x, y) => [W / 2 + x * s, H * 0.72 - (y - fy) * s];
+  const o = sky.o || [];
+  for (let i = 0; i + 3 < o.length; i += 4) {
+    const [x, y] = at(o[i + 1] / 10, o[i + 2] / 10), r = s * 0.6 * ((o[i + 3] || 10) / 10), k = o[i];
+    g.beginPath(); g.arc(x, y, r, 0, 7);
+    if (k === 0 || k === 10) { g.strokeStyle = k === 10 ? '#ffd15a' : '#5ee1ff'; g.lineWidth = 4; g.stroke(); }
+    else if (k === 1 || k === 11) { g.fillStyle = k === 11 ? 'rgba(140,70,220,.9)' : 'rgba(199,125,255,.75)'; g.fill(); }
+    else if (k === 5) { g.strokeStyle = 'rgba(238,243,255,.7)'; g.lineWidth = 3; g.stroke(); }
+    else if (k === 6) { g.fillStyle = 'rgba(160,150,200,.45)'; g.fill(); }
+    else if (k === 7) { g.strokeStyle = '#ffd15a'; g.lineWidth = 4; g.stroke(); }
+  }
+  const [px, py] = at(fx, fy);
+  g.shadowColor = '#fff'; g.shadowBlur = 24; g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py, s * 0.45, 0, 7); g.fill(); g.shadowBlur = 0;
+}
+draw();
+</script>
+</body>
+</html>

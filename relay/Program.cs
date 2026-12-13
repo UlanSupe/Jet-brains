@@ -20,7 +20,7 @@ var app = builder.Build();
 var rooms = new ConcurrentDictionary<string, Room>(StringComparer.OrdinalIgnoreCase);
 // Caps for a public relay. Never per IP: at a booth every phone shares the venue Wi-Fi's one address.
 // ponytail: checked before joining, so a burst of simultaneous joins can overshoot by a few; fine for a soft cap.
-const int MaxPhonesPerRoom = 300, MaxRooms = 100;
+const int MaxPhonesPerRoom = 300, MaxRooms = 100, MaxWatchersPerRoom = 50;
 var nextId = 0;
 // The booth screen that opened last: /join sends a judge's second window there without typing a room code.
 string? newestGameRoom = null;
@@ -110,12 +110,14 @@ app.MapPost("/api/admin", async (HttpContext ctx) =>
         return Results.StatusCode(401);
     }
     var cmd = body!["cmd"]?.GetValue<string>() ?? "";
-    if (cmd is not ("sky:GOLDEN HOUR" or "sky:STORM SEASON" or "sky:FEATHER DAY" or "pro" or "reset" or "announce")) return Results.BadRequest();
+    if (cmd is not ("sky:GOLDEN HOUR" or "sky:STORM SEASON" or "sky:FEATHER DAY" or "pro" or "reset" or "announce" or "wave")) return Results.BadRequest();
     // Announcements land on the booth screen: no rich-text tags, short.
     var text = new string((body["text"]?.GetValue<string>() ?? "").Where(c => c is not ('<' or '>') && !char.IsControl(c)).Take(60).ToArray()).Trim();
     var room = Clean(body["room"]?.GetValue<string>(), 8).ToUpperInvariant();
     if (!rooms.TryGetValue(room, out var r) || r.Game == null) return Results.NotFound();
     await r.Game.Send(JsonSerializer.Serialize(new { t = "admin", cmd, text }));
+    // Cloud9 wave: the stage's big moment reaches every phone in the line and online, and every stream overlay.
+    if (cmd == "wave") Broadcast(r, """{"t":"wave"}""");
     return Results.Ok();
 });
 
@@ -130,6 +132,34 @@ app.MapGet("/card/{id}", () => Results.File(Path.Combine(app.Environment.WebRoot
 app.MapGet("/dashboard", () => Results.File(Path.Combine(app.Environment.WebRootPath, "dashboard.html"), "text/html"));
 // Judge mode: the booth screen (autopilot, sky spirits), one phone and that room's dashboard on one page.
 // Second monitor facing the line: join QR, today's best flyers and winds, the last flight.
+// Judge mode asks for a demo room: there anyone may fire a Cloud9 wave without the staff PIN (once per 30 s), so a
+// judge can try it. A real booth room is never a demo, and a room with a live booth screen can't be turned into one.
+app.MapPost("/api/demo-room", (string? room) =>
+{
+    string code;
+    if (room != null) { code = Clean(room, 8).ToUpperInvariant(); if (code.Length == 0) return Results.BadRequest(); }
+    else do code = new string(Enumerable.Range(0, 4).Select(_ => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Random.Shared.Next(24)]).ToArray());
+        while (rooms.ContainsKey(code));
+    if (!rooms.ContainsKey(code) && rooms.Count >= MaxRooms) return Results.StatusCode(503);
+    var r = rooms.GetOrAdd(code, c => new Room(c) { Demo = true });
+    if (!r.Demo && r.Game != null) return Results.Conflict();
+    r.Demo = true;
+    return Results.Text(code);
+});
+app.MapPost("/api/wave", async (string room) =>
+{
+    if (!rooms.TryGetValue(Clean(room, 8).ToUpperInvariant(), out var r) || r.Game == null) return Results.NotFound();
+    if (!r.Demo) return Results.StatusCode(403);
+    var now = Environment.TickCount64;
+    if (r.LastWave != 0 && now - r.LastWave < 30_000) return Results.StatusCode(429);
+    r.LastWave = now;   // ponytail: two clicks in the same millisecond can both pass; it's a demo button
+    await r.Game.Send(JsonSerializer.Serialize(new { t = "admin", cmd = "wave", text = "" }));
+    Broadcast(r, """{"t":"wave"}""");
+    return Results.Ok();
+});
+
+// Stream overlay (OBS browser source) and live view of the booth's sky for anyone, anywhere.
+app.MapGet("/overlay", () => Results.File(Path.Combine(app.Environment.WebRootPath, "overlay.html"), "text/html"));
 app.MapGet("/stage", () => Results.File(Path.Combine(app.Environment.WebRootPath, "stage.html"), "text/html"));
 app.MapGet("/judge", () => Results.File(Path.Combine(app.Environment.WebRootPath, "judge.html"), "text/html"));
 
@@ -137,6 +167,7 @@ app.MapGet("/judge", () => Results.File(Path.Combine(app.Environment.WebRootPath
 app.MapGet("/stats", () => Results.Json(rooms.Values.Select(r => new
 {
     room = r.Code, online = r.Game != null, runs = r.Runs, phonesEver = r.PhonesEver, phonesNow = r.Phones.Count, peakCrowd = r.PeakCrowd,
+    phonesOnline = r.Phones.Values.Count(p => p.Joined && p.Online), onlineEver = r.OnlineEver, watchers = r.Watchers.Count,
     drops = r.Drops, calls = r.Calls, since = r.Created
 })));
 
@@ -158,6 +189,7 @@ app.Map("/ws", async (HttpContext ctx) =>
     var code = Clean(ctx.Request.Query["room"], 8).ToUpperInvariant();
     if (code.Length == 0) { ctx.Response.StatusCode = 400; return; }
     var isGame = ctx.Request.Query["role"] == "game";
+    var isWatch = ctx.Request.Query["role"] == "watch";
     // A booth screen may always open its room; phones can't create rooms past the cap or crowd a full one.
     if (!isGame && ((!rooms.ContainsKey(code) && rooms.Count >= MaxRooms) || (rooms.TryGetValue(code, out var known) && known.Phones.Count >= MaxPhonesPerRoom)))
     {
@@ -165,10 +197,13 @@ app.Map("/ws", async (HttpContext ctx) =>
         return;
     }
     var room = rooms.GetOrAdd(code, c => new Room(c));
+    if (isWatch && room.Watchers.Count >= MaxWatchersPerRoom) { await RefuseFull(ctx); return; }
     var ws = new Conn(await ctx.WebSockets.AcceptWebSocketAsync());
+    var ip = ClientIp(ctx);
 
-    if (isGame) await RunGame(room, ws);
-    else await RunPhone(room, ws, room.IdFor(Clean(ctx.Request.Query["key"], 40), () => Interlocked.Increment(ref nextId)));
+    if (isGame) { room.GameIp = ip; await RunGame(room, ws); }
+    else if (isWatch) await RunWatcher(room, ws);
+    else await RunPhone(room, ws, room.IdFor(Clean(ctx.Request.Query["key"], 40), () => Interlocked.Increment(ref nextId)), ip);
 });
 
 app.Run();
@@ -204,7 +239,16 @@ async Task RunGame(Room room, Conn ws)
     }
 }
 
-async Task RunPhone(Room room, Conn ws, int id)
+// A stream overlay or any spectator: gets what the phones get (sky, state, wave) plus every join and drop with its
+// thrower's name. It can't play and isn't counted as crowd.
+static async Task RunWatcher(Room room, Conn ws)
+{
+    room.Watchers[ws] = 0;
+    await foreach (var _ in ws.Receive()) { }
+    room.Watchers.TryRemove(ws, out _);
+}
+
+async Task RunPhone(Room room, Conn ws, int id, string ip)
 {
     var p = new Phone(id, ws);
     room.Phones[id] = p;
@@ -224,8 +268,12 @@ async Task RunPhone(Room room, Conn ws, int id)
                 if (p.Name.Length == 0) p.Name = $"Wind{id}";
                 if (!Names.Ok(p.Name)) p.Name = $"Wind {id}";   // names go up on the booth's big screen
                 p.Team = n["team"]?.GetValue<string>() == "storm" ? "storm" : "tail";
+                // Online = not on the booth's own network: a fan playing from a stream or from home.
+                p.Online = !SameNetwork(ip, room.GameIp);
+                if (!p.Joined && p.Online) room.RecordOnline();
                 p.Joined = true;
                 await SendGame(room, Stamp("join", p));
+                Watch(room, Stamp("join", p));
                 break;
             case "team" when p.Joined:
                 p.Team = n!["team"]?.GetValue<string>() == "storm" ? "storm" : "tail";
@@ -238,7 +286,9 @@ async Task RunPhone(Room room, Conn ws, int id)
                 if (lane is < 0 or > 2 || !p.AllowSlow(ref p.LastDrop, 350)) break;   // a bad lane never costs the slot
                 var perfect = n["perfect"] is JsonValue pv && pv.TryGetValue<bool>(out var pb) && pb;
                 room.RecordDrop();
-                await SendGame(room, Stamp("drop", p, $",\"lane\":{lane},\"perfect\":{(perfect ? "true" : "false")}"));
+                var dropMsg = Stamp("drop", p, $",\"lane\":{lane},\"perfect\":{(perfect ? "true" : "false")}");
+                await SendGame(room, dropMsg);
+                Watch(room, dropMsg);
                 break;
             case "predict" when p.Joined:
                 var pick = n!["opt"]?.GetValue<int>() ?? -1;
@@ -273,7 +323,19 @@ static double Number(JsonNode? v) => v is JsonValue j && j.TryGetValue<double>(o
 static JsonNode? SafeParse(string json) { try { return JsonNode.Parse(json); } catch (JsonException) { return null; } }
 
 static string Stamp(string t, Phone p, string extra = "") =>
-    $"{{\"t\":\"{t}\",\"id\":{p.Id},\"name\":{JsonSerializer.Serialize(p.Name)},\"team\":\"{p.Team}\"{extra}}}";
+    $"{{\"t\":\"{t}\",\"id\":{p.Id},\"name\":{JsonSerializer.Serialize(p.Name)},\"team\":\"{p.Team}\",\"online\":{(p.Online ? "true" : "false")}{extra}}}";
+
+// Render and most hosts put the caller's address in X-Forwarded-For. ponytail: a client can fake it; it only sorts
+// fans into "at the booth" and "online" for the events team's numbers, it never gates anything.
+static string ClientIp(HttpContext ctx) =>
+    ctx.Request.Headers["X-Forwarded-For"].ToString().Split(',')[0].Trim() is { Length: > 0 } f ? f : ctx.Connection.RemoteIpAddress?.ToString() ?? "";
+
+// Same public address as the booth screen, or both inside a private network (booth PC + its Wi-Fi).
+static bool SameNetwork(string phone, string game)
+{
+    static bool Local(string s) => IPAddress.TryParse(s, out var a) && (IPAddress.IsLoopback(a) || IsPrivate(a));
+    return phone == game || (Local(phone) && Local(game)) || game.Length == 0;
+}
 
 static async Task SendGame(Room room, string msg)
 {
@@ -283,6 +345,12 @@ static async Task SendGame(Room room, string msg)
 static void Broadcast(Room room, string msg)
 {
     foreach (var p in room.Phones.Values) p.Ws.Post(msg);
+    Watch(room, msg);
+}
+
+static void Watch(Room room, string msg)
+{
+    foreach (var w in room.Watchers.Keys) w.Post(msg);
 }
 
 // Plausibility, not proof: a browser build can't keep a secret, so this only refuses what no real flight could post.
@@ -424,6 +492,7 @@ class RunStore
                 flights = flights.Count,
                 uniqueFlyers = flights.Select(r => Str(r, "name")).Where(n => n.Length > 0).Distinct(StringComparer.OrdinalIgnoreCase).Count(),
                 phonesJoined = roomCounters.Sum(c => c!.PhonesJoined),
+                phonesOnline = roomCounters.Sum(c => c!.Online),
                 peakCrowd = roomCounters.Length == 0 ? 0 : roomCounters.Max(c => c!.PeakCrowd),
                 averageCrowdPerFlight = flights.Count == 0 ? 0 : (double)crowdTotal / flights.Count,
                 drops = roomCounters.Sum(c => c!.Drops),
@@ -542,7 +611,12 @@ class Room(string code)
     public DateTime Created { get; } = DateTime.UtcNow;
     public Conn? Game;
     public readonly ConcurrentDictionary<int, Phone> Phones = new();
-    public int Runs, PhonesEver, PeakCrowd, Drops, Calls;
+    public int Runs, PhonesEver, PeakCrowd, Drops, Calls, OnlineEver;
+    public string GameIp = "";
+    public bool Demo;
+    public long LastWave;
+    public readonly ConcurrentDictionary<Conn, byte> Watchers = new();
+    public void RecordOnline() { Interlocked.Increment(ref OnlineEver); Hour().Online(); }
 
     public void PhoneConnected()
     {
@@ -564,7 +638,7 @@ class Room(string code)
                 DateTimeOffset.ParseExact(h.Key, "yyyy-MM-ddTHH", CultureInfo.InvariantCulture, DateTimeStyles.AssumeUniversal), timeZone)
             .ToString("yyyy-MM-dd", CultureInfo.InvariantCulture) == day).Select(h => h.Value.Snapshot()).ToList();
         return hours.Count == 0 ? null : new DailyRoomSnapshot(hours.Sum(h => h.PhonesJoined), hours.Max(h => h.PeakCrowd),
-            hours.Sum(h => h.Drops), hours.Sum(h => h.Calls));
+            hours.Sum(h => h.Drops), hours.Sum(h => h.Calls), hours.Sum(h => h.Online));
     }
 
     DailyRoomCounters Hour() =>
@@ -582,11 +656,11 @@ class Room(string code)
     }
 }
 
-record DailyRoomSnapshot(int PhonesJoined, int PeakCrowd, int Drops, int Calls);
+record DailyRoomSnapshot(int PhonesJoined, int PeakCrowd, int Drops, int Calls, int Online);
 
 class DailyRoomCounters
 {
-    int _phonesJoined, _peakCrowd, _drops, _calls;
+    int _phonesJoined, _peakCrowd, _drops, _calls, _online;
 
     public void PhoneConnected(int crowd)
     {
@@ -602,9 +676,10 @@ class DailyRoomCounters
 
     public void Drop() => Interlocked.Increment(ref _drops);
     public void Call() => Interlocked.Increment(ref _calls);
+    public void Online() => Interlocked.Increment(ref _online);
 
     public DailyRoomSnapshot Snapshot() => new(
-        Volatile.Read(ref _phonesJoined), Volatile.Read(ref _peakCrowd), Volatile.Read(ref _drops), Volatile.Read(ref _calls));
+        Volatile.Read(ref _phonesJoined), Volatile.Read(ref _peakCrowd), Volatile.Read(ref _drops), Volatile.Read(ref _calls), Volatile.Read(ref _online));
 }
 
 class Phone(int id, Conn ws)
@@ -612,7 +687,7 @@ class Phone(int id, Conn ws)
     public int Id { get; } = id;
     public Conn Ws { get; } = ws;
     public string Name = "", Team = "tail";
-    public bool Joined;
+    public bool Joined, Online;
     public long LastDrop;
 
     // At most one message per `gapMs`.

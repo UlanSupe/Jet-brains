@@ -748,6 +748,21 @@ namespace Updraft
                 if (_state == State.Attract) EnterAttract();
                 Banner("NEW DAY · BOARDS RESET");
             }
+            else if (cmd == "wave")
+            {
+                // Cloud9 just took a round on stage: a column of golden lift straight up the flyer's path.
+                // The relay lights up every phone and stream overlay at the same moment.
+                Banner("CLOUD9 WAVE!");
+                _sfx.Play("ring_gold");
+                if (_state != State.Run) return;
+                var f = (Vector2)_player.transform.position;
+                var y = f.y + Drops.Ahead(_player.Velocity.y);
+                for (var i = 0; i < 4; i++)
+                    _world.AddRing(new Vector2(Mathf.Clamp(f.x + Mathf.Sin(i * 1.3f) * 1.2f, -Tuning.HalfWidth + 1.5f, Tuning.HalfWidth - 1.5f), y + i * 3.2f), true, null, null, 1.6f);
+                _fx.Burst(f + Vector2.up * 3, Tuning.Gold, 40, 12);
+                Feed("<color=#ffd15a>CLOUD9 WAVE</color> · golden lift for the flyer");
+                Debug.Log($"UPDRAFT wave: 4 golden rings above {Tuning.Meters(f.y)} m");
+            }
         }
 
         void ShowSkinStep(bool on)
