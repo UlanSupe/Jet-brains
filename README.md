@@ -5,7 +5,8 @@
 A 75-second arcade climb for the Cloud9 booth (Cloud9 × JetBrains *Sky's the Limit* 2026, Category 3).
 One fan flies a little sky spirit up through nine cloud layers. **Everyone waiting in line scans a QR code and
 becomes the wind** with a one-thumb game of their own: **Charge & Drop**. Hold the ring on your phone while it
-closes in, and flick up into one of three lanes above the flyer at the moment it crosses the green zone. Tailwind
+closes in and let go in the green zone; then watch where the flyer is heading and, within 5 seconds, tap one of
+three lanes above it. Tailwind
 throws lift where the flyer is *going*; Storm drops thunderclouds where it will try to *escape*. Dead-centre timing
 is a PERFECT: a bigger thermal, a wider cloud that hunts. Your timing is a skill on the phone, your aim is a read of
 the player at the booth, and the two sides each have their own look, colours and haptics.
@@ -25,9 +26,9 @@ your own phone to play the same flight from anywhere). To play every part yourse
    game screen opened last (the link printed under the QR always joins that exact screen). Enter a nickname, pick
    Tailwind or Storm.
 3. In the game press Space to start, Enter to keep the callsign, Space to take off. Tap Space to flap, hold it to
-   glide, A / D to steer. On the phone hold the ring, and when it turns green flick up (or sideways-up) into a
-   lane: a thermal or storm cloud lands in that lane on the big screen with your nickname on it. On a laptop:
-   hold Space, then press ← ↑ →.
+   glide, A / D to steer. On the phone hold the ring, let go when it turns green, then tap a lane on the
+   sky map within 5 s: a thermal or storm cloud lands in that lane on the big screen with your nickname on it. On a laptop:
+   hold and release Space, then press ← ↑ →.
 4. Open [the dashboard](https://updraft-relay.onrender.com/dashboard): your flight, the phone you joined with and
    the crowd's drops are counted, and **Download report** in Booth report saves the day as CSV and JSON.
 
@@ -69,7 +70,7 @@ team gets a live dashboard of how many people actually engaged.
 | The booth screen | The same second on a phone |
 |---|---|
 | ![Drops on the booth screen](docs/media/drop-screen.png) | ![Charge & Drop on the phone](docs/media/drop-phone.jpg) |
-| Each drop lands about 1.75 s ahead of the flyer in the lane it was flicked into, with the thrower's name on it. | The phone: the three lanes with the flyer, its heading and where drops land, and the charge ring under the thumb. |
+| Each drop lands about 1.75 s ahead of the flyer in the lane it was dropped into, with the thrower's name on it. | The phone: the three lanes with the flyer, its heading and where drops land, and the charge ring under the thumb. |
 
 ![A solo flight: sky spirits play both sides](docs/media/solo-spirits.png)
 *The first fan of the day, nobody in line yet: sky spirits play both sides ("SKY SPIRITS PLAY THE WIND"), their drops
@@ -80,9 +81,10 @@ signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as p
 - **Flyer** — tap to flap (costs energy), hold to glide, steer. Nine layers from *Mistfield* to *Cloud Nine*,
   each with its own sky, weather and hazards (rain, gales, telegraphed lightning, hail, aurora, stars).
 - **Charge & Drop** — no app, no login: scan, pick a side, and your phone becomes a one-thumb game. Hold the ring:
-  it closes in over 1.1 s. Flick up while it's in the green zone to drop; dead centre (±70 ms) is a PERFECT. Too
-  early or too late burns the charge and locks the pad for 1 s; lifting the thumb without a flick takes it back for
-  free. Slide sideways while charging to aim left or right. The phone judges its own timing, so Wi-Fi lag never
+  it closes in over 1.1 s. Let go while it's in the green zone to charge; dead centre (±70 ms) is a PERFECT. Then
+  the charge waits: the three lanes light up and you have 5 s to read the flyer and tap one (on the sky map, a third
+  of the pad, or a flick). Letting go too early or too late, or waiting past 5 s, burns the charge and locks the pad
+  for 1 s. Timing and aiming are two separate beats, so nobody has to do both in one swipe. The phone judges its own timing, so Wi-Fi lag never
   costs a PERFECT. Points come from what your drop did to the flyer (thermal 8, PERFECT 14; cloud 10, PERFECT 16),
   plus 10 for each phone on the winning side that played. Nothing a real thumb does is ever refused: a team with
   six drops in the sky retires its oldest instead, and a busy lane stacks upward instead of piling up.
@@ -266,7 +268,7 @@ flight time in `clock.txt`). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6
 | Who | Controls |
 |---|---|
 | Flyer | **Tap** Space / W / ↑ / pad A = flap · **Hold** = glide · A/D / ←→ / stick = steer |
-| Crowd | Pick a side · **hold** the ring · **flick** up into a lane when it's green (laptop: hold Space, press ← ↑ →) · call the altitude in **CALL IT** |
+| Crowd | Pick a side · **hold** the ring · let go when it's green · **tap** a lane within 5 s (laptop: hold and release Space, press ← ↑ →) · call the altitude in **CALL IT** |
 | Staff | **F1** = next run records the PRO ghost · `/dashboard` on any laptop |
 
 ## How it fits together

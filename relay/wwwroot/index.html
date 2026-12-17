@@ -185,10 +185,10 @@ const STRINGS = {
   en: {
     title:'UPDRAFT · be the wind', intro:"You're in line. Now you're also the weather.", nickname:'Your nickname',
     tailBlurb1:'Throw lift where', tailBlurb2:'the flyer is going.', stormBlurb1:'Drop clouds where', stormBlurb2:'the flyer will escape.',
-    step1:'Hold the ring. It closes in.', step2:'Green zone = charged. Dead centre = PERFECT.', step3:'Flick up into a lane: where will the flyer be?',
+    step1:'Hold the ring. It closes in.', step2:'Let go in the green zone. Dead centre = PERFECT.', step3:'Then tap a lane within 5 s: where will the flyer be?',
     connecting:'Connecting…', phaseNext:'NEXT FLYER', phaseNow:'NOW FLYING', phaseLanded:'JUST LANDED', layer:'Layer',
-    parTitle:'Tailwind wins above this line', padAria:'Charge pad: hold, then flick up into a lane. Keyboard: hold Space, then press an arrow.',
-    practice:'PRACTICE', holdCharge:'HOLD TO CHARGE', padNow:'NOW! DEAD CENTRE', padFlick:'FLICK UP NOW!', padWait:'WAIT FOR THE GREEN…',
+    parTitle:'Tailwind wins above this line', padAria:'Charge pad: hold, let go in the green zone, then tap a lane. Keyboard: hold and release Space, then press an arrow.',
+    practice:'PRACTICE', holdCharge:'HOLD TO CHARGE', padNow:'NOW! DEAD CENTRE', padFlick:'LET GO NOW!', armed:'CHARGED! PICK A LANE', slow:'TOO SLOW', padWait:'WAIT FOR THE GREEN…',
     you:'You', pts:'pts', drops:'drops', today:'today', switch:'switch side',
     flightOver:'FLIGHT OVER', points:'points', windRank:'WIND RANK', stayClose:'Stay close — the next flyer takes off in a moment.',
     phaseWaiting:'waiting…', recharging:'RECHARGING…', finalLane:'FINAL 10 · PERFECT ZONE ×2', practiceLane:'PRACTICE · LANES GO LIVE AT TAKE-OFF',
@@ -204,17 +204,17 @@ const STRINGS = {
     readingSky:'reading the sky…', skyAhead:'the sky ahead appears at take-off', left:'LEFT', center:'CENTRE', right:'RIGHT',
     dropsLand:'DROPS LAND HERE', escape:'ESCAPE?', heading:'HEADING', flyer:'FLYER',
     theme:{
-      tail:{name:'Tailwind',idle:'HOLD TO CHARGE',aim:"FLICK WHERE THEY'LL FLY",good:'LIFT THROWN',perfect:'PERFECT LIFT!',early:'TOO EARLY',late:'FIZZLED',start:p=>`${p} takes off. Throw lift ahead of them!`},
-      storm:{name:'Storm',idle:'HOLD TO BREW',aim:"FLICK WHERE THEY'LL ESCAPE",good:'STORM DROPPED',perfect:'PERFECT STORM!',early:'TOO EARLY',late:'BURNED OUT',start:p=>`${p} takes off. Cut them off 😈`}
+      tail:{name:'Tailwind',idle:'HOLD TO CHARGE',aim:"TAP WHERE THEY'LL FLY",good:'LIFT THROWN',perfect:'PERFECT LIFT!',early:'TOO EARLY',late:'FIZZLED',start:p=>`${p} takes off. Throw lift ahead of them!`},
+      storm:{name:'Storm',idle:'HOLD TO BREW',aim:"TAP WHERE THEY'LL ESCAPE",good:'STORM DROPPED',perfect:'PERFECT STORM!',early:'TOO EARLY',late:'BURNED OUT',start:p=>`${p} takes off. Cut them off 😈`}
     }
   },
   es: {
     title:'UPDRAFT · sé el viento', intro:'Estás en la fila. Ahora también eres el viento.', nickname:'Tu apodo',
     tailBlurb1:'Impulsa por donde', tailBlurb2:'volará el piloto.', stormBlurb1:'Suelta nubes por', stormBlurb2:'donde escapará.',
-    step1:'Sujeta el aro. Se cierra.', step2:'Zona verde = cargado. Centro = PERFECT.', step3:'Desliza arriba a un carril: ¿dónde estará?',
+    step1:'Sujeta el aro. Se cierra.', step2:'Suelta en la zona verde. Centro = PERFECT.', step3:'Luego toca un carril en 5 s: ¿dónde estará?',
     connecting:'Conectando…', phaseNext:'SIGUIENTE PILOTO', phaseNow:'EN VUELO', phaseLanded:'ACABA DE ATERRIZAR', layer:'Capa',
-    parTitle:'Tailwind gana sobre esta línea', padAria:'Carga: mantén pulsado y desliza arriba a un carril. Teclado: mantén Space y pulsa una flecha.',
-    practice:'PRÁCTICA', holdCharge:'MANTÉN PARA CARGAR', padNow:'¡AHORA! CENTRO EXACTO', padFlick:'¡DESLIZA YA!', padWait:'ESPERA LA ZONA VERDE…',
+    parTitle:'Tailwind gana sobre esta línea', padAria:'Carga: mantén, suelta en la zona verde y toca un carril. Teclado: mantén y suelta Space, luego una flecha.',
+    practice:'PRÁCTICA', holdCharge:'MANTÉN PARA CARGAR', padNow:'¡AHORA! CENTRO EXACTO', padFlick:'¡SUELTA YA!', armed:'¡CARGADO! ELIGE CARRIL', slow:'DEMASIADO LENTO', padWait:'ESPERA LA ZONA VERDE…',
     you:'Tú', pts:'pts', drops:'lanzamientos', today:'hoy', switch:'cambiar de lado',
     flightOver:'FIN DEL VUELO', points:'puntos', windRank:'RANGO DEL VIENTO', stayClose:'No te vayas: el próximo piloto despega pronto.',
     phaseWaiting:'esperando…', recharging:'RECARGANDO…', finalLane:'FINAL 10 · ZONA PERFECT ×2', practiceLane:'PRÁCTICA · CARRILES ACTIVOS AL DESPEGAR',
@@ -230,17 +230,17 @@ const STRINGS = {
     readingSky:'leyendo el cielo…', skyAhead:'el cielo aparece al despegar', left:'IZQ.', center:'CENTRO', right:'DER.',
     dropsLand:'CAEN AQUÍ', escape:'¿ESCAPA?', heading:'RUMBO', flyer:'PILOTO',
     theme:{
-      tail:{name:'Tailwind',idle:'MANTÉN PARA CARGAR',aim:'DESLIZA HACIA DONDE VOLARÁ',good:'IMPULSO LANZADO',perfect:'¡IMPULSO PERFECT!',early:'DEMASIADO PRONTO',late:'SE APAGÓ',start:p=>`${p} despega. ¡Impúlsalo por delante!`},
-      storm:{name:'Storm',idle:'MANTÉN PARA CARGAR',aim:'DESLIZA HACIA DONDE ESCAPARÁ',good:'TORMENTA LANZADA',perfect:'¡TORMENTA PERFECT!',early:'DEMASIADO PRONTO',late:'SE AGOTÓ',start:p=>`${p} despega. ¡Ciérrale el paso! 😈`}
+      tail:{name:'Tailwind',idle:'MANTÉN PARA CARGAR',aim:'TOCA DONDE VOLARÁ',good:'IMPULSO LANZADO',perfect:'¡IMPULSO PERFECT!',early:'DEMASIADO PRONTO',late:'SE APAGÓ',start:p=>`${p} despega. ¡Impúlsalo por delante!`},
+      storm:{name:'Storm',idle:'MANTÉN PARA CARGAR',aim:'TOCA DONDE ESCAPARÁ',good:'TORMENTA LANZADA',perfect:'¡TORMENTA PERFECT!',early:'DEMASIADO PRONTO',late:'SE AGOTÓ',start:p=>`${p} despega. ¡Ciérrale el paso! 😈`}
     }
   },
   pt: {
     title:'UPDRAFT · seja o vento', intro:'Na fila, você também vira o clima.', nickname:'Seu apelido',
     tailBlurb1:'Dê impulso por onde', tailBlurb2:'o piloto vai passar.', stormBlurb1:'Solte nuvens na', stormBlurb2:'rota de fuga.',
-    step1:'Segure o aro. Ele se fecha.', step2:'Zona verde = carga. Centro = PERFECT.', step3:'Deslize para uma faixa: onde estará?',
+    step1:'Segure o aro. Ele se fecha.', step2:'Solte na zona verde. Centro = PERFECT.', step3:'Depois toque numa faixa em 5 s: onde estará?',
     connecting:'Conectando…', phaseNext:'PRÓXIMO PILOTO', phaseNow:'EM VOO', phaseLanded:'ACABOU DE POUSAR', layer:'Camada',
-    parTitle:'Tailwind vence acima desta linha', padAria:'Carga: segure e deslize para uma faixa. Teclado: segure Space e aperte uma seta.',
-    practice:'TREINO', holdCharge:'SEGURE PARA CARREGAR', padNow:'AGORA! CENTRO EXATO', padFlick:'DESLIZE AGORA!', padWait:'ESPERE A ZONA VERDE…',
+    parTitle:'Tailwind vence acima desta linha', padAria:'Carga: segure, solte na zona verde e toque numa faixa. Teclado: segure e solte Space, depois uma seta.',
+    practice:'TREINO', holdCharge:'SEGURE PARA CARREGAR', padNow:'AGORA! CENTRO EXATO', padFlick:'SOLTE AGORA!', armed:'CARREGADO! ESCOLHA A FAIXA', slow:'DEMOROU DEMAIS', padWait:'ESPERE A ZONA VERDE…',
     you:'Você', pts:'pts', drops:'lances', today:'hoje', switch:'trocar de lado',
     flightOver:'FIM DO VOO', points:'pontos', windRank:'RANK DO VENTO', stayClose:'Fique por perto: o próximo piloto decola já.',
     phaseWaiting:'aguardando…', recharging:'RECARREGANDO…', finalLane:'FINAL 10 · ZONA PERFECT ×2', practiceLane:'TREINO · FAIXAS ATIVAS NA DECOLAGEM',
@@ -256,17 +256,17 @@ const STRINGS = {
     readingSky:'lendo o céu…', skyAhead:'o céu surge na decolagem', left:'ESQ.', center:'CENTRO', right:'DIR.',
     dropsLand:'CAEM AQUI', escape:'FUGA?', heading:'RUMO', flyer:'PILOTO',
     theme:{
-      tail:{name:'Tailwind',idle:'SEGURE PARA CARREGAR',aim:'DESLIZE PARA ONDE VAI VOAR',good:'IMPULSO LANÇADO',perfect:'IMPULSO PERFECT!',early:'MUITO CEDO',late:'FALHOU',start:p=>`${p} decola. Dê impulso à frente!`},
-      storm:{name:'Storm',idle:'SEGURE PARA PREPARAR',aim:'DESLIZE PARA ONDE VAI FUGIR',good:'STORM LANÇADA',perfect:'STORM PERFECT!',early:'MUITO CEDO',late:'ACABOU A CARGA',start:p=>`${p} decola. Corte a rota! 😈`}
+      tail:{name:'Tailwind',idle:'SEGURE PARA CARREGAR',aim:'TOQUE ONDE VAI VOAR',good:'IMPULSO LANÇADO',perfect:'IMPULSO PERFECT!',early:'MUITO CEDO',late:'FALHOU',start:p=>`${p} decola. Dê impulso à frente!`},
+      storm:{name:'Storm',idle:'SEGURE PARA PREPARAR',aim:'TOQUE ONDE VAI FUGIR',good:'STORM LANÇADA',perfect:'STORM PERFECT!',early:'MUITO CEDO',late:'ACABOU A CARGA',start:p=>`${p} decola. Corte a rota! 😈`}
     }
   },
   fr: {
     title:'UPDRAFT · sois le vent', intro:'Dans la file, tu fais aussi la météo.', nickname:'Ton pseudo',
     tailBlurb1:'Pousse-le avec le vent', tailBlurb2:'sur sa trajectoire.', stormBlurb1:'Lâche des nuages', stormBlurb2:'sur sa route de fuite.',
-    step1:'Tiens l’anneau : il se resserre.', step2:'Zone verte = chargé. Centre = PERFECT.', step3:'Glisse vers une voie : où sera le flyer ?',
+    step1:'Tiens l’anneau : il se resserre.', step2:'Lâche dans la zone verte. Centre = PERFECT.', step3:'Puis touche une voie en 5 s : où sera le flyer ?',
     connecting:'Connexion…', phaseNext:'PROCHAIN FLYER', phaseNow:'EN VOL', phaseLanded:'VIENT D’ATTERRIR', layer:'Couche',
-    parTitle:'Tailwind gagne au-dessus', padAria:'Charge : maintiens, puis glisse vers une voie. Clavier : maintiens Espace puis une flèche.',
-    practice:'ENTRAÎNEMENT', holdCharge:'MAINTIENS POUR CHARGER', padNow:'MAINTENANT ! PLEIN CENTRE', padFlick:'GLISSE MAINTENANT !', padWait:'ATTENDS LA ZONE VERTE…',
+    parTitle:'Tailwind gagne au-dessus', padAria:'Charge : maintiens, lâche dans la zone verte, puis touche une voie. Clavier : maintiens puis lâche Espace, puis une flèche.',
+    practice:'ENTRAÎNEMENT', holdCharge:'MAINTIENS POUR CHARGER', padNow:'MAINTENANT ! PLEIN CENTRE', padFlick:'LÂCHE MAINTENANT !', armed:'CHARGÉ ! CHOISIS UNE VOIE', slow:'TROP LENT', padWait:'ATTENDS LA ZONE VERTE…',
     you:'Toi', pts:'pts', drops:'lancers', today:'aujourd’hui', switch:'changer de camp',
     flightOver:'VOL TERMINÉ', points:'points', windRank:'RANG DU VENT', stayClose:'Reste là : le prochain flyer décolle bientôt.',
     phaseWaiting:'en attente…', recharging:'RECHARGE…', finalLane:'FINAL 10 · ZONE PERFECT ×2', practiceLane:'ENTRAÎNEMENT · VOIES ACTIVES AU DÉCOLLAGE',
@@ -282,17 +282,17 @@ const STRINGS = {
     readingSky:'lecture du ciel…', skyAhead:'le ciel s’ouvre au décollage', left:'GAUCHE', center:'CENTRE', right:'DROITE',
     dropsLand:'CHUTES ICI', escape:'FUITE ?', heading:'CAP', flyer:'FLYER',
     theme:{
-      tail:{name:'Tailwind',idle:'MAINTIENS POUR CHARGER',aim:'GLISSE VERS SA TRAJECTOIRE',good:'VENT LANCÉ',perfect:'VENT PERFECT !',early:'TROP TÔT',late:'RATÉ',start:p=>`${p} décolle. Pousse-le en avant !`},
-      storm:{name:'Storm',idle:'MAINTIENS POUR CHARGER',aim:'GLISSE VERS SA FUITE',good:'STORM LÂCHÉE',perfect:'STORM PERFECT !',early:'TROP TÔT',late:'CHARGE PERDUE',start:p=>`${p} décolle. Coupe-lui la route ! 😈`}
+      tail:{name:'Tailwind',idle:'MAINTIENS POUR CHARGER',aim:'TOUCHE SA TRAJECTOIRE',good:'VENT LANCÉ',perfect:'VENT PERFECT !',early:'TROP TÔT',late:'RATÉ',start:p=>`${p} décolle. Pousse-le en avant !`},
+      storm:{name:'Storm',idle:'MAINTIENS POUR CHARGER',aim:'TOUCHE SA FUITE',good:'STORM LÂCHÉE',perfect:'STORM PERFECT !',early:'TROP TÔT',late:'CHARGE PERDUE',start:p=>`${p} décolle. Coupe-lui la route ! 😈`}
     }
   },
   ru: {
     title:'UPDRAFT · стань ветром', intro:'Ты в очереди. Теперь ты — ветер.', nickname:'Твой ник',
     tailBlurb1:'Поддай ветра туда,', tailBlurb2:'куда летит пилот.', stormBlurb1:'Сбрось тучи туда,', stormBlurb2:'куда он свернёт.',
-    step1:'Держи кольцо — оно сжимается.', step2:'Зелёная зона = заряд. Центр = PERFECT.', step3:'Смахни вверх в полосу: где будет пилот?',
+    step1:'Держи кольцо — оно сжимается.', step2:'Отпусти в зелёной зоне. Центр = PERFECT.', step3:'Потом за 5 с ткни в полосу: где будет пилот?',
     connecting:'Подключение…', phaseNext:'СЛЕДУЮЩИЙ ПИЛОТ', phaseNow:'В ПОЛЁТЕ', phaseLanded:'ТОЛЬКО ЧТО СЕЛ', layer:'Слой',
-    parTitle:'Tailwind побеждает выше линии', padAria:'Заряд: удерживай, затем смахни вверх в полосу. Клавиатура: удерживай Space и нажми стрелку.',
-    practice:'ТРЕНИРОВКА', holdCharge:'ДЕРЖИ ДЛЯ ЗАРЯДА', padNow:'СЕЙЧАС! ТОЧНО В ЦЕНТР', padFlick:'СМАХНИ СЕЙЧАС!', padWait:'ЖДИ ЗЕЛЁНУЮ ЗОНУ…',
+    parTitle:'Tailwind побеждает выше линии', padAria:'Заряд: удерживай, отпусти в зелёной зоне, затем ткни в полосу. Клавиатура: удерживай и отпусти Space, затем стрелка.',
+    practice:'ТРЕНИРОВКА', holdCharge:'ДЕРЖИ ДЛЯ ЗАРЯДА', padNow:'СЕЙЧАС! ТОЧНО В ЦЕНТР', padFlick:'ОТПУСКАЙ!', armed:'ЗАРЯЖЕНО! ВЫБЕРИ ПОЛОСУ', slow:'НЕ УСПЕЛ', padWait:'ЖДИ ЗЕЛЁНУЮ ЗОНУ…',
     you:'Ты', pts:'очк.', drops:'сброса', today:'сегодня', switch:'сменить команду',
     flightOver:'ПОЛЁТ ОКОНЧЕН', points:'очков', windRank:'РАНГ ВЕТРА', stayClose:'Не уходи — скоро взлетит следующий пилот.',
     phaseWaiting:'ожидание…', recharging:'ПЕРЕЗАРЯДКА…', finalLane:'ФИНИШ 10 · ЗОНА PERFECT ×2', practiceLane:'ТРЕНИРОВКА · ПОЛОСЫ ОТКРОЮТСЯ ПРИ ВЗЛЁТЕ',
@@ -308,8 +308,8 @@ const STRINGS = {
     readingSky:'читаем небо…', skyAhead:'небо появится при взлёте', left:'ЛЕВО', center:'ЦЕНТР', right:'ПРАВО',
     dropsLand:'СБРОСЫ ЗДЕСЬ', escape:'ПОБЕГ?', heading:'КУРС', flyer:'ПИЛОТ',
     theme:{
-      tail:{name:'Tailwind',idle:'ДЕРЖИ ДЛЯ ЗАРЯДА',aim:'СМАХНИ ТУДА, КУДА ЛЕТИТ',good:'ВЕТЕР ЗАПУЩЕН',perfect:'PERFECT ВЕТЕР!',early:'РАНО',late:'ЗАРЯД СОРВАН',start:p=>`${p} взлетает. Поддай ветра вперёд!`},
-      storm:{name:'Storm',idle:'ДЕРЖИ ДЛЯ ЗАРЯДА',aim:'СМАХНИ ТУДА, ГДЕ СПАСЁТСЯ',good:'STORM СБРОШЕНА',perfect:'PERFECT STORM!',early:'РАНО',late:'ЗАРЯД СОРВАН',start:p=>`${p} взлетает. Перекрой путь! 😈`}
+      tail:{name:'Tailwind',idle:'ДЕРЖИ ДЛЯ ЗАРЯДА',aim:'ТКНИ, КУДА ЛЕТИТ',good:'ВЕТЕР ЗАПУЩЕН',perfect:'PERFECT ВЕТЕР!',early:'РАНО',late:'ЗАРЯД СОРВАН',start:p=>`${p} взлетает. Поддай ветра вперёд!`},
+      storm:{name:'Storm',idle:'ДЕРЖИ ДЛЯ ЗАРЯДА',aim:'ТКНИ, ГДЕ СПАСЁТСЯ',good:'STORM СБРОШЕНА',perfect:'PERFECT STORM!',early:'РАНО',late:'ЗАРЯД СОРВАН',start:p=>`${p} взлетает. Перекрой путь! 😈`}
     }
   }
 };
@@ -340,7 +340,7 @@ const LAYERS = ['Mistfield','Drizzle Deck','Cumulus Reach','Gale Shelf','Thunder
 // CHARGE & DROP. The ring closes over CHARGE seconds; the green zone is CENTER ± NORMAL, PERFECT is CENTER ± PERFECT
 // (twice as wide in the FINAL 10). The phone judges its own timing, so network lag never decides a PERFECT.
 // Must match the game's Tuning (DropLead / DropMinAhead / DropMaxAhead / HalfWidth).
-const CHARGE = 1.1, CENTER = 0.8, NORMAL = 0.2, PERFECT = 0.07, LOCKOUT = 1.0, FLICK_PX = 34, AIM_PX = 26;
+const CHARGE = 1.1, CENTER = 0.8, NORMAL = 0.2, PERFECT = 0.07, LOCKOUT = 1.0, PICK = 5, FLICK_PX = 34, AIM_PX = 26;
 const LEAD = 1.75, MIN_AHEAD = 6, MAX_AHEAD = 20, HALF_W = 8;
 const THEME = {
   tail: { ...S.theme.tail, buzz:{ tick:8, drop:[18], perfect:[18, 40, 30], burn:[60] } },
@@ -387,8 +387,9 @@ function setTeam(t) {
 function label(s) { if ($('padlbl').textContent !== s) $('padlbl').textContent = s; }
 function render() {
   $('practice').classList.toggle('hidden', running);
-  $('lanehint').textContent = final ? S.finalLane : running ? T().aim : S.practiceLane;
-  if (!charge && !flash) $('padlbl').textContent = lockUntil > now() ? S.recharging : T().idle;
+  const hint = armed ? `${T().aim} · ${Math.ceil(pickLeft())}s` : final ? S.finalLane : running ? T().aim : S.practiceLane;
+  if ($('lanehint').textContent !== hint) $('lanehint').textContent = hint;
+  if (!charge && !armed && !flash) label(lockUntil > now() ? S.recharging : T().idle);
 }
 
 function connect() {
@@ -471,32 +472,41 @@ function pick(opt) {
 }
 
 // ---------------------------------------------------------------- the charge
-// charge = { at, x, y, aim } while a thumb is down. flash = the last result, shown on the pad for a moment.
-let charge = null, flash = null, lockUntil = 0, pointer = -1;
+// Two beats: hold the pad (charge = { at } while the thumb is down) and let go in the green zone; the charge is then
+// armed = { at, perfect } for PICK seconds while the fan watches the sky and taps a lane. Too slow burns it.
+// aimAt = where a thumb went down on the pad while armed: a flick up (or a tap on a third of the pad) picks the lane.
+// flash = the last result, shown on the pad for a moment.
+let charge = null, armed = null, aimAt = null, flash = null, lockUntil = 0, pointer = -1;
 const elapsed = () => charge ? (now() - charge.at) / 1000 : 0;
 const perfectBand = () => final ? PERFECT * 2 : PERFECT;
 
 function press(x, y) {
-  if (charge || !joined) return;
+  if (!joined) return;
+  if (armed) { aimAt = { x, y }; return; }
+  if (charge) return;
   if (lockUntil > now()) { buzz(T().buzz.burn); return; }
-  charge = { at: now(), x, y, aim: 1 }; flash = null; buzz(T().buzz.tick);
+  charge = { at: now() }; flash = null; buzz(T().buzz.tick);
 }
 function moveTo(x, y) {
-  if (!charge) return;
-  const dx = x - charge.x;
-  charge.aim = dx < -AIM_PX ? 0 : dx > AIM_PX ? 2 : 1;
-  if (charge.y - y > FLICK_PX) flick(charge.aim);
+  if (!aimAt || !armed) return;
+  const dx = x - aimAt.x;
+  if (aimAt.y - y > FLICK_PX) { aimAt = null; drop(dx < -AIM_PX ? 0 : dx > AIM_PX ? 2 : 1); }
 }
-// A thumb lifted without a flick takes the charge back: no penalty, no drop.
-function lift() { if (!charge) return; charge = null; render(); }
-
-function flick(lane) {
-  const t = elapsed();
+// Letting go: the end of a charge (judged here), or a tap on the pad while armed (its third picks the lane).
+function lift(x) {
+  if (aimAt) { const r = pad.getBoundingClientRect(); aimAt = null; if (armed && x !== undefined) drop(Math.max(0, Math.min(2, Math.floor((x - r.left) / r.width * 3)))); return; }
+  if (!charge) return;
+  const t = elapsed(), off = Math.abs(t - CENTER);
   charge = null;
-  const off = Math.abs(t - CENTER);
   if (off > NORMAL) return burn(t < CENTER ? T().early : T().late);
-  const perfect = off <= perfectBand();
-  commit(lane, perfect);
+  armed = { at: now(), perfect: off <= perfectBand() };
+  buzz(armed.perfect ? T().buzz.perfect : T().buzz.drop);
+}
+function drop(lane) {
+  if (!armed) return;
+  const { perfect } = armed;
+  armed = null;
+  commit(lane, perfect); render();
   if (running) send({ t:'drop', lane, perfect });
 }
 function commit(lane, perfect) {
@@ -518,18 +528,31 @@ function burn(text) {
 const pad = $('pad');
 pad.addEventListener('pointerdown', e => { e.preventDefault(); if (charge) return; pointer = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch { /* the flick still works inside the pad */ } press(e.clientX, e.clientY); });
 pad.addEventListener('pointermove', e => { if (e.pointerId === pointer) moveTo(e.clientX, e.clientY); });
-for (const ev of ['pointerup', 'pointercancel']) pad.addEventListener(ev, e => { if (e.pointerId === pointer) { pointer = -1; lift(); } });
-// Keyboard (a judge on a laptop): hold Space to charge, an arrow key flicks into that lane.
+pad.addEventListener('pointerup', e => { if (e.pointerId === pointer) { pointer = -1; lift(e.clientX); } });
+pad.addEventListener('pointercancel', e => { if (e.pointerId === pointer) { pointer = -1; aimAt = null; lift(); } });
+// The sky map is the main target: a tap on a lane drops the armed charge there.
+$('lanes').addEventListener('pointerdown', e => {
+  if (!armed) return;
+  e.preventDefault();
+  const r = e.currentTarget.getBoundingClientRect();
+  drop(Math.max(0, Math.min(2, Math.floor((e.clientX - r.left) / r.width * 3))));
+});
+// Keyboard (a judge on a laptop): hold Space to charge, let go in the green, then an arrow key picks the lane.
 addEventListener('keydown', e => {
   if ($('play').classList.contains('hidden')) return;
-  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat) press(0, 0); }
+  if (e.code === 'Space') { e.preventDefault(); if (!e.repeat && !armed) press(0, 0); }
   const lane = { ArrowLeft:0, ArrowUp:1, ArrowRight:2 }[e.code];
-  if (lane !== undefined && charge) { e.preventDefault(); flick(lane); }
+  if (lane !== undefined && armed) { e.preventDefault(); drop(lane); }
 });
 addEventListener('keyup', e => { if (e.code === 'Space') lift(); });
 
-// A charge that runs past the green zone burns out by itself.
-function tickCharge() { if (charge && elapsed() > CENTER + NORMAL + 0.06) { charge = null; burn(T().late); } }
+// A charge held past the green zone burns out by itself; so does an armed charge nobody aimed in PICK seconds.
+function tickCharge() {
+  if (charge && elapsed() > CENTER + NORMAL + 0.06) { charge = null; burn(T().late); }
+  if (armed && now() - armed.at > PICK * 1000) { armed = null; aimAt = null; burn(S.slow); render(); }
+  if (armed) render();   // the countdown in the lane hint
+}
+const pickLeft = () => armed ? Math.max(0, PICK - (now() - armed.at) / 1000) : 0;
 
 // ---------------------------------------------------------------- drawing
 const lc = $('lanes'), lg = lc.getContext('2d'), pc = $('padc'), pg = pc.getContext('2d');
@@ -568,12 +591,13 @@ function drawLanes(step) {
   const { w, h } = fit(lc), g = lg, t = now() / 1000, storm = team === 'storm';
   g.clearRect(0, 0, w, h);
   if (w < 40 || h < 40) return;
-  const aim = charge ? charge.aim : -1, lw = w / 3;
+  const lw = w / 3, pulse = 0.5 + 0.5 * Math.sin(t * 9);
   for (let i = 0; i < 3; i++) {
-    if (i === aim) { g.fillStyle = storm ? 'rgba(199,125,255,.3)' : 'rgba(94,225,255,.28)'; g.fillRect(i * lw, 0, lw, h); g.strokeStyle = storm ? COL.yellow : COL.aqua; g.lineWidth = 2; g.strokeRect(i * lw + 1, 1, lw - 2, h - 2); }
+    if (armed) { g.globalAlpha = 0.45 + 0.35 * pulse; g.fillStyle = storm ? 'rgba(199,125,255,.22)' : 'rgba(94,225,255,.2)'; g.fillRect(i * lw + 3, 3, lw - 6, h - 6); g.strokeStyle = armed.perfect ? COL.gold : storm ? COL.yellow : COL.aqua; g.lineWidth = 2; g.strokeRect(i * lw + 3, 3, lw - 6, h - 6); g.globalAlpha = 1; }
     if (i) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(i * lw - 1, 0, 2, h); }
-    text(g, i * lw + lw / 2, h - 10, [S.left, S.center, S.right][i], i === aim ? '#fff' : 'rgba(255,255,255,.35)', 10);
+    text(g, i * lw + lw / 2, h - 10, [S.left, S.center, S.right][i], armed ? '#fff' : 'rgba(255,255,255,.35)', armed ? 13 : 10);
   }
+  if (armed) { g.fillStyle = armed.perfect ? COL.gold : storm ? COL.yellow : COL.aqua; g.fillRect(0, h - 4, w * pickLeft() / PICK, 4); }
   const f = flyer();
   if (!f) { text(g, w / 2, h / 2, running ? S.readingSky : S.skyAhead, '#9aa6d6', 13); return; }
   camY += (f.y - camY) * (1 - Math.exp(-step * 15));   // by time, not by frame: same on a 60 Hz or 120 Hz phone
@@ -630,19 +654,26 @@ function drawPad() {
   // green zone and its PERFECT core
   const zOut = radius(CENTER - NORMAL), zIn = radius(CENTER + NORMAL), pb = perfectBand();
   const band = (a, b, col) => { g.fillStyle = col; g.beginPath(); g.arc(cx, cy, a, 0, TAU); g.moveTo(cx + b, cy); g.arc(cx, cy, b, TAU, 0, true); g.fill(); };
-  band(zOut, zIn, 'rgba(125,255,178,.16)');
-  band(radius(CENTER - pb), radius(CENTER + pb), 'rgba(255,209,90,.42)');
-  circle(g, cx, cy, zOut, 'rgba(125,255,178,.5)', 1.5); circle(g, cx, cy, zIn, 'rgba(125,255,178,.5)', 1.5);
+  if (!armed) {   // armed: the timing is done, only the lane is left
+    band(zOut, zIn, 'rgba(125,255,178,.16)');
+    band(radius(CENTER - pb), radius(CENTER + pb), 'rgba(255,209,90,.42)');
+    circle(g, cx, cy, zOut, 'rgba(125,255,178,.5)', 1.5); circle(g, cx, cy, zIn, 'rgba(125,255,178,.5)', 1.5);
+  }
 
-  // aim arrows
-  if (charge) for (let i = 0; i < 3; i++)
-    text(g, cx + (i - 1) * Math.min(w * 0.36, R * 1.25), 30, ['↖', '↑', '↗'][i], i === charge.aim ? '#fff' : 'rgba(255,255,255,.3)', i === charge.aim ? 24 : 17);
+  // armed: the three lanes as arrows, and the time left to pick one as an arc around the core
+  if (armed) {
+    for (let i = 0; i < 3; i++) text(g, cx + (i - 1) * Math.min(w * 0.36, R * 1.25), 30, ['↖', '↑', '↗'][i], '#fff', 22);
+    const col = armed.perfect ? COL.gold : storm ? COL.yellow : COL.aqua;
+    g.save(); g.shadowColor = col; g.shadowBlur = 16; g.strokeStyle = col; g.lineWidth = 5; g.lineCap = 'round';
+    g.beginPath(); g.arc(cx, cy, core + 12, -Math.PI / 2, -Math.PI / 2 + TAU * pickLeft() / PICK); g.stroke(); g.restore();
+    label(S.armed);
+  }
 
   // the closing ring
-  const s = elapsed(), r = charge ? radius(s) : R, inZone = charge && Math.abs(s - CENTER) <= NORMAL, inPerfect = charge && Math.abs(s - CENTER) <= pb;
+  const s = elapsed(), r = charge ? radius(s) : armed ? core + 12 : R, inZone = charge && Math.abs(s - CENTER) <= NORMAL, inPerfect = charge && Math.abs(s - CENTER) <= pb;
   const ringCol = inPerfect ? COL.gold : inZone ? COL.green : storm ? COL.yellow : COL.cyan;
   if (charge) label(inPerfect ? S.padNow : inZone ? S.padFlick : S.padWait);
-  g.save(); g.shadowColor = ringCol; g.shadowBlur = charge ? 18 : 6; g.globalAlpha = charge ? 1 : 0.45;
+  g.save(); g.shadowColor = ringCol; g.shadowBlur = charge ? 18 : 6; g.globalAlpha = charge ? 1 : armed ? 0 : 0.45;
   if (storm) {
     g.beginPath(); g.strokeStyle = ringCol; g.lineWidth = 3;
     const n = 22;
@@ -707,7 +738,7 @@ window.__seek = rt => {
   for (; logAt < log.length && log[logAt].rt <= rt; logAt++) {
     vnow = ms(log[logAt].rt); fireTimers();
     const m = log[logAt].m;
-    if (m.t === '_charge') { charge = { at: now(), x: 0, y: 0, aim: m.lane ?? 1 }; flash = null; }
+    if (m.t === '_charge') { charge = { at: now() }; flash = null; }
     else if (m.t === '_drop') { charge = null; commit(m.lane, m.perfect); }
     else if (m.t === '_predict') pick(m.opt);
     else on(m);

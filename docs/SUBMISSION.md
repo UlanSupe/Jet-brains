@@ -23,7 +23,7 @@ Most booth games are a solo aim test with a leaderboard to keep people around; i
 
 One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone waiting scans
 a QR code (no app, no login) and becomes the wind with a one-thumb game of their own, **Charge & Drop**: hold
-the ring while it closes in, and when it crosses the green zone flick up into one of three lanes above the flyer.
+the ring while it closes in and let go in the green zone, then tap one of three lanes above the flyer within 5 s.
 **Tailwind** throws lift where the flyer is going; **Storm** drops thunderclouds where it will try to escape.
 Dead-centre timing is a PERFECT, a bigger thermal or a wider cloud that hunts. Timing is a skill on the phone, aim
 is a read of the player at the booth, and each side has its own look, colours and haptics. In the last 10 seconds
@@ -62,8 +62,8 @@ are a solo aim test with a leaderboard to keep people around. We wanted the line
 ## What it does
 One fan flies a little sky spirit up through nine cloud layers in a 75-second arcade climb. Everyone in the queue
 scans a QR code (no app, no login) and becomes the wind with its own one-thumb game, **Charge & Drop**: hold the
-ring while it closes in, then flick up into one of three lanes above the flyer at the moment it's in the green
-zone. **Tailwind** throws lift where the flyer is going, **Storm** drops clouds where it will escape; dead-centre
+ring while it closes in and let go in the green zone, then read the flyer and tap one of three lanes above it
+within 5 seconds. **Tailwind** throws lift where the flyer is going, **Storm** drops clouds where it will escape; dead-centre
 timing makes a PERFECT. Every drop carries its player's name and scores by what it did to the flyer, and in the
 last 10 seconds the PERFECT zone doubles. The run ends with a flight card on the player's phone, daily boards for
 flyers *and* winds, and a dashboard that tells the events team how many people actually engaged.
@@ -125,8 +125,8 @@ and the events team can't tell how many people actually engaged.
 
 **Approach:** give the queue a real role without slowing the line. Joining has to take seconds, so phones use a
 web page from a QR code: no app, no account. The crowd needs agency that matters, so the two teams spawn things
-in the flyer's world, through a one-thumb mini-game a stranger learns in three seconds: hold a closing ring, flick
-into a lane when it's green. Timing is the skill, choosing the lane is the read of the flyer, and team limits keep a
+in the flyer's world, through a one-thumb mini-game a stranger learns in three seconds: hold a closing ring, let go
+when it's green, tap a lane. Timing is the skill, choosing the lane is the read of the flyer, and team limits keep a
 big team from drowning a small one. The flyer stays in control: the game owns all rules and physics, and the crowd shapes the sky around them.
 Each run is short (75 s) so the line keeps moving, and ends with something to take away (a flight card) and a
 reason to stay (daily boards, a hidden Golden Feather, secret callsigns).
@@ -151,8 +151,8 @@ from anywhere). To play every part yourself:
    minute to wake up on the first visit.
 2. Scan the QR code on the screen with a phone, enter a nickname and pick Tailwind or Storm.
 3. On the computer press Space, type a three-letter callsign and press Space again, pick a wisp colour and press
-   Space to take off (Space / W / ↑ to flap, hold to glide, A / D to steer). On the phone hold the ring and, when
-   it turns green, flick up into a lane (on a laptop: hold Space, press ← ↑ →): a thermal or storm cloud lands in
+   Space to take off (Space / W / ↑ to flap, hold to glide, A / D to steer). On the phone hold the ring, let go
+   when it turns green, then tap a lane within 5 s (on a laptop: hold and release Space, press ← ↑ →): a thermal or storm cloud lands in
    that lane on the big screen with your name.
 4. After the run, scan the results QR for the flight card. The dashboard is at `/dashboard`.
 
