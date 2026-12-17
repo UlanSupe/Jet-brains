@@ -267,6 +267,21 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
+    public async Task Phone_page_serves_all_locales_and_browser_language_selection()
+    {
+        using var response = await _client.GetAsync("/?room=TEST");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal("text/html", response.Content.Headers.ContentType?.MediaType);
+        var html = await response.Content.ReadAsStringAsync();
+        Assert.Contains("const STRINGS = {", html);
+        foreach (var language in new[] { "en", "es", "pt", "fr", "ru" })
+            Assert.Contains($"  {language}: {{", html);
+        Assert.Contains("navigator.languages", html);
+        Assert.Contains("get('lang')", html);
+        Assert.Contains("document.documentElement.lang", html);
+    }
+
+    [Fact]
     public async Task Judge_route_serves_one_page_with_game_phone_and_dashboard_in_one_room()
     {
         using var response = await _client.GetAsync("/judge");

@@ -46,8 +46,9 @@ script can't swing a team), stores runs and serves the flight cards, the dashboa
 
 **JetBrains tools:** built in **Rider**, the main IDE for reviewing, fixing and running everything. **Junie**
 inside Rider wrote the relay's integration tests (12 with real WebSocket clients), the GitHub Actions CI with
-**Qodana** and a **JetBrains HTTP Client** smoke suite, the Docker/Render deploy and the booth report. Most of
-the other code was written with Claude Code and reviewed in Rider. The `.idea` and `.junie` folders are committed.
+**Qodana** and a **JetBrains HTTP Client** smoke suite, the Docker/Render deploy and the booth report. **JetBrains Air**
+built the flight-card video clip and the phone page in five languages. Most of the other code was written with Claude
+Code and reviewed in Rider. The `.idea` and `.junie` folders are committed.
 
 **Tested under load:** 100 simulated phones on the hosted relay, 14,702 taps, none lost, about 10 ms added over a
 single phone; with Charge & Drop on a local relay, 100 phones and 3,600 drops, none lost.
@@ -80,8 +81,8 @@ overlay at once.
   dashboard and a one-day booth report.
 - Plain HTML/JS phone pages, so joining takes seconds.
 - **Rider** for everything, **Junie** for the relay's integration tests, CI with **Qodana** and a **JetBrains HTTP
-  Client** suite, the Docker/Render deploy and the booth report. Most other code was written with Claude Code and
-  reviewed in Rider.
+  Client** suite, the Docker/Render deploy and the booth report; **JetBrains Air** for the flight clip and the five
+  phone languages. Most other code was written with Claude Code and reviewed in Rider.
 
 ## Challenges
 - **Fairness:** a big team could drown a small one, so each team keeps at most six drops in the sky (a seventh
@@ -111,11 +112,11 @@ written outcome and someone reads every diff before it lands.
 ## Built with
 
 Unity, C#, URP 2D, ASP.NET Core, .NET 10, WebSockets, JavaScript, HTML, CSS, Docker, Render, GitHub Actions,
-Qodana, JetBrains HTTP Client, Rider, Junie, xUnit, Remotion, ElevenLabs
+Qodana, JetBrains HTTP Client, Rider, Junie, JetBrains Air, xUnit, Remotion, ElevenLabs
 
 ## AI tools
 
-Junie (in Rider), Claude Code, ElevenLabs (voice-over, sound effects and Eleven Music).
+Junie (in Rider), JetBrains Air, Claude Code, ElevenLabs (voice-over, sound effects and Eleven Music).
 
 ## Methodology write-up
 

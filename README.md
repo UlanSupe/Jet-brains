@@ -48,6 +48,9 @@ Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?
 | [Online view](https://updraft-relay.onrender.com/overlay?bg=1) | The stream overlay as a live view of a booth: sky, feed and join QR. Room `BOOTH` unless `&room=`. |
 | [Stage screen](https://updraft-relay.onrender.com/stage) | A second monitor for the line: join QR, today's top flyers and winds. |
 
+The phone page follows the browser language (English, Spanish, Brazilian Portuguese, French or Russian); append
+`&lang=es`, `&lang=pt`, `&lang=fr` or `&lang=ru` to its `/?room=...` URL to choose one.
+
 Opening the bare link on a computer starts the game; phones land on the join page. The free host sleeps after 15 idle minutes: the first visit can take about a minute, and boards reset on restart.
 
 ![Attract screen](docs/media/attract.png)
@@ -95,8 +98,10 @@ signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as p
 - **Phones keep their seat** — a phone that drops off the venue Wi-Fi comes back as the same player, with its
   team and points (a random key kept in the browser; the newest connection with that key wins).
 - **Flight card** — every run gets a shareable 1080×1350 card (altitude curve vs. the win line, rank, crowd verdict),
-  downloadable or shared from the phone. Served by the relay itself: no cloud bucket needed. The card link carries the
-  flight inside it, so the card still opens after the fan leaves the booth Wi-Fi, and *Share* hands out a public link.
+  downloadable or shared from the phone. Tap **Clip** for a vertical flight video; it shares the MP4/WebM when file
+  sharing is available, otherwise it downloads it (2 seconds with reduced motion). Served by the relay itself: no cloud
+  bucket needed. The card link carries the flight inside it, so the card still opens after the fan leaves the booth
+  Wi-Fi, and *Share* hands out a public link.
 - **Clean names on the big screen** — nicknames and callsigns pass a word filter in the relay (leetspeak folded,
   English and Russian); a blocked nickname becomes `Wind 7`, a blocked callsign `???`. Real names like *Cassie* pass.
 - **Stage screen** (`/stage?room=BOOTH`) — for a second monitor facing the line: a big join QR, today's top flyers and
@@ -305,8 +310,9 @@ checks each drop names a real lane and comes no faster than a real charge can, w
   booth report with its board timezone (in `relay/Program.cs` and the dashboard). Its rules live in [.junie/guidelines.md](.junie/guidelines.md), its deploy plan in
   [.junie/plans/](.junie/plans/), and the task cards it worked from in [docs/JUNIE_TASKS.md](docs/JUNIE_TASKS.md).
 - **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
-- **JetBrains Air** — two cards are written for it in [docs/AIR_TASKS.md](docs/AIR_TASKS.md) (the flight clip for
-  social media, the phone page in five languages); they are not done yet.
+- **JetBrains Air** — built the two cards in [docs/AIR_TASKS.md](docs/AIR_TASKS.md): the *Clip* button on the flight
+  card (a 6-second 1080×1920 video recorded in the browser) and the phone page in five languages, with a test.
+  Review found one bug (`&lang=en` was ignored on a non-English phone) and fixed it.
 - The `.idea` and `.junie` folders are committed as they were used.
 - Outside JetBrains: most of the code was written with Claude Code (as the commit messages say); Rider is where it
   was reviewed, fixed and run.

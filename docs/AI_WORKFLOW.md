@@ -55,6 +55,14 @@ diffs, and Junie's tests now guard Claude Code's relay.
 | **What it built** | The endpoint with date and room validation, per-day counter snapshots alongside the existing `/stats`, the dashboard section with downloads and print styles, and an integration test (11 green). It flagged that live counters reset when the relay restarts and documented it. |
 | **What I fixed** | Review caught a day mismatch: the leaderboard used the server's `TZ` day while the dashboard and report used the booth browser's date, so near midnight they showed different days. `/api/top` now takes `day=` from the dashboard, with validation and a test (12 green). A mutation check confirmed the suite has teeth: deleting the rate-limit line turns the gust test red. |
 
+### Card A + B · Flight clip and five languages — JetBrains Air
+
+| | |
+|---|---|
+| **Asked** | A *Clip* button on the flight card: a 6-second 9:16 video of the climb drawn on a canvas, shared as a file or downloaded, short and still under reduced motion. And the phone page in English, Spanish, Brazilian Portuguese, French and Russian, chosen by the browser or `&lang=`. |
+| **What it built** | `recordClip` in `card.html` (canvas `captureStream` + `MediaRecorder`, MP4 first, WebM fallback, the button hidden where recording is not supported) and a `STRINGS` table in the phone page with every label, toast and canvas word, plus a relay test that all five languages are served. Messages the relay sends in English ("your lift caught …") are translated on the phone. |
+| **What I fixed** | `&lang=en` (and `&lang=pt-BR`) fell through to the browser language, so a Russian phone could not switch to English; now both work. Checked by hand: a Russian phone through a whole flight (drops land, toasts translated), French and Portuguese join screens on a 375 px phone, and the clip records a 1.2 MB MP4. |
+
 ## What worked, what didn't
 
 **Worked**

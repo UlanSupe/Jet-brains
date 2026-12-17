@@ -10,7 +10,7 @@
   main { max-width:520px; margin:0 auto; padding:calc(18px + env(safe-area-inset-top)) 18px calc(24px + env(safe-area-inset-bottom)); display:grid; gap:16px; }
   h1 { margin:0; text-align:center; font-size:14px; letter-spacing:.24em; color:var(--dim); }
   img { width:100%; border-radius:24px; box-shadow:0 30px 80px -30px rgba(94,225,255,.5); -webkit-user-select:auto; user-select:auto; }
-  .row { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+  .row { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
   .hint { text-align:center; color:var(--dim); font-size:13px; font-weight:500; }
   #err { text-align:center; color:var(--dim); padding:40px 0; }
 </style>
@@ -24,6 +24,7 @@
   <div class="row" id="actions" hidden>
     <button class="btn" id="save">Save image</button>
     <button class="btn ghost" id="share">Share</button>
+    <button class="btn ghost" id="clip">Clip</button>
   </div>
   <div class="hint">On iPhone you can also press and hold the card to save it.</div>
 </main>
@@ -52,6 +53,7 @@ const linked = location.hash.length > 1 && fromLink();
 if (linked) draw(linked);
 else fetch('/api/run/' + encodeURIComponent(id)).then(r => r.ok ? r.json() : Promise.reject()).then(draw).catch(() => $('err').textContent = 'This flight card could not be found.');
 function $(x) { return document.getElementById(x); }
+if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) $('clip').hidden = true;
 
 function draw(run) {
   const c = $('c'), g = c.getContext('2d'), W = 1080, H = 1350, layer = Math.max(1, Math.min(9, run.layer || 1));
@@ -130,6 +132,146 @@ function draw(run) {
     else if (navigator.share) navigator.share({ url: shareUrl, title: 'My UPDRAFT flight' });
     else { navigator.clipboard?.writeText(shareUrl); $('share').textContent = 'Link copied'; }
   };
+  $('clip').onclick = () => recordClip(run);
+}
+
+async function recordClip(run) {
+  const button = $('clip'), reducedMotion = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const duration = reducedMotion ? 2000 : 6000, canvas = document.createElement('canvas');
+  canvas.width = 1080; canvas.height = 1920;
+  const g = canvas.getContext('2d'), stream = canvas.captureStream(30);
+  const mimeType = ['video/mp4', 'video/webm;codecs=vp9', 'video/webm'].find(type => MediaRecorder.isTypeSupported?.(type));
+  let recorder, frameId;
+  button.disabled = true;
+  try {
+    recorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    const started = performance.now();
+    drawClipFrame(g, run, reducedMotion ? 1 : 0, reducedMotion ? duration : 0, reducedMotion);
+    const blob = await new Promise((resolve, reject) => {
+      const chunks = [];
+      recorder.ondataavailable = event => { if (event.data.size) chunks.push(event.data); };
+      recorder.onerror = event => reject(event.error || new Error('Clip recording failed'));
+      recorder.onstop = () => resolve(new Blob(chunks, { type: recorder.mimeType || mimeType || 'video/webm' }));
+      recorder.start();
+      const frame = now => {
+        if (recorder.state !== 'recording') return;
+        const elapsed = Math.min(duration, now - started), progress = reducedMotion ? 1 : Math.min(1, elapsed / 4000);
+        drawClipFrame(g, run, progress, elapsed, reducedMotion);
+        button.textContent = `Clip ${Math.floor(elapsed / duration * 100)}%`;
+        if (elapsed >= duration) recorder.stop();
+        else frameId = requestAnimationFrame(frame);
+      };
+      frameId = requestAnimationFrame(frame);
+    });
+    const actualType = recorder.mimeType || mimeType || 'video/webm';
+    const extension = actualType.includes('mp4') ? 'mp4' : 'webm';
+    const safeName = String(run.name || 'flight').replace(/[^a-z0-9_-]+/gi, '-').replace(/^-|-$/g, '').slice(0, 40) || 'flight';
+    const filename = `updraft-${safeName}.${extension}`;
+    const file = new File([blob], filename, { type: actualType });
+    let shared = false;
+    try {
+      if (navigator.share && navigator.canShare?.({ files: [file] })) {
+        await navigator.share({ files: [file], title: 'My UPDRAFT flight' });
+        shared = true;
+      }
+    } catch (error) { if (error.name === 'AbortError') return; }
+    if (!shared) downloadClip(blob, filename);
+  } catch (error) {
+    console.error('Could not create UPDRAFT clip', error);
+  } finally {
+    if (frameId) cancelAnimationFrame(frameId);
+    if (recorder?.state === 'recording') recorder.stop();
+    stream.getTracks().forEach(track => track.stop());
+    button.disabled = false;
+    button.textContent = 'Clip';
+  }
+}
+
+function downloadClip(blob, filename) {
+  const url = URL.createObjectURL(blob), a = document.createElement('a');
+  a.href = url; a.download = filename; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function drawClipFrame(g, run, progress, elapsed, reducedMotion) {
+  const W = 1080, H = 1920, targetMeters = Math.max(0, Number(run.meters) || 0);
+  const path = Array.isArray(run.path) ? run.path.slice(0, 60).map(m => Math.max(0, Number(m) || 0)) : [];
+  const values = path.length > 1 ? path : [path[0] || 0, targetMeters];
+  const top = Math.max(1, Number(run.top) || 5400, targetMeters);
+  const position = progress * (values.length - 1), index = Math.floor(position), fraction = position - index;
+  const currentMeters = progress >= 1 ? targetMeters : values[index] + ((values[Math.min(index + 1, values.length - 1)] - values[index]) * fraction);
+  const layer = Math.max(1, Math.min(9, Math.floor(currentMeters / 600) + 1));
+  const bg = g.createLinearGradient(0, 0, 0, H);
+  bg.addColorStop(0, SKY[Math.min(8, layer + 1)]); bg.addColorStop(.6, SKY[layer - 1]); bg.addColorStop(1, SKY[Math.max(0, layer - 3)]);
+  g.fillStyle = bg; g.fillRect(0, 0, W, H);
+  const glow = (x, y, r, col, a) => { const rg = g.createRadialGradient(x, y, 0, x, y, r); rg.addColorStop(0, col); rg.addColorStop(1, 'transparent'); g.globalAlpha = a; g.fillStyle = rg; g.fillRect(x - r, y - r, r * 2, r * 2); g.globalAlpha = 1; };
+  glow(160, 120, 700, '#5ee1ff', .35); glow(980, 1780, 760, '#c77dff', .35);
+  let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 110; i++) { g.globalAlpha = rnd() * .7 * Math.min(1, layer / 6); g.fillStyle = '#fff'; g.beginPath(); g.arc(rnd() * W, rnd() * 1100, rnd() * 2.4, 0, 7); g.fill(); }
+  g.globalAlpha = 1;
+
+  roundRect(g, 60, 60, W - 120, H - 120, 56); g.fillStyle = 'rgba(8,12,34,.55)'; g.fill(); g.strokeStyle = 'rgba(255,255,255,.18)'; g.lineWidth = 2; g.stroke();
+  g.textAlign = 'center';
+  g.fillStyle = '#9aa6d6'; g.font = `700 26px ${FONT}`; spaced(g, 'FLIGHT CARD · ' + (run.day || '') + (run.sky ? ' · ' + run.sky : ''), W / 2, 170, 6);
+  g.fillStyle = '#ffd15a'; g.font = `800 40px ${FONT}`; spaced(g, run.name || '???', W / 2, 300, 18);
+  g.fillStyle = '#fff'; g.font = `900 150px ${FONT}`; g.shadowColor = 'rgba(94,225,255,.6)'; g.shadowBlur = 36;
+  g.fillText(`${Math.round(currentMeters).toLocaleString('en')} m`, W / 2, 500); g.shadowBlur = 0;
+  g.fillStyle = '#c9d4ff'; g.font = `700 34px ${FONT}`; spaced(g, `LAYER ${layer} · ${LAYERS[layer - 1]}`, W / 2, 570, 4);
+
+  const gx = 140, gy = 680, gw = W - 280, gh = 620;
+  roundRect(g, gx - 30, gy - 30, gw + 60, gh + 70, 30); g.fillStyle = 'rgba(255,255,255,.05)'; g.fill();
+  for (let l = 1; l < 9; l++) { const y = gy + gh - l / 9 * gh; g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 2; g.beginPath(); g.moveTo(gx, y); g.lineTo(gx + gw, y); g.stroke(); }
+  const py = gy + gh - Math.min(1, (Number(run.par) || 2700) / top) * gh;
+  g.setLineDash([14, 10]); g.strokeStyle = '#ffd15a'; g.lineWidth = 3; g.beginPath(); g.moveTo(gx, py); g.lineTo(gx + gw, py); g.stroke(); g.setLineDash([]);
+  g.textAlign = 'right'; g.fillStyle = '#ffd15a'; g.font = `700 20px ${FONT}`; g.fillText('TAILWIND LINE', gx + gw, py - 12);
+  const end = progress * (values.length - 1), whole = Math.floor(end), pts = [];
+  for (let i = 0; i <= whole; i++) pts.push([gx + i / (values.length - 1) * gw, gy + gh - Math.min(1, values[i] / top) * gh]);
+  if (whole < values.length - 1) {
+    const altitude = values[whole] + (values[whole + 1] - values[whole]) * (end - whole);
+    pts.push([gx + end / (values.length - 1) * gw, gy + gh - Math.min(1, altitude / top) * gh]);
+  }
+  if (pts.length) {
+    const fill = g.createLinearGradient(0, gy, 0, gy + gh); fill.addColorStop(0, 'rgba(94,225,255,.45)'); fill.addColorStop(1, 'rgba(94,225,255,0)');
+    g.beginPath(); g.moveTo(pts[0][0], gy + gh); pts.forEach(p => g.lineTo(p[0], p[1])); g.lineTo(pts.at(-1)[0], gy + gh); g.fillStyle = fill; g.fill();
+    g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(p[0], p[1]) : g.moveTo(p[0], p[1])); g.strokeStyle = '#5ee1ff'; g.lineWidth = 6; g.lineJoin = 'round'; g.shadowColor = '#5ee1ff'; g.shadowBlur = 24; g.stroke(); g.shadowBlur = 0;
+    const head = pts.at(-1); g.fillStyle = '#5ee1ff'; g.shadowColor = '#5ee1ff'; g.shadowBlur = 30; g.beginPath(); g.arc(head[0], head[1], 17, 0, 7); g.fill();
+    g.fillStyle = '#fff'; g.shadowBlur = 0; g.beginPath(); g.arc(head[0], head[1], 8, 0, 7); g.fill();
+  }
+  g.textAlign = 'left'; g.fillStyle = '#9aa6d6'; g.font = `700 20px ${FONT}`; g.fillText('0s', gx, gy + gh + 30);
+  g.textAlign = 'right'; g.fillText('75s', gx + gw, gy + gh + 30);
+
+  g.textAlign = 'center';
+  stat(g, W * .2, 1450, (run.score || 0).toLocaleString('en'), 'SCORE');
+  stat(g, W * .4, 1450, '+' + (run.style || 0).toLocaleString('en'), 'STYLE');
+  stat(g, W * .6, 1450, '#' + (run.rank || '–'), 'TODAY');
+  stat(g, W * .8, 1450, String(run.crowd || 0), 'WINDS');
+
+  const badges = (run.badges || []).slice(0, 4), badgeStart = 4.02, badgeDelay = .27;
+  const visibleBadges = reducedMotion ? badges.length : Math.max(0, Math.min(badges.length, Math.floor((elapsed / 1000 - badgeStart) / badgeDelay) + 1));
+  if (visibleBadges) {
+    g.font = `800 22px ${FONT}`;
+    const pad = 22, gap = 14, widths = badges.map(b => g.measureText(b).width + pad * 2 + b.length * 2);
+    const scale = Math.min(1, 900 / (widths.reduce((a, b) => a + b, 0) + gap * (badges.length - 1)));
+    let x = W / 2 - (widths.reduce((a, b) => a + b, 0) + gap * (badges.length - 1)) * scale / 2;
+    badges.slice(0, visibleBadges).forEach((b, i) => {
+      const pop = reducedMotion ? 1 : Math.min(1, Math.max(0, (elapsed / 1000 - badgeStart - i * badgeDelay) / .16));
+      g.save(); g.translate(x + widths[i] * scale / 2, 1575); g.scale(scale * pop, scale * pop);
+      roundRect(g, -widths[i] / 2, -23, widths[i], 46, 23); g.fillStyle = 'rgba(255,209,90,.16)'; g.fill(); g.strokeStyle = 'rgba(255,209,90,.6)'; g.lineWidth = 2; g.stroke();
+      g.fillStyle = '#ffd15a'; g.textAlign = 'center'; spaced(g, b, 0, 8, 2);
+      g.restore(); x += (widths[i] + gap) * scale;
+    });
+  }
+  const verdictAt = 4.08 + badges.length * badgeDelay, seconds = elapsed / 1000;
+  const verdictAlpha = reducedMotion ? 1 : Math.min(1, Math.max(0, (seconds - verdictAt) / .18));
+  if (verdictAlpha) {
+    g.globalAlpha = verdictAlpha; g.fillStyle = run.verdict === 'tail' ? '#5ee1ff' : '#c77dff'; g.font = `800 32px ${FONT}`;
+    spaced(g, (run.verdict === 'tail' ? '▲ TAILWIND WON THE SKY' : '⚡ STORM WON THE SKY') + (run.mvp ? ` · MVP ${run.mvp}` : ''), W / 2, 1690, 3); g.globalAlpha = 1;
+  }
+  const wordmarkAt = Math.max(5.55, verdictAt + .38), wordmarkAlpha = reducedMotion ? 1 : Math.min(1, Math.max(0, (seconds - wordmarkAt) / .2));
+  if (wordmarkAlpha) {
+    g.globalAlpha = wordmarkAlpha; g.fillStyle = '#eef3ff'; g.font = `900 64px ${FONT}`; g.shadowColor = 'rgba(94,225,255,.6)'; g.shadowBlur = 20;
+    spaced(g, 'UPDRAFT', W / 2, 1800, 14); g.shadowBlur = 0; g.globalAlpha = 1;
+  }
 }
 
 function stat(g, x, y, v, label) { g.fillStyle = '#fff'; g.font = `900 64px ${FONT}`; g.fillText(v, x, y); g.fillStyle = '#9aa6d6'; g.font = `700 22px ${FONT}`; spaced(g, label, x, y + 42, 6); }

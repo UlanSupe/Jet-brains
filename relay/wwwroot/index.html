@@ -6,7 +6,7 @@
 <script>if (!location.search.includes('room=') && matchMedia('(pointer: fine)').matches) location.replace('/play/');</script>
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#070b1c">
-<title>UPDRAFT · be the wind</title>
+<title></title>
 <link rel="stylesheet" href="/style.css?v=4">
 <style>
   main { min-height:100%; display:flex; flex-direction:column; gap:10px; padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); max-width:520px; margin:0 auto; }
@@ -114,33 +114,33 @@
 <main id="join">
   <div class="hero">
     <div class="wordmark">UPDRAFT</div>
-    <p>You're in line. Now you're also the weather.</p>
+    <p data-i18n="intro"></p>
   </div>
-  <input id="name" maxlength="12" placeholder="Your nickname" autocomplete="off" enterkeyhint="done">
+  <input id="name" maxlength="12" data-i18n-placeholder="nickname" autocomplete="off" enterkeyhint="done">
   <div class="teams">
     <button class="team tail" data-team="tail">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l7-6 7 6"/><path d="M5 18l7-6 7 6" opacity=".55"/></svg>
-      <b>TAILWIND</b><small>Throw lift where<br>the flyer is going.</small>
+      <b>TAILWIND</b><small><span data-i18n="tailBlurb1"></span><br><span data-i18n="tailBlurb2"></span></small>
     </button>
     <button class="team storm" data-team="storm">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13.5 2 5 14h6l-1.5 8L19 9.5h-6.2z"/></svg>
-      <b>STORM</b><small>Drop clouds where<br>the flyer will escape.</small>
+      <b>STORM</b><small><span data-i18n="stormBlurb1"></span><br><span data-i18n="stormBlurb2"></span></small>
     </button>
   </div>
   <div class="glass steps">
-    <div><i>1</i>Hold the ring. It closes in.</div>
-    <div><i>2</i>Green zone = charged. Dead centre = PERFECT.</div>
-    <div><i>3</i>Flick up into a lane: where will the flyer be?</div>
+    <div><i>1</i><span data-i18n="step1"></span></div>
+    <div><i>2</i><span data-i18n="step2"></span></div>
+    <div><i>3</i><span data-i18n="step3"></span></div>
   </div>
-  <div class="status" id="joinStatus">connecting…</div>
+  <div class="status" id="joinStatus"></div>
 </main>
 
 <main id="play" class="hidden">
   <div class="glass top">
-    <div class="who"><small id="phaseLbl">NEXT FLYER</small><b id="player">—</b></div>
+    <div class="who"><small id="phaseLbl" data-i18n="phaseNext"></small><b id="player">—</b></div>
     <div class="alt">
-      <span>Layer <b id="layer">–</b>/9 · <b id="altm">0 m</b></span>
-      <div class="track"><i id="altBar"></i><div class="par" id="par" title="Tailwind wins above this line"></div></div>
+      <span><span data-i18n="layer"></span> <b id="layer">–</b>/9 · <b id="altm">0 m</b></span>
+      <div class="track"><i id="altBar"></i><div class="par" id="par" data-i18n-title="parTitle"></div></div>
     </div>
     <div class="clock" id="clock"><span id="time">–</span></div>
   </div>
@@ -149,40 +149,192 @@
     <div class="lanehint" id="lanehint"></div>
     <div id="toast" role="status" aria-live="polite"></div>
   </div>
-  <div class="pad" id="pad" role="button" aria-label="Charge pad: hold, then flick up into a lane. Keyboard: hold Space, then press an arrow.">
+  <div class="pad" id="pad" role="button" data-i18n-aria-label="padAria">
     <canvas id="padc"></canvas>
-    <div class="practice" id="practice">PRACTICE</div>
-    <div class="padlbl" id="padlbl">HOLD TO CHARGE</div>
+    <div class="practice" id="practice" data-i18n="practice"></div>
+    <div class="padlbl" id="padlbl"></div>
   </div>
-  <div class="mine-stats">You: <b id="myPts">0</b> pts · <b id="myDrops">0</b> drops · <b id="myTotal">0</b> today · <button class="switch" id="switch">switch side</button></div>
+  <div class="mine-stats"><span data-i18n="you"></span>: <b id="myPts">0</b> <span data-i18n="pts"></span> · <b id="myDrops">0</b> <span data-i18n="drops"></span> · <b id="myTotal">0</b> <span data-i18n="today"></span> · <button class="switch" id="switch" data-i18n="switch"></button></div>
 </main>
 
 <main id="end" class="hidden">
   <div class="end">
     <div class="glass verdict" id="verdictCard">
-      <div class="kick">FLIGHT OVER</div>
+      <div class="kick" data-i18n="flightOver"></div>
       <div class="big" id="verdict">—</div>
     </div>
     <div class="stats">
-      <div class="glass"><b id="eDrops">0</b><small>DROPS</small></div>
-      <div class="glass"><b id="ePts">0</b><small>POINTS</small></div>
-      <div class="glass"><b id="eRank">–</b><small>WIND RANK</small></div>
+      <div class="glass"><b id="eDrops">0</b><small data-i18n="drops"></small></div>
+      <div class="glass"><b id="ePts">0</b><small data-i18n="points"></small></div>
+      <div class="glass"><b id="eRank">–</b><small data-i18n="windRank"></small></div>
     </div>
     <div class="prophet" id="eProphet"></div>
-    <div class="status">Stay close — the next flyer takes off in a moment.</div>
+    <div class="status" data-i18n="stayClose"></div>
   </div>
 </main>
 
 <div class="sheet" id="predictSheet">
-  <h2 id="predictTitle">CALL IT</h2>
-  <div class="q" id="predictQ">How high will they fly?</div>
+  <h2 id="predictTitle"></h2>
+  <div class="q" id="predictQ"></div>
   <div class="timer"><i id="predictTimer"></i></div>
   <div class="opts" id="predictOpts"></div>
 </div>
 
 <script>
+const STRINGS = {
+  en: {
+    title:'UPDRAFT · be the wind', intro:"You're in line. Now you're also the weather.", nickname:'Your nickname',
+    tailBlurb1:'Throw lift where', tailBlurb2:'the flyer is going.', stormBlurb1:'Drop clouds where', stormBlurb2:'the flyer will escape.',
+    step1:'Hold the ring. It closes in.', step2:'Green zone = charged. Dead centre = PERFECT.', step3:'Flick up into a lane: where will the flyer be?',
+    connecting:'Connecting…', phaseNext:'NEXT FLYER', phaseNow:'NOW FLYING', phaseLanded:'JUST LANDED', layer:'Layer',
+    parTitle:'Tailwind wins above this line', padAria:'Charge pad: hold, then flick up into a lane. Keyboard: hold Space, then press an arrow.',
+    practice:'PRACTICE', holdCharge:'HOLD TO CHARGE', padNow:'NOW! DEAD CENTRE', padFlick:'FLICK UP NOW!', padWait:'WAIT FOR THE GREEN…',
+    you:'You', pts:'pts', drops:'drops', today:'today', switch:'switch side',
+    flightOver:'FLIGHT OVER', points:'points', windRank:'WIND RANK', stayClose:'Stay close — the next flyer takes off in a moment.',
+    phaseWaiting:'waiting…', recharging:'RECHARGING…', finalLane:'FINAL 10 · PERFECT ZONE ×2', practiceLane:'PRACTICE · LANES GO LIVE AT TAKE-OFF',
+    connected:room => `Connected · room ${room}`, reconnecting:'Reconnecting…', full:'The booth is full — trying again in a moment', second:'1s',
+    switched:name => `You're on ${name} now`,
+    sourceLift:'your lift caught ', sourceStorm:'your storm hit ',
+    feedbackTail:player => `your lift caught ${player}!`, feedbackStorm:player => `your storm hit ${player}!`,
+    offline:'Booth screen is offline — you can still join and practice', wave:'✦ CLOUD9 WAVE! The sky lifts for everyone',
+    practicePerfect:'PERFECT! Now do that in flight.', practiceCharged:'Charged! Aim for the dead centre.',
+    callTitle:secs => `CALL IT · ${secs}s`, predictQuestion:player => `How high will ${player} fly? Right call = +20 pts`,
+    locked:choice => `Locked in: ${choice}`, verdictTail:player => `${player} soared · Tailwind wins`,
+    verdictStorm:player => `${player} fell · Storm wins`, prophet:'YOU CALLED IT! PROPHET +20', hostOffline:'Booth screen offline',
+    readingSky:'reading the sky…', skyAhead:'the sky ahead appears at take-off', left:'LEFT', center:'CENTRE', right:'RIGHT',
+    dropsLand:'DROPS LAND HERE', escape:'ESCAPE?', heading:'HEADING', flyer:'FLYER',
+    theme:{
+      tail:{name:'Tailwind',idle:'HOLD TO CHARGE',aim:"FLICK WHERE THEY'LL FLY",good:'LIFT THROWN',perfect:'PERFECT LIFT!',early:'TOO EARLY',late:'FIZZLED',start:p=>`${p} takes off. Throw lift ahead of them!`},
+      storm:{name:'Storm',idle:'HOLD TO BREW',aim:"FLICK WHERE THEY'LL ESCAPE",good:'STORM DROPPED',perfect:'PERFECT STORM!',early:'TOO EARLY',late:'BURNED OUT',start:p=>`${p} takes off. Cut them off 😈`}
+    }
+  },
+  es: {
+    title:'UPDRAFT · sé el viento', intro:'Estás en la fila. Ahora también eres el viento.', nickname:'Tu apodo',
+    tailBlurb1:'Impulsa por donde', tailBlurb2:'volará el piloto.', stormBlurb1:'Suelta nubes por', stormBlurb2:'donde escapará.',
+    step1:'Sujeta el aro. Se cierra.', step2:'Zona verde = cargado. Centro = PERFECT.', step3:'Desliza arriba a un carril: ¿dónde estará?',
+    connecting:'Conectando…', phaseNext:'SIGUIENTE PILOTO', phaseNow:'EN VUELO', phaseLanded:'ACABA DE ATERRIZAR', layer:'Capa',
+    parTitle:'Tailwind gana sobre esta línea', padAria:'Carga: mantén pulsado y desliza arriba a un carril. Teclado: mantén Space y pulsa una flecha.',
+    practice:'PRÁCTICA', holdCharge:'MANTÉN PARA CARGAR', padNow:'¡AHORA! CENTRO EXACTO', padFlick:'¡DESLIZA YA!', padWait:'ESPERA LA ZONA VERDE…',
+    you:'Tú', pts:'pts', drops:'lanzamientos', today:'hoy', switch:'cambiar de lado',
+    flightOver:'FIN DEL VUELO', points:'puntos', windRank:'RANGO DEL VIENTO', stayClose:'No te vayas: el próximo piloto despega pronto.',
+    phaseWaiting:'esperando…', recharging:'RECARGANDO…', finalLane:'FINAL 10 · ZONA PERFECT ×2', practiceLane:'PRÁCTICA · CARRILES ACTIVOS AL DESPEGAR',
+    connected:room => `Conectado · sala ${room}`, reconnecting:'Reconectando…', full:'La cabina está llena — reintentando…', second:'1 s',
+    switched:name => `Ahora estás en ${name}`,
+    sourceLift:'your lift caught ', sourceStorm:'your storm hit ',
+    feedbackTail:player => `¡tu impulso elevó a ${player}!`, feedbackStorm:player => `¡tu tormenta alcanzó a ${player}!`,
+    offline:'Pantalla desconectada — aún puedes unirte y practicar', wave:'✦ ¡OLA CLOUD9! El cielo impulsa a todos',
+    practicePerfect:'¡PERFECT! Repítelo durante el vuelo.', practiceCharged:'¡Cargado! Apunta al centro exacto.',
+    callTitle:secs => `¡APUESTA! · ${secs}s`, predictQuestion:player => `¿Cuánto subirá ${player}? Acierto = +20 pts`,
+    locked:choice => `Elegiste: ${choice}`, verdictTail:player => `${player} se elevó · gana Tailwind`,
+    verdictStorm:player => `${player} cayó · gana Storm`, prophet:'¡LO ACERTASTE! PROFETA +20', hostOffline:'Pantalla desconectada',
+    readingSky:'leyendo el cielo…', skyAhead:'el cielo aparece al despegar', left:'IZQ.', center:'CENTRO', right:'DER.',
+    dropsLand:'CAEN AQUÍ', escape:'¿ESCAPA?', heading:'RUMBO', flyer:'PILOTO',
+    theme:{
+      tail:{name:'Tailwind',idle:'MANTÉN PARA CARGAR',aim:'DESLIZA HACIA DONDE VOLARÁ',good:'IMPULSO LANZADO',perfect:'¡IMPULSO PERFECT!',early:'DEMASIADO PRONTO',late:'SE APAGÓ',start:p=>`${p} despega. ¡Impúlsalo por delante!`},
+      storm:{name:'Storm',idle:'MANTÉN PARA CARGAR',aim:'DESLIZA HACIA DONDE ESCAPARÁ',good:'TORMENTA LANZADA',perfect:'¡TORMENTA PERFECT!',early:'DEMASIADO PRONTO',late:'SE AGOTÓ',start:p=>`${p} despega. ¡Ciérrale el paso! 😈`}
+    }
+  },
+  pt: {
+    title:'UPDRAFT · seja o vento', intro:'Na fila, você também vira o clima.', nickname:'Seu apelido',
+    tailBlurb1:'Dê impulso por onde', tailBlurb2:'o piloto vai passar.', stormBlurb1:'Solte nuvens na', stormBlurb2:'rota de fuga.',
+    step1:'Segure o aro. Ele se fecha.', step2:'Zona verde = carga. Centro = PERFECT.', step3:'Deslize para uma faixa: onde estará?',
+    connecting:'Conectando…', phaseNext:'PRÓXIMO PILOTO', phaseNow:'EM VOO', phaseLanded:'ACABOU DE POUSAR', layer:'Camada',
+    parTitle:'Tailwind vence acima desta linha', padAria:'Carga: segure e deslize para uma faixa. Teclado: segure Space e aperte uma seta.',
+    practice:'TREINO', holdCharge:'SEGURE PARA CARREGAR', padNow:'AGORA! CENTRO EXATO', padFlick:'DESLIZE AGORA!', padWait:'ESPERE A ZONA VERDE…',
+    you:'Você', pts:'pts', drops:'lances', today:'hoje', switch:'trocar de lado',
+    flightOver:'FIM DO VOO', points:'pontos', windRank:'RANK DO VENTO', stayClose:'Fique por perto: o próximo piloto decola já.',
+    phaseWaiting:'aguardando…', recharging:'RECARREGANDO…', finalLane:'FINAL 10 · ZONA PERFECT ×2', practiceLane:'TREINO · FAIXAS ATIVAS NA DECOLAGEM',
+    connected:room => `Conectado · sala ${room}`, reconnecting:'Reconectando…', full:'A cabine lotou — tentando de novo…', second:'1 s',
+    switched:name => `Agora você está no ${name}`,
+    sourceLift:'your lift caught ', sourceStorm:'your storm hit ',
+    feedbackTail:player => `seu impulso elevou ${player}!`, feedbackStorm:player => `sua tempestade atingiu ${player}!`,
+    offline:'Tela da cabine offline — você ainda pode entrar e treinar', wave:'✦ ONDA CLOUD9! O céu impulsiona todos',
+    practicePerfect:'PERFECT! Faça igual durante o voo.', practiceCharged:'Carregado! Mire no centro exato.',
+    callTitle:secs => `PALPITE · ${secs}s`, predictQuestion:player => `Até onde ${player} vai voar? Acertou = +20 pts`,
+    locked:choice => `Escolha feita: ${choice}`, verdictTail:player => `${player} subiu · Tailwind vence`,
+    verdictStorm:player => `${player} caiu · Storm vence`, prophet:'VOCÊ ACERTOU! PROFETA +20', hostOffline:'Tela da cabine offline',
+    readingSky:'lendo o céu…', skyAhead:'o céu surge na decolagem', left:'ESQ.', center:'CENTRO', right:'DIR.',
+    dropsLand:'CAEM AQUI', escape:'FUGA?', heading:'RUMO', flyer:'PILOTO',
+    theme:{
+      tail:{name:'Tailwind',idle:'SEGURE PARA CARREGAR',aim:'DESLIZE PARA ONDE VAI VOAR',good:'IMPULSO LANÇADO',perfect:'IMPULSO PERFECT!',early:'MUITO CEDO',late:'FALHOU',start:p=>`${p} decola. Dê impulso à frente!`},
+      storm:{name:'Storm',idle:'SEGURE PARA PREPARAR',aim:'DESLIZE PARA ONDE VAI FUGIR',good:'STORM LANÇADA',perfect:'STORM PERFECT!',early:'MUITO CEDO',late:'ACABOU A CARGA',start:p=>`${p} decola. Corte a rota! 😈`}
+    }
+  },
+  fr: {
+    title:'UPDRAFT · sois le vent', intro:'Dans la file, tu fais aussi la météo.', nickname:'Ton pseudo',
+    tailBlurb1:'Pousse-le avec le vent', tailBlurb2:'sur sa trajectoire.', stormBlurb1:'Lâche des nuages', stormBlurb2:'sur sa route de fuite.',
+    step1:'Tiens l’anneau : il se resserre.', step2:'Zone verte = chargé. Centre = PERFECT.', step3:'Glisse vers une voie : où sera le flyer ?',
+    connecting:'Connexion…', phaseNext:'PROCHAIN FLYER', phaseNow:'EN VOL', phaseLanded:'VIENT D’ATTERRIR', layer:'Couche',
+    parTitle:'Tailwind gagne au-dessus', padAria:'Charge : maintiens, puis glisse vers une voie. Clavier : maintiens Espace puis une flèche.',
+    practice:'ENTRAÎNEMENT', holdCharge:'MAINTIENS POUR CHARGER', padNow:'MAINTENANT ! PLEIN CENTRE', padFlick:'GLISSE MAINTENANT !', padWait:'ATTENDS LA ZONE VERTE…',
+    you:'Toi', pts:'pts', drops:'lancers', today:'aujourd’hui', switch:'changer de camp',
+    flightOver:'VOL TERMINÉ', points:'points', windRank:'RANG DU VENT', stayClose:'Reste là : le prochain flyer décolle bientôt.',
+    phaseWaiting:'en attente…', recharging:'RECHARGE…', finalLane:'FINAL 10 · ZONE PERFECT ×2', practiceLane:'ENTRAÎNEMENT · VOIES ACTIVES AU DÉCOLLAGE',
+    connected:room => `Connecté · salle ${room}`, reconnecting:'Reconnexion…', full:'La cabine est pleine — nouvel essai bientôt', second:'1 s',
+    switched:name => `Tu passes chez ${name}`,
+    sourceLift:'your lift caught ', sourceStorm:'your storm hit ',
+    feedbackTail:player => `ton courant a soulevé ${player} !`, feedbackStorm:player => `ta tempête a frappé ${player} !`,
+    offline:'Écran hors ligne — tu peux quand même jouer et t’entraîner', wave:'✦ VAGUE CLOUD9 ! Le ciel porte tout le monde',
+    practicePerfect:'PERFECT ! Refais ça en plein vol.', practiceCharged:'Chargé ! Vise le centre exact.',
+    callTitle:secs => `DEVINE · ${secs}s`, predictQuestion:player => `Jusqu’où ira ${player} ? Bonne réponse = +20 pts`,
+    locked:choice => `Choisi : ${choice}`, verdictTail:player => `${player} s’envole · Tailwind gagne`,
+    verdictStorm:player => `${player} chute · Storm gagne`, prophet:'BIEN VU ! PROPHÈTE +20', hostOffline:'Écran de cabine hors ligne',
+    readingSky:'lecture du ciel…', skyAhead:'le ciel s’ouvre au décollage', left:'GAUCHE', center:'CENTRE', right:'DROITE',
+    dropsLand:'CHUTES ICI', escape:'FUITE ?', heading:'CAP', flyer:'FLYER',
+    theme:{
+      tail:{name:'Tailwind',idle:'MAINTIENS POUR CHARGER',aim:'GLISSE VERS SA TRAJECTOIRE',good:'VENT LANCÉ',perfect:'VENT PERFECT !',early:'TROP TÔT',late:'RATÉ',start:p=>`${p} décolle. Pousse-le en avant !`},
+      storm:{name:'Storm',idle:'MAINTIENS POUR CHARGER',aim:'GLISSE VERS SA FUITE',good:'STORM LÂCHÉE',perfect:'STORM PERFECT !',early:'TROP TÔT',late:'CHARGE PERDUE',start:p=>`${p} décolle. Coupe-lui la route ! 😈`}
+    }
+  },
+  ru: {
+    title:'UPDRAFT · стань ветром', intro:'Ты в очереди. Теперь ты — ветер.', nickname:'Твой ник',
+    tailBlurb1:'Поддай ветра туда,', tailBlurb2:'куда летит пилот.', stormBlurb1:'Сбрось тучи туда,', stormBlurb2:'куда он свернёт.',
+    step1:'Держи кольцо — оно сжимается.', step2:'Зелёная зона = заряд. Центр = PERFECT.', step3:'Смахни вверх в полосу: где будет пилот?',
+    connecting:'Подключение…', phaseNext:'СЛЕДУЮЩИЙ ПИЛОТ', phaseNow:'В ПОЛЁТЕ', phaseLanded:'ТОЛЬКО ЧТО СЕЛ', layer:'Слой',
+    parTitle:'Tailwind побеждает выше линии', padAria:'Заряд: удерживай, затем смахни вверх в полосу. Клавиатура: удерживай Space и нажми стрелку.',
+    practice:'ТРЕНИРОВКА', holdCharge:'ДЕРЖИ ДЛЯ ЗАРЯДА', padNow:'СЕЙЧАС! ТОЧНО В ЦЕНТР', padFlick:'СМАХНИ СЕЙЧАС!', padWait:'ЖДИ ЗЕЛЁНУЮ ЗОНУ…',
+    you:'Ты', pts:'очк.', drops:'сброса', today:'сегодня', switch:'сменить команду',
+    flightOver:'ПОЛЁТ ОКОНЧЕН', points:'очков', windRank:'РАНГ ВЕТРА', stayClose:'Не уходи — скоро взлетит следующий пилот.',
+    phaseWaiting:'ожидание…', recharging:'ПЕРЕЗАРЯДКА…', finalLane:'ФИНИШ 10 · ЗОНА PERFECT ×2', practiceLane:'ТРЕНИРОВКА · ПОЛОСЫ ОТКРОЮТСЯ ПРИ ВЗЛЁТЕ',
+    connected:room => `На связи · зал ${room}`, reconnecting:'Переподключение…', full:'Зал полон — скоро попробуем снова', second:'1с',
+    switched:name => `Теперь ты за ${name}`,
+    sourceLift:'your lift caught ', sourceStorm:'your storm hit ',
+    feedbackTail:player => `твой ветер поднял ${player}!`, feedbackStorm:player => `твоя буря настигла ${player}!`,
+    offline:'Экран кабины офлайн — можно вступить и тренироваться', wave:'✦ ВОЛНА CLOUD9! Ветер подхватит всех',
+    practicePerfect:'PERFECT! Повтори это в полёте.', practiceCharged:'Заряд готов! Целься в самый центр.',
+    callTitle:secs => `УГАДАЙ · ${secs}с`, predictQuestion:player => `Как высоко взлетит ${player}? Верно = +20 очк.`,
+    locked:choice => `Выбрано: ${choice}`, verdictTail:player => `${player} взлетел · победил Tailwind`,
+    verdictStorm:player => `${player} упал · победил Storm`, prophet:'ТЫ УГАДАЛ! ПРОРОК +20', hostOffline:'Экран кабины офлайн',
+    readingSky:'читаем небо…', skyAhead:'небо появится при взлёте', left:'ЛЕВО', center:'ЦЕНТР', right:'ПРАВО',
+    dropsLand:'СБРОСЫ ЗДЕСЬ', escape:'ПОБЕГ?', heading:'КУРС', flyer:'ПИЛОТ',
+    theme:{
+      tail:{name:'Tailwind',idle:'ДЕРЖИ ДЛЯ ЗАРЯДА',aim:'СМАХНИ ТУДА, КУДА ЛЕТИТ',good:'ВЕТЕР ЗАПУЩЕН',perfect:'PERFECT ВЕТЕР!',early:'РАНО',late:'ЗАРЯД СОРВАН',start:p=>`${p} взлетает. Поддай ветра вперёд!`},
+      storm:{name:'Storm',idle:'ДЕРЖИ ДЛЯ ЗАРЯДА',aim:'СМАХНИ ТУДА, ГДЕ СПАСЁТСЯ',good:'STORM СБРОШЕНА',perfect:'PERFECT STORM!',early:'РАНО',late:'ЗАРЯД СОРВАН',start:p=>`${p} взлетает. Перекрой путь! 😈`}
+    }
+  }
+};
+function selectLanguage(search, locales) {
+  const forced = new URLSearchParams(search).get('lang')?.toLowerCase().split('-')[0];
+  if (['en', 'es', 'pt', 'fr', 'ru'].includes(forced)) return forced;
+  for (const locale of locales) {
+    const code = String(locale).toLowerCase().split('-')[0];
+    if (['en', 'es', 'pt', 'fr', 'ru'].includes(code)) return code;
+  }
+  return 'en';
+}
+const language = selectLanguage(location.search, navigator.languages?.length ? navigator.languages : [navigator.language]);
+const S = STRINGS[language];
+document.documentElement.lang = language === 'pt' ? 'pt-BR' : language;
+document.title = S.title;
+for (const el of document.querySelectorAll('[data-i18n]')) el.textContent = S[el.dataset.i18n];
+for (const el of document.querySelectorAll('[data-i18n-placeholder]')) el.placeholder = S[el.dataset.i18nPlaceholder];
+for (const el of document.querySelectorAll('[data-i18n-title]')) el.title = S[el.dataset.i18nTitle];
+for (const el of document.querySelectorAll('[data-i18n-aria-label]')) el.setAttribute('aria-label', S[el.dataset.i18nAriaLabel]);
+
 const room = new URLSearchParams(location.search).get('room') || 'BOOTH';
 const $ = id => document.getElementById(id);
+$('joinStatus').textContent = S.connecting;
+$('padlbl').textContent = S.holdCharge;
 const LAYERS = ['Mistfield','Drizzle Deck','Cumulus Reach','Gale Shelf','Thunderhead','Hail Spire','Aurora Veil','Stratos','Cloud Nine'];
 
 // CHARGE & DROP. The ring closes over CHARGE seconds; the green zone is CENTER ± NORMAL, PERFECT is CENTER ± PERFECT
@@ -191,10 +343,8 @@ const LAYERS = ['Mistfield','Drizzle Deck','Cumulus Reach','Gale Shelf','Thunder
 const CHARGE = 1.1, CENTER = 0.8, NORMAL = 0.2, PERFECT = 0.07, LOCKOUT = 1.0, FLICK_PX = 34, AIM_PX = 26;
 const LEAD = 1.75, MIN_AHEAD = 6, MAX_AHEAD = 20, HALF_W = 8;
 const THEME = {
-  tail:  { name:'Tailwind', idle:'HOLD TO CHARGE', aim:'FLICK WHERE THEY\'LL FLY', good:'LIFT THROWN', perfect:'PERFECT LIFT!', early:'TOO EARLY', late:'FIZZLED',
-           start: p => `${p} takes off. Throw lift ahead of them!`, buzz:{ tick:8, drop:[18], perfect:[18, 40, 30], burn:[60] } },
-  storm: { name:'Storm', idle:'HOLD TO BREW', aim:'FLICK WHERE THEY\'LL ESCAPE', good:'STORM DROPPED', perfect:'PERFECT STORM!', early:'TOO EARLY', late:'BURNED OUT',
-           start: p => `${p} takes off. Cut them off 😈`, buzz:{ tick:[6, 30, 6], drop:[10, 30, 10], perfect:[10, 25, 10, 25, 40], burn:[40, 30, 40] } },
+  tail: { ...S.theme.tail, buzz:{ tick:8, drop:[18], perfect:[18, 40, 30], burn:[60] } },
+  storm: { ...S.theme.storm, buzz:{ tick:[6, 30, 6], drop:[10, 30, 10], perfect:[10, 25, 10, 25, 40], burn:[40, 30, 40] } }
 };
 
 // This phone's own key: after a dropped connection it comes back as the same player, with its team and points.
@@ -218,6 +368,13 @@ function show(id) { for (const s of ['join','play','end']) $(s).classList.toggle
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function buzz(p) { if (!reduceMotion && !replay) navigator.vibrate?.(p); }
 function toast(s, ms = 2200) { $('toast').innerHTML = s ? `<span>${s}</span>` : ''; cancel(toast.t); toast.t = later(() => $('toast').innerHTML = '', ms); }
+function localizedSay(s) {
+  const message = /^([+]\d+ · )(.*)!$/.exec(s || '');
+  if (!message) return s;
+  if (message[2].startsWith(S.sourceLift)) return message[1] + S.feedbackTail(message[2].slice(S.sourceLift.length));
+  if (message[2].startsWith(S.sourceStorm)) return message[1] + S.feedbackStorm(message[2].slice(S.sourceStorm.length));
+  return s;
+}
 
 function setTeam(t) {
   team = t;
@@ -230,31 +387,31 @@ function setTeam(t) {
 function label(s) { if ($('padlbl').textContent !== s) $('padlbl').textContent = s; }
 function render() {
   $('practice').classList.toggle('hidden', running);
-  $('lanehint').textContent = final ? 'FINAL 10 · PERFECT ZONE ×2' : running ? T().aim : 'PRACTICE · LANES GO LIVE AT TAKE-OFF';
-  if (!charge && !flash) $('padlbl').textContent = lockUntil > now() ? 'RECHARGING…' : T().idle;
+  $('lanehint').textContent = final ? S.finalLane : running ? T().aim : S.practiceLane;
+  if (!charge && !flash) $('padlbl').textContent = lockUntil > now() ? S.recharging : T().idle;
 }
 
 function connect() {
   ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=phone&room=${encodeURIComponent(room)}&key=${phoneKey}`);
-  ws.onopen = () => { $('joinStatus').textContent = 'Connected · room ' + room; if (joined) send({ t:'join', name, team }); };
-  ws.onclose = () => { if (!full) $('joinStatus').textContent = 'Reconnecting…'; setTimeout(connect, full ? 10000 : 1500); };
+  ws.onopen = () => { $('joinStatus').textContent = S.connected(room); if (joined) send({ t:'join', name, team }); };
+  ws.onclose = () => { if (!full) $('joinStatus').textContent = S.reconnecting; setTimeout(connect, full ? 10000 : 1500); };
   ws.onmessage = e => on(JSON.parse(e.data));
 }
 
 function on(m) {
   switch (m.t) {
-    case 'full': full = true; $('joinStatus').textContent = 'The booth is full — trying again in a moment'; break;
-    case 'welcome': full = false; myId = m.id; if (!m.host) $('joinStatus').textContent = 'Booth screen is offline — you can still join and practice'; break;
+    case 'full': full = true; $('joinStatus').textContent = S.full; break;
+    case 'welcome': full = false; myId = m.id; if (!m.host) $('joinStatus').textContent = S.offline; break;
     case 'sky': sky = m; skyAt = now(); break;
     case 'you':
       pts = m.pts; $('myPts').textContent = pts;
-      if (m.say) { toast(m.say, 2600); buzz(T().buzz.perfect); }
+      if (m.say) { toast(localizedSay(m.say), 2600); buzz(T().buzz.perfect); }
       break;
     case 'state': {
       const run = m.phase === 'run';
-      $('joinStatus').textContent = 'Connected · room ' + room;
-      $('phaseLbl').textContent = run ? 'NOW FLYING' : m.phase === 'results' ? 'JUST LANDED' : 'NEXT FLYER';
-      $('player').textContent = m.player || 'waiting…';
+      $('joinStatus').textContent = S.connected(room);
+      $('phaseLbl').textContent = run ? S.phaseNow : m.phase === 'results' ? S.phaseLanded : S.phaseNext;
+      $('player').textContent = m.player || S.phaseWaiting;
       $('time').textContent = run ? Math.ceil(m.time) : '–';
       $('clock').style.setProperty('--p', (run ? m.time / 75 * 100 : 100) + '%');
       $('layer').textContent = m.layer || '–';
@@ -271,7 +428,7 @@ function on(m) {
     // Cloud9 wave: staff pressed it because Cloud9 just took a round on stage. The whole line (and everyone online) lights up.
     case 'wave':
       document.body.classList.remove('wave'); void document.body.offsetWidth; document.body.classList.add('wave');
-      toast('✦ CLOUD9 WAVE! The sky lifts for everyone', 3200); buzz([90, 50, 90, 50, 260]);
+      toast(S.wave, 3200); buzz([90, 50, 90, 50, 260]);
       break;
     case 'run_start':
       pts = 0; myDrops = 0; $('myPts').textContent = 0; $('myDrops').textContent = 0;
@@ -279,7 +436,7 @@ function on(m) {
       break;
     case 'predict_open': {
       predictEnd = now() + m.secs * 1000; predictSecs = m.secs; myPick = -1;
-      $('predictQ').textContent = `How high will ${m.player} fly? Right call = +20 pts`;
+      $('predictQ').textContent = S.predictQuestion(m.player);
       $('predictOpts').innerHTML = (m.options || []).map((o, i) => `<button data-opt="${i}">${o}</button>`).join('');
       $('predictOpts').querySelectorAll('button').forEach(b => b.onclick = () => pick(+b.dataset.opt));
       $('predictSheet').classList.add('open'); buzz([40, 30, 40]); tickPredict();
@@ -287,14 +444,14 @@ function on(m) {
     }
     case 'predict_close':
       $('predictSheet').classList.remove('open');
-      if (myPick >= 0) toast(`Locked in: ${$('predictOpts').children[myPick].textContent}`);
+      if (myPick >= 0) toast(S.locked($('predictOpts').children[myPick].textContent));
       break;
     case 'run_end': {
       const me = (m.crowd || []).find(c => c.id === myId);
       const won = m.verdict === team;
-      $('verdict').textContent = m.verdict === 'tail' ? `${m.player} soared · Tailwind wins` : `${m.player} fell · Storm wins`;
+      $('verdict').textContent = m.verdict === 'tail' ? S.verdictTail(m.player) : S.verdictStorm(m.player);
       $('verdictCard').classList.toggle('win', won);
-      $('eProphet').textContent = me && me.prophet ? 'YOU CALLED IT! PROPHET +20' : '';
+      $('eProphet').textContent = me && me.prophet ? S.prophet : '';
       $('eDrops').textContent = me ? me.drops : myDrops;
       if (me) {
         total = me.total; localStorage.setItem('updraft-total-' + new Date().toDateString(), total);
@@ -304,7 +461,7 @@ function on(m) {
       if (won) buzz([80, 60, 160]);
       show('end'); later(() => show('play'), 8000); break;
     }
-    case 'host_offline': toast('Booth screen offline'); break;
+    case 'host_offline': toast(S.hostOffline); break;
   }
 }
 function pick(opt) {
@@ -347,13 +504,13 @@ function commit(lane, perfect) {
   $('padlbl').textContent = flash.text;
   buzz(perfect ? T().buzz.perfect : T().buzz.drop);
   if (running) { myDrops++; $('myDrops').textContent = myDrops; thrown.push({ lane, perfect, at: now(), y: sky ? flyer().y + ahead() : 0 }); }
-  else toast(perfect ? 'PERFECT! Now do that in flight.' : 'Charged! Aim for the dead centre.', 1600);
+  else toast(perfect ? S.practicePerfect : S.practiceCharged, 1600);
   later(() => { flash = null; render(); }, 650);
 }
 function burn(text) {
   lockUntil = now() + LOCKOUT * 1000;
   flash = { at: now(), ok: false, text };
-  $('padlbl').textContent = `${text} · 1s`;
+  $('padlbl').textContent = `${text} · ${S.second}`;
   buzz(T().buzz.burn);
   later(() => { flash = null; render(); }, LOCKOUT * 1000);
 }
@@ -415,10 +572,10 @@ function drawLanes(step) {
   for (let i = 0; i < 3; i++) {
     if (i === aim) { g.fillStyle = storm ? 'rgba(199,125,255,.3)' : 'rgba(94,225,255,.28)'; g.fillRect(i * lw, 0, lw, h); g.strokeStyle = storm ? COL.yellow : COL.aqua; g.lineWidth = 2; g.strokeRect(i * lw + 1, 1, lw - 2, h - 2); }
     if (i) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(i * lw - 1, 0, 2, h); }
-    text(g, i * lw + lw / 2, h - 10, ['LEFT', 'CENTRE', 'RIGHT'][i], i === aim ? '#fff' : 'rgba(255,255,255,.35)', 10);
+    text(g, i * lw + lw / 2, h - 10, [S.left, S.center, S.right][i], i === aim ? '#fff' : 'rgba(255,255,255,.35)', 10);
   }
   const f = flyer();
-  if (!f) { text(g, w / 2, h / 2, running ? 'reading the sky…' : 'the sky ahead appears at take-off', '#9aa6d6', 13); return; }
+  if (!f) { text(g, w / 2, h / 2, running ? S.readingSky : S.skyAhead, '#9aa6d6', 13); return; }
   camY += (f.y - camY) * (1 - Math.exp(-step * 15));   // by time, not by frame: same on a 60 Hz or 120 Hz phone
   const sx = w / (HALF_W * 2), sy = h / 26, rr = Math.min(sx, sy);
   const at = (x, y) => [w / 2 + x * sx, h - 30 - (y - camY + 2) * sy];
@@ -427,7 +584,7 @@ function drawLanes(step) {
   const landY = f.y + ahead(), [, ly] = at(0, landY);
   g.setLineDash([6, 6]); g.strokeStyle = storm ? 'rgba(255,225,77,.55)' : 'rgba(125,255,216,.55)'; g.lineWidth = 2;
   g.beginPath(); g.moveTo(0, ly); g.lineTo(w, ly); g.stroke(); g.setLineDash([]);
-  text(g, 6, ly - 6, 'DROPS LAND HERE', storm ? COL.yellow : COL.aqua, 9, 'left');
+  text(g, 6, ly - 6, S.dropsLand, storm ? COL.yellow : COL.aqua, 9, 'left');
 
   // objects: [kind, x10, y10, size10]. 0/10 Tailwind thermal (10 = PERFECT), 1/11 Storm cloud, 5 ring, 6 cloud, 7 gold.
   const o = sky.o || [];
@@ -458,9 +615,9 @@ function drawLanes(step) {
   const [px, py] = at(f.x, f.y), [gx, gy] = at(Math.max(-HALF_W, Math.min(HALF_W, f.x + (sky.vx / 10) * LEAD)), landY);
   g.setLineDash([3, 5]); g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(px, py); g.lineTo(gx, gy); g.stroke(); g.setLineDash([]);
   circle(g, gx, gy, rr * 0.7, 'rgba(255,255,255,.75)', 2, [3, 3]);
-  text(g, gx, gy - rr * 0.7 - 5, storm ? 'ESCAPE?' : 'HEADING', 'rgba(255,255,255,.8)', 9);
+  text(g, gx, gy - rr * 0.7 - 5, storm ? S.escape : S.heading, 'rgba(255,255,255,.8)', 9);
   g.shadowColor = '#fff'; g.shadowBlur = 16; g.fillStyle = '#fff'; g.beginPath(); g.arc(px, py, rr * 0.55, 0, 7); g.fill(); g.shadowBlur = 0;
-  text(g, px, py + rr * 0.55 + 12, 'FLYER', '#fff', 9);
+  text(g, px, py + rr * 0.55 + 12, S.flyer, '#fff', 9);
 }
 
 // The pad: a ring that closes in on your thumb. Tailwind's is a swirling vortex, Storm's a jagged crackle.
@@ -484,7 +641,7 @@ function drawPad() {
   // the closing ring
   const s = elapsed(), r = charge ? radius(s) : R, inZone = charge && Math.abs(s - CENTER) <= NORMAL, inPerfect = charge && Math.abs(s - CENTER) <= pb;
   const ringCol = inPerfect ? COL.gold : inZone ? COL.green : storm ? COL.yellow : COL.cyan;
-  if (charge) label(inPerfect ? 'NOW! DEAD CENTRE' : inZone ? 'FLICK UP NOW!' : 'WAIT FOR THE GREEN…');
+  if (charge) label(inPerfect ? S.padNow : inZone ? S.padFlick : S.padWait);
   g.save(); g.shadowColor = ringCol; g.shadowBlur = charge ? 18 : 6; g.globalAlpha = charge ? 1 : 0.45;
   if (storm) {
     g.beginPath(); g.strokeStyle = ringCol; g.lineWidth = 3;
@@ -527,7 +684,7 @@ let predictEnd = 0, predictSecs = 10, myPick = -1;
 function tickPredict() {
   const left = Math.max(0, predictEnd - now());
   $('predictTimer').style.transform = `scaleX(${left / (predictSecs * 1000)})`;
-  $('predictTitle').textContent = `CALL IT · ${Math.ceil(left / 1000)}s`;
+  $('predictTitle').textContent = S.callTitle(Math.ceil(left / 1000));
   if (left > 0 && $('predictSheet').classList.contains('open')) { if (!replay) requestAnimationFrame(tickPredict); }
   else $('predictSheet').classList.remove('open');
 }
@@ -536,7 +693,7 @@ document.querySelectorAll('.team').forEach(b => b.onclick = () => {
   name = $('name').value.trim() || name || 'Wind'; localStorage.setItem('updraft-name', name);
   setTeam(b.dataset.team); joined = true; send({ t:'join', name, team }); show('play'); buzz(20);
 });
-$('switch').onclick = () => { setTeam(team === 'tail' ? 'storm' : 'tail'); send({ t:'team', team }); toast(`You're on ${T().name} now`); };
+$('switch').onclick = () => { setTeam(team === 'tail' ? 'storm' : 'tail'); send({ t:'team', team }); toast(S.switched(T().name)); };
 $('myTotal').textContent = total;
 // A recorded flight: [{ rt, m }] in flight seconds, from tools/phone-recorder.mjs. "_charge" / "_drop" / "_predict" are
 // this phone's own touches, so the replay shows the ring closing and the lane it went into.

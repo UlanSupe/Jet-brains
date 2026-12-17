@@ -24,9 +24,9 @@ project reads. Languages became an Air card.
 - **Online booth mode.** `set ONLINE=1` in `start-booth.bat` points the booth at the public relay in a room of its own
   (`C9` + digits, so nobody else can take it over), wakes the host first and opens the overlay. Default stays local.
 
-## Left for Air (`docs/AIR_TASKS.md`)
+## Built by Air (`docs/AIR_TASKS.md`)
 
-A 6-second 9:16 flight clip from the card page; the phone page in five languages.
+A 6-second 9:16 flight clip from the card page; the phone page in five languages. Both shipped and were reviewed.
 
 ## Not done
 
