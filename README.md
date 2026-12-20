@@ -146,6 +146,7 @@ signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as p
   `/api/report?day=YYYY-MM-DD&room=ABCD&tz=America/Los_Angeles` serves the same report; the dashboard sends the
   booth browser's own timezone, so a booth whose date differs from the host's (UTC) still counts its phones. Phone and interaction counters are in memory and reset
   when the relay restarts; reports disclose when those daily counters are unavailable. The dashboard auto-refreshes live metrics every 5 s.
+  `GET /health` returns a plain `ok` for uptime monitors (`render.yaml` keeps `/dashboard` as the deploy check).
 - **Feel** — a looping soundtrack that swells as the flyer climbs, 26 sound cues with variants for the frequent ones
   (each a drop-in file, see [docs/SOUND_PROMPTS.md](docs/SOUND_PROMPTS.md)), screen shake, sparks,
   speed lines, a capped lightning flash (no full-white strobes), haptics and reduced-motion support on phones.

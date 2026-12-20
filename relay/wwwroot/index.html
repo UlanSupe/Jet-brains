@@ -367,7 +367,12 @@ const T = () => THEME[team];
 function show(id) { for (const s of ['join','play','end']) $(s).classList.toggle('hidden', s !== id); }
 function send(o) { if (ws && ws.readyState === 1) ws.send(JSON.stringify(o)); }
 function buzz(p) { if (!reduceMotion && !replay) navigator.vibrate?.(p); }
-function toast(s, ms = 2200) { $('toast').innerHTML = s ? `<span>${s}</span>` : ''; cancel(toast.t); toast.t = later(() => $('toast').innerHTML = '', ms); }
+function toast(s, ms = 2200) {
+  const t = $('toast');
+  t.textContent = '';                                   // text, never markup: say-lines carry other players' names
+  if (s) { const span = document.createElement('span'); span.textContent = s; t.appendChild(span); }
+  cancel(toast.t); toast.t = later(() => { t.textContent = ''; }, ms);
+}
 function localizedSay(s) {
   const message = /^([+]\d+ · )(.*)!$/.exec(s || '');
   if (!message) return s;

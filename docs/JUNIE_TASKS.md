@@ -127,3 +127,69 @@ accessibility rules (labels with every colour). Add an integration test for /api
 the CSV opens in Excel with one row per flight, and the print view fits on one page.
 
 **Evidence:** the endpoint, the dashboard button, a sample CSV from a rehearsal (with fake names only) in `docs/media/`.
+
+---
+
+## Card 5 · Tests for the room sweep, the CALL IT limit and /health — **Junie**
+
+**Why:** three relay changes landed without tests (see [REVIEW.md](REVIEW.md) §1); the project's own rule is that new
+logic has a test, and the sweep touches room lifetime — the one thing that must not regress before the event.
+
+**Prompt:**
+```
+The relay (relay/Program.cs) recently gained three behaviours that have no tests. Write them, in relay.Tests,
+in the existing style (real WebSocket clients, temp content root, no changes to game rules or the phone page).
+
+1. Room sweep: a background task removes rooms that never hosted a booth screen (Room.HadGame == false) once they
+   are empty and idle for 10 minutes; a room whose screen has flown is never removed; a phone that joins in the
+   instant of the removal is not lost (the sweep puts the room back). First make the two intervals configurable
+   from the environment, exactly like UPDRAFT_MAX_CLIMB: UPDRAFT_SWEEP_MS (default 60000) and
+   UPDRAFT_ROOM_IDLE_MS (default 600000), read at startup. Then test: a phone-created stray room disappears
+   within the configured window; a room with a connected game socket never disappears; a room with a phone
+   connected never disappears; after a sweep the same room code can be joined again and a game socket works
+   in it (no stuck state).
+2. predict rate limit: one {"t":"predict"} per phone per 600 ms (Phone.LastPredict via AllowSlow). A second
+   predict inside the window must not reach the game; an invalid opt must not consume the rate-limit slot
+   (mirror the existing drop tests, which check both).
+3. GET /health returns 200 with body "ok".
+
+Keep every existing test green.
+```
+
+**Done when:** `dotnet test` is green; and the mutation check passes — deleting the sweep's `TryRemove` line, the
+`AllowSlow` check on predict, or the `/health` mapping each turns a test red (then revert).
+
+**Evidence:** the new test names in `relay.Tests/UnitTest1.cs`, a green CI run.
+
+---
+
+## Card 6 · Authenticate the booth screen (GAME_KEY + Origin check) — **Junie**
+
+**Why:** today anyone can open `/ws?role=game&room=X` and displace the real booth screen mid-flight, and receive its
+flight token. On a public relay that is the one way a stranger can break somebody else's demo (REVIEW.md §2.1).
+
+**Prompt:**
+```
+Protect the relay's game role (relay/Program.cs) without breaking the current WebGL build, which must keep working
+when nothing is configured.
+
+1. New optional env var GAME_KEY. When it is set, /ws?role=game must carry &gk=<key> with the exact value, or the
+   relay answers HTTP 401 before accepting the socket. When it is unset or empty, behave exactly as today.
+2. The booth game already reads page query params (?relay=&room=&autopilot, Game.cs around the line that builds
+   "/ws?role=game&room="): also read gk from the page URL and append &gk= to that URL; native launches get -gk
+   next to -relay and -room. No other Unity changes.
+3. On /ws, reject browser connections whose Origin header is not this relay's own host (compare origin host to
+   the request Host). Allow an empty Origin: the Unity desktop client and the test suite send none. Phones and
+   the judge page are same-origin, so they are unaffected.
+4. README: one short paragraph under "Run it" — staff set GAME_KEY on the host and open
+   /play/?room=ABCD&gk=KEY (or pass -gk); without the variable nothing changes.
+Tests in relay.Tests: with GAME_KEY set, a game socket with a wrong gk gets 401 and the right one connects; with
+GAME_KEY unset no gk is needed; a phone connection with a foreign Origin gets refused and one with no Origin
+passes.
+```
+
+**Done when:** `dotnet test` is green; a local relay with `GAME_KEY` unset still takes the booth build unchanged;
+with `GAME_KEY` set, `/play/?room=TEST&gk=wrong` never reaches the room and `&gk=<right>` does; the Unity project
+compiles (open it once in Rider/Unity after the Game.cs edit).
+
+**Evidence:** the tests, the README paragraph, a green CI run.

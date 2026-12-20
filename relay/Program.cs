@@ -164,6 +164,7 @@ app.MapGet("/stage", () => Results.File(Path.Combine(app.Environment.WebRootPath
 app.MapGet("/judge", () => Results.File(Path.Combine(app.Environment.WebRootPath, "judge.html"), "text/html"));
 
 // Booth metrics for the events team: how many runs, how many phones, peak crowd.
+app.MapGet("/health", () => Results.Text("ok"));   // for uptime monitors; the booth dashboard stays the deploy check
 app.MapGet("/stats", () => Results.Json(rooms.Values.Select(r => new
 {
     room = r.Code, online = r.Game != null, runs = r.Runs, phonesEver = r.PhonesEver, phonesNow = r.Phones.Count, peakCrowd = r.PeakCrowd,
@@ -206,12 +207,35 @@ app.Map("/ws", async (HttpContext ctx) =>
     else await RunPhone(room, ws, room.IdFor(Clean(ctx.Request.Query["key"], 40), () => Interlocked.Increment(ref nextId)), ip);
 });
 
+// Sweep rooms nobody ever flew: a stale room code creates a room that would otherwise live until the relay
+// restarts, and MaxRooms (100) of them would lock out the next booth screen. A room that has hosted a screen
+// (HadGame) is never swept — its per-hour counters feed the day's report.
+_ = Task.Run(async () =>
+{
+    while (true)
+    {
+        await Task.Delay(TimeSpan.FromMinutes(1));
+        foreach (var code in rooms.Keys)
+        {
+            if (!rooms.TryGetValue(code, out var r) || r.HadGame || r.Game != null) continue;
+            if (!r.Phones.IsEmpty || !r.Watchers.IsEmpty) continue;
+            if (Environment.TickCount64 - Volatile.Read(ref r.LastActive) < TimeSpan.FromMinutes(10).TotalMilliseconds) continue;
+            if (!rooms.TryRemove(code, out var removed)) continue;
+            // A phone joined in the instant between the check and the remove: the room goes straight back.
+            if (!removed.Phones.IsEmpty || !removed.Watchers.IsEmpty || removed.Game != null)
+                rooms.GetOrAdd(code, removed);
+        }
+    }
+});
+
 app.Run();
 
 async Task RunGame(Room room, Conn ws)
 {
     var old = room.Game;
     room.Game = ws;
+    room.HadGame = true;
+    room.Touch();
     newestGameRoom = room.Code;
     if (old != null) await old.Close();
     // Replay current crowd so a restarted game sees phones that joined earlier.
@@ -243,6 +267,7 @@ async Task RunGame(Room room, Conn ws)
 // thrower's name. It can't play and isn't counted as crowd.
 static async Task RunWatcher(Room room, Conn ws)
 {
+    room.Touch();
     room.Watchers[ws] = 0;
     await foreach (var _ in ws.Receive()) { }
     room.Watchers.TryRemove(ws, out _);
@@ -257,6 +282,7 @@ async Task RunPhone(Room room, Conn ws, int id, string ip)
 
     await foreach (var raw in ws.Receive())
     {
+        room.Touch();
         if (!p.AllowMessage()) continue;
         JsonNode? n;
         try { n = JsonNode.Parse(raw); } catch (JsonException) { continue; }
@@ -292,7 +318,8 @@ async Task RunPhone(Room room, Conn ws, int id, string ip)
                 break;
             case "predict" when p.Joined:
                 var pick = n!["opt"]?.GetValue<int>() ?? -1;
-                if (pick is < 0 or > 3) break;
+                // One vote per phone per window: a bad option never costs the slot, but a script can't pad CALL IT.
+                if (pick is < 0 or > 3 || !p.AllowSlow(ref p.LastPredict, 600)) break;
                 room.RecordCall();
                 await SendGame(room, Stamp("predict", p, $",\"opt\":{pick}"));
                 break;
@@ -615,11 +642,18 @@ class Room(string code)
     public string GameIp = "";
     public bool Demo;
     public long LastWave;
+    // Rooms that never hosted a booth screen (a stale link, a typo, a scanner hitting /ws) are swept once they sit
+    // empty, so a long-lived public relay can't fill up to MaxRooms and lock out the next booth. A room a screen
+    // has flown keeps its daily counters for the report and is never swept.
+    public bool HadGame;
+    public long LastActive = Environment.TickCount64;
+    public void Touch() => Volatile.Write(ref LastActive, Environment.TickCount64);
     public readonly ConcurrentDictionary<Conn, byte> Watchers = new();
     public void RecordOnline() { Interlocked.Increment(ref OnlineEver); Hour().Online(); }
 
     public void PhoneConnected()
     {
+        Touch();
         Interlocked.Increment(ref PhonesEver);
         var crowd = Phones.Count;
         UpdatePeak(ref PeakCrowd, crowd);
@@ -688,7 +722,7 @@ class Phone(int id, Conn ws)
     public Conn Ws { get; } = ws;
     public string Name = "", Team = "tail";
     public bool Joined, Online;
-    public long LastDrop;
+    public long LastDrop, LastPredict;
 
     // At most one message per `gapMs`.
     public bool AllowSlow(ref long last, int gapMs)
