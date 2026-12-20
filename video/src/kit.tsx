@@ -1,6 +1,6 @@
 import React from 'react';
 import {
-  AbsoluteFill, Img, OffthreadVideo, interpolate, interpolateColors, random, spring, staticFile, useCurrentFrame, useVideoConfig,
+  AbsoluteFill, Img, OffthreadVideo, Sequence, interpolate, interpolateColors, random, spring, staticFile, useCurrentFrame, useVideoConfig,
 } from 'remotion';
 import { C, body, display } from './theme';
 
@@ -196,6 +196,26 @@ export const Clip: React.FC<{ at: number; zoom?: number; focus?: [number, number
         <OffthreadVideo src={staticFile('footage/gameplay.mp4')} trimBefore={Math.round(at * fps)} playbackRate={rate} muted
           style={{ width: '100%', height: '100%', transform: `scale(${z})`, transformOrigin: `${focus[0] * 100}% ${focus[1] * 100}%` }} />
       </AbsoluteFill>
+    );
+  };
+
+// ElevenLabs-generated clip (public/footage/el-*.mp4, LTX-2 Fast) laid over a cut: shown from frame `from` for `len`
+// frames, fading out (and in, unless it opens the scene) over `fade`. `blend` 'screen' lets the scene show through.
+export const Stinger: React.FC<{ name: string; from: number; len: number; fade?: number; skip?: number; rate?: number;
+  blend?: React.CSSProperties['mixBlendMode']; opacity?: number }> =
+  ({ name, from, len, fade = 8, skip = 0, rate = 1, blend, opacity = 1 }) => {
+    const f = useCurrentFrame();
+    if (f < from || f >= from + len) return null;
+    const fd = Math.min(fade, len / 2 - 0.5), t = f - from;
+    const o = opacity * (from > 0 ? interpolate(t, [0, fd, len - fd, len], [0, 1, 1, 0], clamp)
+      : interpolate(t, [len - fade, len], [1, 0], clamp)); // opens the scene: no fade-in, fade out over `fade`
+    return (
+      <Sequence from={from} durationInFrames={len} layout="none">
+        <AbsoluteFill style={{ opacity: o, mixBlendMode: blend }}>
+          <OffthreadVideo src={staticFile(`footage/el-${name}.mp4`)} trimBefore={Math.round(skip * 30)} playbackRate={rate} muted
+            style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+        </AbsoluteFill>
+      </Sequence>
     );
   };
 

@@ -16,7 +16,7 @@ Scene durations follow the voice-over: each scene lasts as long as its line plus
 | 2 | **Turn** | "So we asked: what if the line *was* the game?" *(s2, kept)* | Phones light up; **UPDRAFT** logo slam + *the queue is the weather* | idea |
 | 3 | **How it works** | "One player flies a little sky spirit up nine layers of sky, in seventy-five seconds. Everyone in line scans a QR code — no app, no login — and gets a game of their own. Hold the ring… let go when it turns green… then you have five seconds to read the flyer and tap a lane. Team Tailwind throws lift where the flyer is going. Team Storm drops thunderclouds where it will try to escape. And every drop carries the name of the fan who threw it." *(v3_s3, new)* | Big screen beside the recorded phone, frame for frame: join, charge, release, the lanes light up, a tap; Storm phone; signed drops | end to end |
 | 4 | **Montage** | PERFECT · two phones · sky spirits · FINAL 10 *(s4, kept: still true)* | Four punch-in cuts | design |
-| ~~5~~ | ~~The fun layer~~ | *Cut in v3 to stay under 3:00 (s5 and its scene are kept for a longer cut).* | | |
+| 5 | **The fun layer** | CALL IT · today's sky · golden feather · Assist *(s5, kept: still true)* | Four carousel cards | idea |
 | 6 | **After the flight** | "Every flight ends with a shareable card and a video clip, straight to the player's phone. And every fan in line sees the skill behind their drops: timing, read, and hits." *(v3_s6, new)* | Results → flight card on the phone; the phone's end screen with timing / read / hits | design |
 | 7 | **For the events team** | "For the events team, there's a live dashboard and a one-day report: flights, phones joined, peak crowd, engagement by the hour. Staff run the booth from any laptop, behind a PIN." *(v3_s7, new)* | Dashboard in a browser frame, KPIs → report → booth controls → PIN | impact |
 | 7b | **Beyond the booth** | "And the game doesn't stop at the rope. A stream overlay puts the same QR on the broadcast, so fans at home play the same flight as the line. When Cloud9 takes a round on stage, staff hit the Cloud9 wave: golden lift for the flyer… and a flash on every phone." *(v3_beyond, new)* | `/overlay?bg=1` in a browser frame → cut to the booth screen during a real wave, phone flashing gold | impact, idea |
@@ -24,14 +24,16 @@ Scene durations follow the voice-over: each scene lasts as long as its line plus
 | 9 | **Outro** | "UPDRAFT. Nobody waits. Everybody plays." *(s9, kept)* | Logo, tagline, **Try it now · updraft-relay.onrender.com/judge** | presentation |
 
 v3 (2026-12-20): the phone became two beats, and the online play, stream overlay, Cloud9 wave, phone skill stats
-and JetBrains Air arrived after the last cut. Only five lines are new (`v3_*.mp3`, same ElevenLabs voice as s1–s9:
-Christian, `VcxG3gS9LOeusVhjV6fs`), about 1,700 characters.
+and JetBrains Air arrived after the last cut. Only five lines are new (`v3_*.mp3`), recorded through the ElevenLabs
+connector with the same voice as s1–s9 (Christian, `VcxG3gS9LOeusVhjV6fs`, model `eleven_v4`), 702 credits.
+With the real voice the cut runs 2:49, so scene 5 is back in.
 
-**ElevenLabs video for transitions** (optional, 5 s clips into `public/footage/el-*.mp4`, no logos or real people):
-- `el-clouds`: "camera rising fast through soft violet and cyan clouds at dusk, cel-shaded, stylised game art, no text"
-  (under the cold open → hook);
-- `el-gold`: "a column of golden light bursting up through clouds, sparks, stylised, no text" (into the Cloud9 wave);
-- `el-portal`: "flying through a ring of cyan light into a starry night sky, stylised, no text" (into the outro).
+**ElevenLabs video** (LTX-2 Fast, 6 s, 1080p, 727 credits each; `public/footage/el-*.mp4`, laid in with `Stinger`
+from `src/kit.tsx`, no logos or real people):
+- `el-clouds`: rising through violet and cyan clouds at dusk, under the first second of the hook;
+- `el-stage`: a dark esports arena from the crowd, the "broadcast" under the stream overlay (no real event footage);
+- `el-gold`: a column of golden light bursting up through clouds, screened over the cut into the Cloud9 wave;
+- `el-portal`: flying through a ring of cyan light into a starry sky, screened over the start of the outro.
 
 ## Footage list
 

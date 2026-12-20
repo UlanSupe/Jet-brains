@@ -1,7 +1,7 @@
 import React from 'react';
 import { AbsoluteFill, Audio, Img, Sequence, interpolate, random, spring, staticFile, useCurrentFrame, useVideoConfig } from 'remotion';
 import { C, FPS, Scene, beat, body, display } from './theme';
-import { Browser, Chip, Clip, Crop, Flash, Flyer, Focus, Label, Phone, Pop, Screen, Sky, Slam, Stream, Words, art, clamp, glass } from './kit';
+import { Browser, Chip, Clip, Crop, Flash, Flyer, Focus, Label, Phone, Pop, Screen, Sky, Stinger, Slam, Stream, Words, art, clamp, glass } from './kit';
 
 // Seconds into footage/gameplay.mp4 (and the phone clips recorded against it). Re-check after a re-record.
 const AT = { howOpen: 13, howStorm: 21, howNames: 42, perfect: 26.5, themes: 46, final: 83, wave: 59.5, end: 108, overlay: 40, cold: [22, 44, 62, 30] };
@@ -81,6 +81,7 @@ export const Hook: React.FC<SceneProps> = ({ s, vo }) => {
   return (
     <AbsoluteFill>
       <Sky tone={0.62} rush={interpolate(f, [0, 45], [6, 0.8], clamp)} />
+      <Stinger name="clouds" from={0} len={26} fade={14} skip={0.3} rate={1.6} />
       <Slam text="1 PLAYS." at={one} size={180} style={{ left: 0, right: 0, top: 140 }} />
       {f >= one && <Flyer size={150} style={{ left: 885, top: 380 + Math.sin(f / 8) * 12, opacity: interpolate(f - one, [0, 10], [0, 1], clamp) }} />}
       <Slam text="15 WAIT." at={fifteen} size={180} color={C.dim} glow={C.violet} style={{ left: 0, right: 0, top: 560 }} />
@@ -356,8 +357,8 @@ export const Beyond: React.FC<SceneProps> = ({ s, vo }) => {
       <Sky tone={0.4} rush={0.6} />
       <AbsoluteFill style={{ opacity: out }}>
         <Browser width={1500} height={896} url="the broadcast · stream overlay as an OBS browser source" style={{ left: 210, top: 70 }}>
-          {/* stands in for the broadcast under the overlay; swap for public/footage/el-stage.mp4 once it exists */}
-          <AbsoluteFill style={{ filter: 'blur(10px) brightness(.5) saturate(1.2)', transform: 'scale(1.06)' }}><Clip at={AT.overlay} /></AbsoluteFill>
+          {/* the broadcast under the overlay: an ElevenLabs-generated arena shot (no real event footage) */}
+          <AbsoluteFill style={{ filter: 'brightness(.75) saturate(1.1)' }}><Stinger name="stage" from={0} len={wave} fade={1} rate={Math.min(1, 170 / Math.max(1, wave))} /></AbsoluteFill>
           <Img src={staticFile('phone/overlay.png')} style={{ position: 'absolute', inset: 0, width: '100%' }} />
         </Browser>
         <Pop at={home} style={{ left: 260, top: 990 }}><Chip text="Fans at home play the same flight" size={28} color={C.cyan} /></Pop>
@@ -370,6 +371,7 @@ export const Beyond: React.FC<SceneProps> = ({ s, vo }) => {
           <PhoneIn team="tail" at={AT.wave + 1.2} />
         </AbsoluteFill>
       )}
+      <Stinger name="gold" from={wave - 14} len={30} fade={10} blend="screen" />
       <Flash at={gold} strength={0.45} />
       <Flash at={flash} strength={0.3} />
       <Sfx name="pop" at={home} volume={0.45} />
@@ -463,6 +465,7 @@ export const Outro: React.FC<SceneProps> = ({ s, vo, dur }) => {
   return (
     <AbsoluteFill>
       <Sky tone={interpolate(f, [0, dur], [0.8, 0.55])} rush={1.4} />
+      <Stinger name="portal" from={0} len={24} fade={12} rate={1.4} blend="screen" />
       <AbsoluteFill style={{ background: `radial-gradient(ellipse at 50% 120%, ${C.gold}55, transparent 60%)`, opacity: interpolate(f, [0, 60], [0, 1], clamp) }} />
       {rings.map((y, i) => {
         const passed = flyY < y;

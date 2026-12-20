@@ -31,7 +31,8 @@ export const SCENES: Scene[] = [
     text: 'One player flies a little sky spirit up nine layers of sky, in seventy-five seconds. Everyone in line scans a QR code — no app, no login — and gets a game of their own. Hold the ring… let go when it turns green… then you have five seconds to read the flyer and tap a lane. Team Tailwind throws lift where the flyer is going. Team Storm drops thunderclouds where it will try to escape. And every drop carries the name of the fan who threw it.' },
   { id: 'montage', vo: 's4', lead: 0.3, pad: 0.8,
     text: "Hit the dead centre, and it's a PERFECT: a golden thermal… or a storm cloud that hunts. Each side gets its own phone: dawn and turquoise, or night and lightning. Nobody in line yet? Sky spirits play the empty side, until a real fan takes it over. And in the last ten seconds, every PERFECT zone doubles." },
-  // 'fun' (CALL IT, today's sky, golden feather, Assist; s5) is cut in v3 to stay under 3:00.
+  { id: 'fun', vo: 's5', lead: 0.4, pad: 0.6,
+    text: 'Before takeoff, the crowd calls how high the flyer will get. Every day rolls its own weather. A golden feather hides in the same spot all day… so by lunchtime, the whole line is shouting where it is. And Assist mode gives kids and first-timers a real flight, with one button.' },
   { id: 'card', vo: 'v3_s6', lead: 0.3, pad: 0.6,
     text: "Every flight ends with a shareable card and a video clip, straight to the player's phone. And every fan in line sees the skill behind their drops: timing, read, and hits." },
   { id: 'events', vo: 'v3_s7', lead: 0.3, pad: 0.6,

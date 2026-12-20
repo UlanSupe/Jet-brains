@@ -12,7 +12,7 @@ const COMPONENTS: Record<string, React.FC<SceneProps>> = { cold: Cold, hook: Hoo
 // Transition into scene i+1, and the sound that sells it.
 const INTO = [
   { p: zoomThrough(), sfx: 'impact' },
-  { p: zoomThrough(), sfx: 'zoom' }, { p: skyWipe(), sfx: 'whoosh' }, { p: zoomThrough(), sfx: 'zoom' }, 
+  { p: zoomThrough(), sfx: 'zoom' }, { p: skyWipe(), sfx: 'whoosh' }, { p: zoomThrough(), sfx: 'zoom' }, { p: whip(1), sfx: 'whoosh' },
   { p: whip(-1), sfx: 'whoosh' }, { p: skyWipe(), sfx: 'whoosh' }, { p: whip(1), sfx: 'whoosh' }, { p: zoomThrough(), sfx: 'zoom' }, { p: skyWipe(), sfx: 'whoosh' },
 ];
 const NO_CAPTIONS = new Set(['turn', 'outro']); // their words are already on screen
