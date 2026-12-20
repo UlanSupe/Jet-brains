@@ -27,6 +27,10 @@ relay.Tests/obj/
 # relay run history (player callsigns)
 relay/data/
 
+# Sky's The Limit 2026 hackathon data: licensed for the hackathon only, must never be committed
+stl-hackathon-2026-grid-starter/
+*.zst
+
 # WebGL build output (rebuild with Updraft > Build WebGL)
 relay/wwwroot/play/
 booth-game/
