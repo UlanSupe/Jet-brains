@@ -1,0 +1,11 @@
+{
+  "name": "updraft-e2e",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node phone-touch.mjs"
+  },
+  "devDependencies": {
+    "playwright": "1.66.0"
+  }
+}

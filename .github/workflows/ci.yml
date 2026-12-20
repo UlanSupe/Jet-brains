@@ -79,3 +79,28 @@ jobs:
           fi
 
           docker run --rm --network host --volume "$GITHUB_WORKSPACE:/workdir" jetbrains/intellij-http-client:latest relay/booth.http
+  phone-touch:
+    name: Phone page under a real touchscreen (Playwright)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Install Playwright Chromium
+        working-directory: e2e
+        run: |
+          npm ci
+          npx playwright install --with-deps chromium
+      # A Chromium phone plays Charge & Drop against a fake booth screen: release, 5 s lane pick, long press, bounce,
+      # scroll and the end-screen stats, with touches through the browser's own input pipeline.
+      - name: Start relay and run the phone touch test
+        run: |
+          dotnet run --project relay/Updraft.Relay.csproj --configuration Release --no-launch-profile --urls http://127.0.0.1:5080 > "$RUNNER_TEMP/relay.log" 2>&1 &
+          relay_pid=$!
+          trap 'kill "$relay_pid" 2>/dev/null || true' EXIT
+          for attempt in {1..30}; do curl --fail --silent http://127.0.0.1:5080/dashboard > /dev/null && break; sleep 1; done
+          RELAY=http://127.0.0.1:5080 node e2e/phone-touch.mjs || { sed -n '1,120p' "$RUNNER_TEMP/relay.log"; exit 1; }

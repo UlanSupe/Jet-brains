@@ -87,7 +87,10 @@ signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as p
   for 1 s. Timing and aiming are two separate beats, so nobody has to do both in one swipe. The phone judges its own timing, so Wi-Fi lag never
   costs a PERFECT. Points come from what your drop did to the flyer (thermal 8, PERFECT 14; cloud 10, PERFECT 16),
   plus 10 for each phone on the winning side that played. Nothing a real thumb does is ever refused: a team with
-  six drops in the sky retires its oldest instead, and a busy lane stacks upward instead of piling up.
+  six drops in the sky retires its oldest instead, and a busy lane stacks upward instead of piling up. After the
+  flight the phone shows the skill behind it: **timing** (average ms off dead centre), **read** (average seconds to
+  pick a lane) and **hits** (drops that caught the flyer), plus the fan's best timing today. A bounce within 150 ms
+  of arming is not a lane pick, a long press opens no browser menu, and a touch the system cancels is taken back.
 - **Two sides, two worlds** — Tailwind's phone is dawn and turquoise, round, with a swirling vortex ring and soft
   haptics; Storm's is night and violet with electric-yellow sparks, sharp clipped corners, a jagged crackling ring,
   lightning flicker and a sharp double buzz.
@@ -311,7 +314,7 @@ checks each drop names a real lane and comes no faster than a real charge can, w
   (`relay.Tests/`), the CI workflow and Qodana setup, the Docker/Render deploy (commit `23ab2f8`), and the one-day
   booth report with its board timezone (in `relay/Program.cs` and the dashboard). Its rules live in [.junie/guidelines.md](.junie/guidelines.md), its deploy plan in
   [.junie/plans/](.junie/plans/), and the task cards it worked from in [docs/JUNIE_TASKS.md](docs/JUNIE_TASKS.md).
-- **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
+- **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, plays the phone page on a Chromium touchscreen (`e2e/phone-touch.mjs`: release, the 5 s pick window, long press, bounce, scroll and the end-screen stats, against a fake booth screen), and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
 - **JetBrains Air** — built the two cards in [docs/AIR_TASKS.md](docs/AIR_TASKS.md): the *Clip* button on the flight
   card (a 6-second 1080×1920 video recorded in the browser) and the phone page in five languages, with a test.
   Review found one bug (`&lang=en` was ignored on a non-English phone) and fixed it.

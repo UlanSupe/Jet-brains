@@ -105,6 +105,9 @@
   .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; }
   .stats div { padding:14px 6px; }
   .stats b { display:block; font-size:24px; }
+  .stats.skill b { font-size:19px; }
+  #play { -webkit-touch-callout:none; }
+  .lanes { touch-action:none; }
   .stats small { color:var(--dim); font-size:11px; letter-spacing:.12em; font-weight:700; }
 </style>
 </head>
@@ -168,6 +171,12 @@
       <div class="glass"><b id="ePts">0</b><small data-i18n="points"></small></div>
       <div class="glass"><b id="eRank">–</b><small data-i18n="windRank"></small></div>
     </div>
+    <div class="stats skill" id="eSkill" style="display:none">
+      <div class="glass"><b id="eTiming">–</b><small data-i18n="timing"></small></div>
+      <div class="glass"><b id="eRead">–</b><small data-i18n="read"></small></div>
+      <div class="glass"><b id="eHits">–</b><small data-i18n="hits"></small></div>
+    </div>
+    <div class="status" id="eBest"></div>
     <div class="prophet" id="eProphet"></div>
     <div class="status" data-i18n="stayClose"></div>
   </div>
@@ -188,7 +197,7 @@ const STRINGS = {
     step1:'Hold the ring. It closes in.', step2:'Let go in the green zone. Dead centre = PERFECT.', step3:'Then tap a lane within 5 s: where will the flyer be?',
     connecting:'Connecting…', phaseNext:'NEXT FLYER', phaseNow:'NOW FLYING', phaseLanded:'JUST LANDED', layer:'Layer',
     parTitle:'Tailwind wins above this line', padAria:'Charge pad: hold, let go in the green zone, then tap a lane. Keyboard: hold and release Space, then press an arrow.',
-    practice:'PRACTICE', holdCharge:'HOLD TO CHARGE', padNow:'NOW! DEAD CENTRE', padFlick:'LET GO NOW!', armed:'CHARGED! PICK A LANE', slow:'TOO SLOW', padWait:'WAIT FOR THE GREEN…',
+    practice:'PRACTICE', holdCharge:'HOLD TO CHARGE', padNow:'NOW! DEAD CENTRE', padFlick:'LET GO NOW!', armed:'CHARGED! PICK A LANE', slow:'TOO SLOW', timing:'TIMING', read:'READ', hits:'HITS', best:ms => `Your best timing today: ±${ms} ms`, padWait:'WAIT FOR THE GREEN…',
     you:'You', pts:'pts', drops:'drops', today:'today', switch:'switch side',
     flightOver:'FLIGHT OVER', points:'points', windRank:'WIND RANK', stayClose:'Stay close — the next flyer takes off in a moment.',
     phaseWaiting:'waiting…', recharging:'RECHARGING…', finalLane:'FINAL 10 · PERFECT ZONE ×2', practiceLane:'PRACTICE · LANES GO LIVE AT TAKE-OFF',
@@ -214,7 +223,7 @@ const STRINGS = {
     step1:'Sujeta el aro. Se cierra.', step2:'Suelta en la zona verde. Centro = PERFECT.', step3:'Luego toca un carril en 5 s: ¿dónde estará?',
     connecting:'Conectando…', phaseNext:'SIGUIENTE PILOTO', phaseNow:'EN VUELO', phaseLanded:'ACABA DE ATERRIZAR', layer:'Capa',
     parTitle:'Tailwind gana sobre esta línea', padAria:'Carga: mantén, suelta en la zona verde y toca un carril. Teclado: mantén y suelta Space, luego una flecha.',
-    practice:'PRÁCTICA', holdCharge:'MANTÉN PARA CARGAR', padNow:'¡AHORA! CENTRO EXACTO', padFlick:'¡SUELTA YA!', armed:'¡CARGADO! ELIGE CARRIL', slow:'DEMASIADO LENTO', padWait:'ESPERA LA ZONA VERDE…',
+    practice:'PRÁCTICA', holdCharge:'MANTÉN PARA CARGAR', padNow:'¡AHORA! CENTRO EXACTO', padFlick:'¡SUELTA YA!', armed:'¡CARGADO! ELIGE CARRIL', slow:'DEMASIADO LENTO', timing:'PRECISIÓN', read:'LECTURA', hits:'ACIERTOS', best:ms => `Tu mejor precisión hoy: ±${ms} ms`, padWait:'ESPERA LA ZONA VERDE…',
     you:'Tú', pts:'pts', drops:'lanzamientos', today:'hoy', switch:'cambiar de lado',
     flightOver:'FIN DEL VUELO', points:'puntos', windRank:'RANGO DEL VIENTO', stayClose:'No te vayas: el próximo piloto despega pronto.',
     phaseWaiting:'esperando…', recharging:'RECARGANDO…', finalLane:'FINAL 10 · ZONA PERFECT ×2', practiceLane:'PRÁCTICA · CARRILES ACTIVOS AL DESPEGAR',
@@ -240,7 +249,7 @@ const STRINGS = {
     step1:'Segure o aro. Ele se fecha.', step2:'Solte na zona verde. Centro = PERFECT.', step3:'Depois toque numa faixa em 5 s: onde estará?',
     connecting:'Conectando…', phaseNext:'PRÓXIMO PILOTO', phaseNow:'EM VOO', phaseLanded:'ACABOU DE POUSAR', layer:'Camada',
     parTitle:'Tailwind vence acima desta linha', padAria:'Carga: segure, solte na zona verde e toque numa faixa. Teclado: segure e solte Space, depois uma seta.',
-    practice:'TREINO', holdCharge:'SEGURE PARA CARREGAR', padNow:'AGORA! CENTRO EXATO', padFlick:'SOLTE AGORA!', armed:'CARREGADO! ESCOLHA A FAIXA', slow:'DEMOROU DEMAIS', padWait:'ESPERE A ZONA VERDE…',
+    practice:'TREINO', holdCharge:'SEGURE PARA CARREGAR', padNow:'AGORA! CENTRO EXATO', padFlick:'SOLTE AGORA!', armed:'CARREGADO! ESCOLHA A FAIXA', slow:'DEMOROU DEMAIS', timing:'PRECISÃO', read:'LEITURA', hits:'ACERTOS', best:ms => `Sua melhor precisão hoje: ±${ms} ms`, padWait:'ESPERE A ZONA VERDE…',
     you:'Você', pts:'pts', drops:'lances', today:'hoje', switch:'trocar de lado',
     flightOver:'FIM DO VOO', points:'pontos', windRank:'RANK DO VENTO', stayClose:'Fique por perto: o próximo piloto decola já.',
     phaseWaiting:'aguardando…', recharging:'RECARREGANDO…', finalLane:'FINAL 10 · ZONA PERFECT ×2', practiceLane:'TREINO · FAIXAS ATIVAS NA DECOLAGEM',
@@ -266,7 +275,7 @@ const STRINGS = {
     step1:'Tiens l’anneau : il se resserre.', step2:'Lâche dans la zone verte. Centre = PERFECT.', step3:'Puis touche une voie en 5 s : où sera le flyer ?',
     connecting:'Connexion…', phaseNext:'PROCHAIN FLYER', phaseNow:'EN VOL', phaseLanded:'VIENT D’ATTERRIR', layer:'Couche',
     parTitle:'Tailwind gagne au-dessus', padAria:'Charge : maintiens, lâche dans la zone verte, puis touche une voie. Clavier : maintiens puis lâche Espace, puis une flèche.',
-    practice:'ENTRAÎNEMENT', holdCharge:'MAINTIENS POUR CHARGER', padNow:'MAINTENANT ! PLEIN CENTRE', padFlick:'LÂCHE MAINTENANT !', armed:'CHARGÉ ! CHOISIS UNE VOIE', slow:'TROP LENT', padWait:'ATTENDS LA ZONE VERTE…',
+    practice:'ENTRAÎNEMENT', holdCharge:'MAINTIENS POUR CHARGER', padNow:'MAINTENANT ! PLEIN CENTRE', padFlick:'LÂCHE MAINTENANT !', armed:'CHARGÉ ! CHOISIS UNE VOIE', slow:'TROP LENT', timing:'PRÉCISION', read:'LECTURE', hits:'TOUCHES', best:ms => `Ta meilleure précision du jour : ±${ms} ms`, padWait:'ATTENDS LA ZONE VERTE…',
     you:'Toi', pts:'pts', drops:'lancers', today:'aujourd’hui', switch:'changer de camp',
     flightOver:'VOL TERMINÉ', points:'points', windRank:'RANG DU VENT', stayClose:'Reste là : le prochain flyer décolle bientôt.',
     phaseWaiting:'en attente…', recharging:'RECHARGE…', finalLane:'FINAL 10 · ZONE PERFECT ×2', practiceLane:'ENTRAÎNEMENT · VOIES ACTIVES AU DÉCOLLAGE',
@@ -292,7 +301,7 @@ const STRINGS = {
     step1:'Держи кольцо — оно сжимается.', step2:'Отпусти в зелёной зоне. Центр = PERFECT.', step3:'Потом за 5 с ткни в полосу: где будет пилот?',
     connecting:'Подключение…', phaseNext:'СЛЕДУЮЩИЙ ПИЛОТ', phaseNow:'В ПОЛЁТЕ', phaseLanded:'ТОЛЬКО ЧТО СЕЛ', layer:'Слой',
     parTitle:'Tailwind побеждает выше линии', padAria:'Заряд: удерживай, отпусти в зелёной зоне, затем ткни в полосу. Клавиатура: удерживай и отпусти Space, затем стрелка.',
-    practice:'ТРЕНИРОВКА', holdCharge:'ДЕРЖИ ДЛЯ ЗАРЯДА', padNow:'СЕЙЧАС! ТОЧНО В ЦЕНТР', padFlick:'ОТПУСКАЙ!', armed:'ЗАРЯЖЕНО! ВЫБЕРИ ПОЛОСУ', slow:'НЕ УСПЕЛ', padWait:'ЖДИ ЗЕЛЁНУЮ ЗОНУ…',
+    practice:'ТРЕНИРОВКА', holdCharge:'ДЕРЖИ ДЛЯ ЗАРЯДА', padNow:'СЕЙЧАС! ТОЧНО В ЦЕНТР', padFlick:'ОТПУСКАЙ!', armed:'ЗАРЯЖЕНО! ВЫБЕРИ ПОЛОСУ', slow:'НЕ УСПЕЛ', timing:'ТАЙМИНГ', read:'РЕШЕНИЕ', hits:'ПОПАДАНИЯ', best:ms => `Лучший тайминг сегодня: ±${ms} мс`, padWait:'ЖДИ ЗЕЛЁНУЮ ЗОНУ…',
     you:'Ты', pts:'очк.', drops:'сброса', today:'сегодня', switch:'сменить команду',
     flightOver:'ПОЛЁТ ОКОНЧЕН', points:'очков', windRank:'РАНГ ВЕТРА', stayClose:'Не уходи — скоро взлетит следующий пилот.',
     phaseWaiting:'ожидание…', recharging:'ПЕРЕЗАРЯДКА…', finalLane:'ФИНИШ 10 · ЗОНА PERFECT ×2', practiceLane:'ТРЕНИРОВКА · ПОЛОСЫ ОТКРОЮТСЯ ПРИ ВЗЛЁТЕ',
@@ -406,7 +415,7 @@ function on(m) {
     case 'sky': sky = m; skyAt = now(); break;
     case 'you':
       pts = m.pts; $('myPts').textContent = pts;
-      if (m.say) { toast(localizedSay(m.say), 2600); buzz(T().buzz.perfect); }
+      if (m.say) { toast(localizedSay(m.say), 2600); buzz(T().buzz.perfect); if (running) skill.hits++; }
       break;
     case 'state': {
       const run = m.phase === 'run';
@@ -433,6 +442,7 @@ function on(m) {
       break;
     case 'run_start':
       pts = 0; myDrops = 0; $('myPts').textContent = 0; $('myDrops').textContent = 0;
+      skill = { offs: [], reads: [], hits: 0 };
       toast(T().start(m.player)); buzz(60);
       break;
     case 'predict_open': {
@@ -454,6 +464,7 @@ function on(m) {
       $('verdictCard').classList.toggle('win', won);
       $('eProphet').textContent = me && me.prophet ? S.prophet : '';
       $('eDrops').textContent = me ? me.drops : myDrops;
+      showSkill();
       if (me) {
         total = me.total; localStorage.setItem('updraft-total-' + new Date().toDateString(), total);
         $('ePts').textContent = '+' + me.pts; $('eRank').textContent = '#' + me.rank;
@@ -464,6 +475,19 @@ function on(m) {
     }
     case 'host_offline': toast(S.hostOffline); break;
   }
+}
+const avg = a => a.reduce((x, y) => x + y, 0) / a.length;
+function showSkill() {
+  const { offs, reads, hits } = skill;
+  $('eSkill').style.display = offs.length ? '' : 'none'; $('eBest').textContent = '';
+  if (!offs.length) return;
+  const ms = Math.round(avg(offs)), key = 'updraft-best-timing-' + new Date().toDateString();
+  const best = Math.min(ms, Number(localStorage.getItem(key)) || Infinity);
+  localStorage.setItem(key, best);
+  $('eTiming').textContent = `±${ms} ms`;
+  $('eRead').textContent = reads.length ? `${(avg(reads) / 1000).toFixed(1)} s` : '–';
+  $('eHits').textContent = `${hits}/${reads.length}`;
+  $('eBest').textContent = S.best(best);
 }
 function pick(opt) {
   myPick = opt; send({ t:'predict', opt }); buzz(20);
@@ -477,6 +501,11 @@ function pick(opt) {
 // aimAt = where a thumb went down on the pad while armed: a flick up (or a tap on a third of the pad) picks the lane.
 // flash = the last result, shown on the pad for a moment.
 let charge = null, armed = null, aimAt = null, flash = null, lockUntil = 0, pointer = -1;
+// This flight's skill, for the end screen: how far from dead centre each charge was let go (ms), how long the fan
+// took to read the sky and pick a lane (ms), and drops that caught the flyer.
+let skill = { offs: [], reads: [], hits: 0 };
+// A lane pick this soon after arming is the same touch bouncing, not a decision: ignored.
+const ARM_GUARD = 150;
 const elapsed = () => charge ? (now() - charge.at) / 1000 : 0;
 const perfectBand = () => final ? PERFECT * 2 : PERFECT;
 
@@ -500,11 +529,14 @@ function lift(x) {
   charge = null;
   if (off > NORMAL) return burn(t < CENTER ? T().early : T().late);
   armed = { at: now(), perfect: off <= perfectBand() };
+  if (running) skill.offs.push(off * 1000);
   buzz(armed.perfect ? T().buzz.perfect : T().buzz.drop);
+  render();
 }
 function drop(lane) {
-  if (!armed) return;
+  if (!armed || now() - armed.at < ARM_GUARD) return;
   const { perfect } = armed;
+  if (running) skill.reads.push(now() - armed.at);
   armed = null;
   commit(lane, perfect); render();
   if (running) send({ t:'drop', lane, perfect });
@@ -529,7 +561,9 @@ const pad = $('pad');
 pad.addEventListener('pointerdown', e => { e.preventDefault(); if (charge) return; pointer = e.pointerId; try { pad.setPointerCapture(e.pointerId); } catch { /* the flick still works inside the pad */ } press(e.clientX, e.clientY); });
 pad.addEventListener('pointermove', e => { if (e.pointerId === pointer) moveTo(e.clientX, e.clientY); });
 pad.addEventListener('pointerup', e => { if (e.pointerId === pointer) { pointer = -1; lift(e.clientX); } });
-pad.addEventListener('pointercancel', e => { if (e.pointerId === pointer) { pointer = -1; aimAt = null; lift(); } });
+pad.addEventListener('pointercancel', e => { if (e.pointerId === pointer) { pointer = -1; aimAt = null; charge = null; } });
+// A long press must not open the browser's menu or select text mid-charge.
+for (const el of [pad, $('lanes')]) el.addEventListener('contextmenu', e => e.preventDefault());
 // The sky map is the main target: a tap on a lane drops the armed charge there.
 $('lanes').addEventListener('pointerdown', e => {
   if (!armed) return;

@@ -51,7 +51,10 @@ built the flight-card video clip and the phone page in five languages. Most of t
 Code and reviewed in Rider. The `.idea` and `.junie` folders are committed.
 
 **Tested under load:** 100 simulated phones on the hosted relay, 14,702 taps, none lost, about 10 ms added over a
-single phone; with Charge & Drop on a local relay, 100 phones and 3,600 drops, none lost.
+single phone; with Charge & Drop on a local relay, 100 phones and 3,600 drops, none lost. **Tested under a thumb:**
+on every push a Chromium phone (Playwright, real touch input) plays the phone page against a fake booth screen and
+checks nine ways a thumb goes wrong: the release that arms must not drop, the 5 s pick window (measured 5.01 s), a
+long press, a bounce right after arming, a drag on the sky, letting go too early.
 
 ## About the project (Devpost story)
 
@@ -90,7 +93,9 @@ overlay at once.
 - **A game on the phone, not a button:** the first version was "tap GUST as fast as you can"; a card game with
   hidden information came next and was too much for a noisy queue (half the plays were refused when a team's sky was
   full). Charge & Drop keeps real skill (timing) and a real decision (which lane) in one thumb movement, and never
-  refuses a real thumb. The phone judges its own timing, so venue Wi-Fi lag never costs a PERFECT.
+  refuses a real thumb. Play at a real phone showed that doing both in one swipe was too hard, so it became two
+  beats: let go in the green to charge, then 5 seconds to read the flyer and tap a lane. The phone judges its own
+  timing, so venue Wi-Fi lag never costs a PERFECT, and after the flight it shows timing, read time and hits.
 - **Load:** a hundred phones and hundreds of taps a second. The relay drops excess messages instead of kicking,
   never waits on a slow phone, and caps phones per room. Load test on the hosted relay: 100 phones, 14,702 taps,
   none lost.
@@ -112,7 +117,7 @@ written outcome and someone reads every diff before it lands.
 ## Built with
 
 Unity, C#, URP 2D, ASP.NET Core, .NET 10, WebSockets, JavaScript, HTML, CSS, Docker, Render, GitHub Actions,
-Qodana, JetBrains HTTP Client, Rider, Junie, JetBrains Air, xUnit, Remotion, ElevenLabs
+Qodana, JetBrains HTTP Client, Rider, Junie, JetBrains Air, xUnit, Playwright, Remotion, ElevenLabs
 
 ## AI tools
 
