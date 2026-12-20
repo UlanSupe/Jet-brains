@@ -2,6 +2,15 @@
 
 [![CI](https://github.com/UlanSupe/Jet-brains/actions/workflows/ci.yml/badge.svg)](https://github.com/UlanSupe/Jet-brains/actions/workflows/ci.yml)
 
+| At a glance | |
+|---|---|
+| **Problem** | At a booth one fan plays and fifteen wait, get bored and leave; the events team can't count who engaged. |
+| **Idea** | The queue is the weather: one fan flies, everyone in line plays the wind from their phone. No app, no login. |
+| **For** | Fans in line and watching online, and the Cloud9 events team (live dashboard + one-day report). |
+| **Try it** | [**/judge**](https://updraft-relay.onrender.com/judge): booth screen, a phone and the dashboard on one page. |
+| **Built with** | Unity 6 game, ASP.NET Core (.NET 10) relay, plain HTML phone pages. Rider, Junie, JetBrains Air, Qodana, HTTP Client. |
+| **Proof** | 40 relay integration tests, a Playwright touchscreen test, 100-phone load test with no lost taps, green CI. |
+
 A 75-second arcade climb for the Cloud9 booth (Cloud9 × JetBrains *Sky's the Limit* 2026, Category 3).
 One fan flies a little sky spirit up through nine cloud layers. **Everyone waiting in line scans a QR code and
 becomes the wind** with a one-thumb game of their own: **Charge & Drop**. Hold the ring on your phone while it
@@ -77,6 +86,13 @@ team gets a live dashboard of how many people actually engaged.
 signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as people.*
 
 ## What's in it
+
+The core loop: one fan flies for 75 s; the line plays **Charge & Drop** in two teams; every drop carries its
+thrower's name; the run ends with a flight card, daily boards for flyers *and* winds, and numbers on the dashboard.
+Everything else exists to keep people in line, bring them back, or carry the booth to fans online.
+
+<details>
+<summary><b>Every feature, one line each</b> (click to open)</summary>
 
 - **Flyer** — tap to flap (costs energy), hold to glide, steer. Nine layers from *Mistfield* to *Cloud Nine*,
   each with its own sky, weather and hazards (rain, gales, telegraphed lightning, hail, aurora, stars).
@@ -157,6 +173,8 @@ signed "Sky Nova", "Sky Kite". The crowd count stays 0: spirits never count as p
   and a nervous sideways glance when a Storm drop waits just ahead in its path.
 - **Original everything** — all art is drawn by code in [`tools/make_art.py`](tools/make_art.py) (Pillow, 4×
   supersampled); no Riot or Cloud9 assets.
+
+</details>
 
 | Pick your wisp (+ Assist) | CALL IT during the countdown |
 |---|---|
