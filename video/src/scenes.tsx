@@ -4,7 +4,7 @@ import { C, FPS, Scene, beat, body, display } from './theme';
 import { Browser, Chip, Clip, Crop, Flash, Flyer, Focus, Label, Phone, Pop, Screen, Sky, Slam, Stream, Words, art, clamp, glass } from './kit';
 
 // Seconds into footage/gameplay.mp4 (and the phone clips recorded against it). Re-check after a re-record.
-const AT = { howOpen: 13, howStorm: 21, howNames: 42, perfect: 26.5, themes: 46, final: 83, cold: [22, 44, 62, 30] };
+const AT = { howOpen: 13, howStorm: 21, howNames: 42, perfect: 26.5, themes: 46, final: 83, wave: 59.5, end: 108, overlay: 40, cold: [22, 44, 62, 30] };
 
 export type SceneProps = { s: Scene; vo: number; dur: number };
 
@@ -167,7 +167,7 @@ export const How: React.FC<SceneProps> = ({ s, vo }) => {
       )}
       <Pop at={split + 18} style={{ left: 110, top: 800 }}><Chip text="No app" size={28} color={C.ink} /></Pop>
       <Pop at={split + 30} style={{ left: 360, top: 800 }}><Chip text="No login" size={28} color={C.ink} /></Pop>
-      <Pop at={hold} style={{ left: 640, top: 800 }}><Chip text="Hold · release in the green · flick a lane" size={28} color={C.gold} /></Pop>
+      <Pop at={hold} style={{ left: 640, top: 800 }}><Chip text="Hold · let go in the green · 5 s to tap a lane" size={28} color={C.gold} /></Pop>
       <Pop at={tail} style={{ left: 110, top: 890 }}><Chip text="Tailwind · lift where it's going" icon="icon_tail" size={28} /></Pop>
       <Pop at={storm} style={{ left: 640, top: 890 }}><Chip text="Storm · clouds where it escapes" icon="icon_storm" size={28} color={C.violet} /></Pop>
       <Pop at={names + 4} style={{ left: 110, top: 980 }}><Chip text="Every drop has a name" size={28} color={C.gold} /></Pop>
@@ -294,7 +294,7 @@ export const Fun: React.FC<SceneProps> = ({ s, vo }) => {
 export const Card: React.FC<SceneProps> = ({ s, vo }) => {
   const f = useCurrentFrame();
   const land = beat(s, vo, 'straight');
-  const board = beat(s, vo, 'and');
+  const board = beat(s, vo, 'skill');
   const p = useSpring(land - 12, { damping: 16, stiffness: 90 });
   return (
     <AbsoluteFill>
@@ -306,14 +306,11 @@ export const Card: React.FC<SceneProps> = ({ s, vo }) => {
       </div>
       <Stream from={[690, 420]} to={[1480, 520]} at={land - 34} until={land - 6} color={C.gold} count={14} />
       <div style={{ position: 'absolute', left: 1310, top: 120 + (1 - p) * 1000, transform: `rotate(${(1 - p) * -12}deg)` }}>
-        <Phone src="phone/card.png" width={360} />
+        {f < board ? <Phone src="phone/card.png" width={360} /> : <Phone at={AT.end} team="tail" width={360} />}
       </div>
-      <Pop at={land + 10} style={{ left: 1290, top: 940 }}><Chip text="Your flight card" size={26} color={C.gold} /></Pop>
-      <Pop at={board} style={{ left: 200, top: 520 }}>
-        <div style={{ ...glass, padding: 16, borderColor: `${C.cyan}55` }}>
-          <Crop src="phone/dashboard-full.png" region={[1109, 1316, 460, 440]} width={560} style={{ position: 'relative', borderRadius: 18 }} />
-        </div>
-      </Pop>
+      {f < board && <Pop at={land + 10} style={{ left: 1290, top: 940 }}><Chip text="Your flight card" size={26} color={C.gold} /></Pop>}
+      <Pop at={board} style={{ left: 1290, top: 940 }}><Chip text="Timing · read · hits" size={26} color={C.cyan} /></Pop>
+      <Flash at={board} strength={0.25} />
       <Sfx name="whoosh" at={land - 12} volume={0.45} />
       <Sfx name="record" at={land + 4} game volume={0.35} />
       <Sfx name="pop" at={board} volume={0.5} />
@@ -347,12 +344,47 @@ export const Events: React.FC<SceneProps> = ({ s, vo }) => {
   );
 };
 
+// ---------------------------------------------------------------- 7b · beyond the booth
+
+export const Beyond: React.FC<SceneProps> = ({ s, vo }) => {
+  const f = useCurrentFrame();
+  const b = (w: string) => beat(s, vo, w);
+  const home = b('home'), wave = b('cloud9'), gold = b('golden'), flash = b('flash');
+  const out = interpolate(f, [wave - 8, wave], [1, 0], clamp);
+  return (
+    <AbsoluteFill>
+      <Sky tone={0.4} rush={0.6} />
+      <AbsoluteFill style={{ opacity: out }}>
+        <Browser width={1500} height={896} url="the broadcast · stream overlay as an OBS browser source" style={{ left: 210, top: 70 }}>
+          {/* stands in for the broadcast under the overlay; swap for public/footage/el-stage.mp4 once it exists */}
+          <AbsoluteFill style={{ filter: 'blur(10px) brightness(.5) saturate(1.2)', transform: 'scale(1.06)' }}><Clip at={AT.overlay} /></AbsoluteFill>
+          <Img src={staticFile('phone/overlay.png')} style={{ position: 'absolute', inset: 0, width: '100%' }} />
+        </Browser>
+        <Pop at={home} style={{ left: 260, top: 990 }}><Chip text="Fans at home play the same flight" size={28} color={C.cyan} /></Pop>
+      </AbsoluteFill>
+      {f >= wave - 8 && (
+        <AbsoluteFill style={{ opacity: 1 - out }}>
+          <Clip at={AT.wave} zoom={1.12} focus={[0.5, 0.45]} drift={0.06} />
+          <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(3,5,20,.75) 0%, transparent 45%)' }} />
+          <Label title="CLOUD9 WAVE" sub="the stage's big moment, on every screen at once" color={C.gold} at={wave + 4} />
+          <PhoneIn team="tail" at={AT.wave + 1.2} />
+        </AbsoluteFill>
+      )}
+      <Flash at={gold} strength={0.45} />
+      <Flash at={flash} strength={0.3} />
+      <Sfx name="pop" at={home} volume={0.45} />
+      <Sfx name="whoosh" at={wave - 8} volume={0.45} />
+      <Sfx name="ring_gold" at={gold} game volume={0.55} />
+    </AbsoluteFill>
+  );
+};
+
 // ---------------------------------------------------------------- 8 · how it's built
 
 export const Built: React.FC<SceneProps> = ({ s, vo }) => {
   const f = useCurrentFrame();
   const b = (w: string, n = 0) => beat(s, vo, w, n);
-  const noStore = b('no'), junie = b('and', 1), tests = b('tests'), ci = b('ci'), report = b('report');
+  const noStore = b('no'), junie = b('built'), tests = b('tests'), ci = b('ci'), report = b('report'), air = b('air'), touch = b('touchscreen');
   const lift = useSpring(junie - 6, { damping: 22, stiffness: 90 });
   const nodes = [
     { x: 110, title: 'Phones', line: 'no app · plain web page', icon: 'icon_phone', color: C.cyan },
@@ -360,9 +392,11 @@ export const Built: React.FC<SceneProps> = ({ s, vo }) => {
     { x: 1350, title: 'Booth game', line: 'Unity 6 · URP 2D', icon: 'flyer_1', color: C.violet },
   ];
   const work = [
-    { at: tests, title: 'Relay integration tests', line: 'relay.Tests · real WebSockets', color: C.cyan },
-    { at: ci, title: 'CI + Qodana', line: '.github/workflows/ci.yml', color: C.gold },
-    { at: report, title: 'One-day booth report', line: '/api/report · CSV · print', color: C.pink },
+    { at: tests, title: 'Integration tests', line: 'Junie · relay.Tests', color: C.cyan },
+    { at: ci, title: 'CI + Qodana', line: 'Junie · ci.yml', color: C.gold },
+    { at: report, title: 'One-day report', line: 'Junie · /api/report', color: C.pink },
+    { at: air, title: 'Clip + 5 languages', line: 'Air · card.html', color: C.violet },
+    { at: touch, title: 'Touchscreen test', line: 'Playwright · e2e/', color: C.cyan },
   ];
   return (
     <AbsoluteFill>
@@ -392,14 +426,14 @@ export const Built: React.FC<SceneProps> = ({ s, vo }) => {
       </AbsoluteFill>
       {f >= junie - 6 && (
         <>
-          <Words text="JUNIE · THE AI AGENT IN JETBRAINS RIDER" size={34} spacing={6} font="body" weight={700} color={C.dim} at={junie}
+          <Words text="JETBRAINS RIDER · JUNIE · JETBRAINS AIR" size={34} spacing={6} font="body" weight={700} color={C.dim} at={junie}
             style={{ position: 'absolute', top: 600, width: '100%' }} />
-          <div style={{ position: 'absolute', top: 680, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 34 }}>
+          <div style={{ position: 'absolute', top: 680, left: 0, right: 0, display: 'flex', justifyContent: 'center', gap: 22 }}>
             {work.map(w => (
               <div key={w.title} style={{ opacity: interpolate(f, [w.at, w.at + 8], [0, 1], clamp),
                 transform: `translateY(${interpolate(f, [w.at, w.at + 12], [40, 0], clamp)}px)` }}>
-                <div style={{ ...glass, width: 500, padding: '30px 34px', borderColor: `${w.color}66`, boxShadow: `0 30px 90px rgba(0,0,0,.4), 0 0 60px ${w.color}22` }}>
-                  <div style={{ fontFamily: display, fontWeight: 800, fontSize: 36, color: C.ink }}>{w.title}</div>
+                <div style={{ ...glass, width: 330, padding: '26px 26px', borderColor: `${w.color}66`, boxShadow: `0 30px 90px rgba(0,0,0,.4), 0 0 60px ${w.color}22` }}>
+                  <div style={{ fontFamily: display, fontWeight: 800, fontSize: 30, color: C.ink, whiteSpace: 'nowrap' }}>{w.title}</div>
                   <div style={{ fontFamily: 'Consolas, monospace', fontSize: 22, color: w.color, marginTop: 12 }}>{w.line}</div>
                 </div>
               </div>
@@ -416,7 +450,7 @@ export const Built: React.FC<SceneProps> = ({ s, vo }) => {
 
 // ---------------------------------------------------------------- 9 · outro
 
-export const PLAY_URL = 'updraft-relay.onrender.com';
+export const PLAY_URL = 'updraft-relay.onrender.com/judge';
 
 export const Outro: React.FC<SceneProps> = ({ s, vo, dur }) => {
   const f = useCurrentFrame();
@@ -449,7 +483,7 @@ export const Outro: React.FC<SceneProps> = ({ s, vo, dur }) => {
         style={{ position: 'absolute', top: 930, width: '100%' }} />
       <Words text="Voice, sound effects and music (Eleven Music) made with elevenlabs.io" at={every + 28} stagger={1} size={20} font="body" weight={500} color={C.dim}
         style={{ position: 'absolute', top: 985, width: '100%' }} />
-      {PLAY_URL && <Pop at={every + 30} style={{ left: 0, right: 0, top: 840, display: 'flex', justifyContent: 'center' }}><Chip text={`Play it now · ${PLAY_URL}`} size={26} color={C.gold} /></Pop>}
+      {PLAY_URL && <Pop at={every + 30} style={{ left: 0, right: 0, top: 840, display: 'flex', justifyContent: 'center' }}><Chip text={`Try it now · ${PLAY_URL}`} size={26} color={C.gold} /></Pop>}
       <AbsoluteFill style={{ background: '#000', opacity: interpolate(f, [dur - 24, dur], [0, 1], clamp) }} />
       {rings.map((y, i) => <Sfx key={i} name="ring" game at={Math.round((logo * (1150 - y)) / 1030)} volume={0.4} />)}
       <Sfx name="impact" at={logo} volume={0.8} />

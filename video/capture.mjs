@@ -26,6 +26,8 @@ try {
   const send = (method, params = {}) => new Promise(r => { pending.set(++id, r); ws.send(JSON.stringify({ id, method, params })); });
 
   await send('Emulation.setDeviceMetricsOverride', { width: +w, height: +h, deviceScaleFactor: +scale, mobile: +w < 600 });
+  // TRANSPARENT=1 keeps the page's own transparency (the stream overlay), to composite it over footage.
+  if (process.env.TRANSPARENT) await send('Emulation.setDefaultBackgroundColorOverride', { color: { r: 0, g: 0, b: 0, a: 0 } });
   await send('Page.enable');
   await send('Page.navigate', { url });
   await sleep(+wait);

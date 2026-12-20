@@ -765,7 +765,7 @@ document.querySelectorAll('.team').forEach(b => b.onclick = () => {
 });
 $('switch').onclick = () => { setTeam(team === 'tail' ? 'storm' : 'tail'); send({ t:'team', team }); toast(S.switched(T().name)); };
 $('myTotal').textContent = total;
-// A recorded flight: [{ rt, m }] in flight seconds, from tools/phone-recorder.mjs. "_charge" / "_drop" / "_predict" are
+// A recorded flight: [{ rt, m }] in flight seconds, from tools/phone-recorder.mjs. "_charge" / "_arm" / "_drop" / "_predict" are
 // this phone's own touches, so the replay shows the ring closing and the lane it went into.
 let log = [], logAt = 0;
 window.__load = data => {
@@ -778,7 +778,11 @@ window.__seek = rt => {
     vnow = ms(log[logAt].rt); fireTimers();
     const m = log[logAt].m;
     if (m.t === '_charge') { charge = { at: now() }; flash = null; }
-    else if (m.t === '_drop') { charge = null; commit(m.lane, m.perfect); }
+    else if (m.t === '_arm') { charge = null; armed = { at: now(), perfect: m.perfect }; if (running) skill.offs.push(m.off); render(); }
+    else if (m.t === '_drop') {
+      if (armed && running) skill.reads.push(now() - armed.at);
+      charge = null; armed = null; commit(m.lane, m.perfect); render();
+    }
     else if (m.t === '_predict') pick(m.opt);
     else on(m);
   }

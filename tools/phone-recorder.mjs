@@ -27,12 +27,20 @@ ws.onmessage = e => {
   }
 };
 
-// A sharp player: charge, read the flyer, flick into its lane (Storm: sometimes its escape lane). Half PERFECT.
+// A sharp player, in the phone's two beats: hold and let go near dead centre (0.8 s; half PERFECT), then read the
+// flyer for 0.5-1.5 s and tap its lane (Storm: sometimes its escape lane).
 const charge = () => {
-  setTimeout(charge, 1700 + Math.random() * 900);
+  const read = 0.5 + Math.random();
+  setTimeout(charge, (0.8 + read) * 1000 + 700 + Math.random() * 700);
   if (!running || !sky) return;
-  const lane = laneFor(sky, team), perfect = Math.random() < 0.5, hold = perfect ? 0.8 : 0.68;
-  log.push({ rt, m: { t: '_charge', lane } });
-  setTimeout(() => { send({ t: 'drop', lane, perfect }); log.push({ rt, m: { t: '_drop', lane, perfect } }); }, hold * 1000);
+  const perfect = Math.random() < 0.5, off = perfect ? Math.random() * 0.06 : 0.09 + Math.random() * 0.08;
+  log.push({ rt, m: { t: '_charge' } });
+  setTimeout(() => {
+    log.push({ rt, m: { t: '_arm', perfect, off: Math.round(off * 1000) } });
+    setTimeout(() => {
+      const lane = laneFor(sky, team);
+      send({ t: 'drop', lane, perfect }); log.push({ rt, m: { t: '_drop', lane, perfect } });
+    }, read * 1000);
+  }, (0.8 + (Math.random() < 0.5 ? -off : off)) * 1000);
 };
 setTimeout(charge, 600);

@@ -40,3 +40,7 @@ stl-hackathon-2026-grid-starter/
 # WebGL build output (rebuild with Updraft > Build WebGL)
 relay/wwwroot/play/
 booth-game/
+
+# API keys (ElevenLabs CLI stores ELEVENLABS_API_KEY here)
+.env
+.env.*

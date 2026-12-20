@@ -4,16 +4,16 @@ import { TransitionSeries, linearTiming } from '@remotion/transitions';
 import { C, FPS, SCENES, T, body, sceneFrames, wordTimes, Scene } from './theme';
 import { Finish, clamp } from './kit';
 import { skyWipe, whip, zoomThrough } from './transitions';
-import { Built, Card, Cold, Events, Fun, Hook, How, Montage, Outro, SceneProps, Turn } from './scenes';
+import { Beyond, Built, Card, Cold, Events, Fun, Hook, How, Montage, Outro, SceneProps, Turn } from './scenes';
 
 export type DemoProps = { vo: number[] };
 
-const COMPONENTS: Record<string, React.FC<SceneProps>> = { cold: Cold, hook: Hook, turn: Turn, how: How, montage: Montage, fun: Fun, card: Card, events: Events, built: Built, outro: Outro };
+const COMPONENTS: Record<string, React.FC<SceneProps>> = { cold: Cold, hook: Hook, turn: Turn, how: How, montage: Montage, fun: Fun, card: Card, events: Events, beyond: Beyond, built: Built, outro: Outro };
 // Transition into scene i+1, and the sound that sells it.
 const INTO = [
   { p: zoomThrough(), sfx: 'impact' },
-  { p: zoomThrough(), sfx: 'zoom' }, { p: skyWipe(), sfx: 'whoosh' }, { p: zoomThrough(), sfx: 'zoom' }, { p: whip(1), sfx: 'whoosh' },
-  { p: whip(-1), sfx: 'whoosh' }, { p: skyWipe(), sfx: 'whoosh' }, { p: zoomThrough(), sfx: 'zoom' }, { p: skyWipe(), sfx: 'whoosh' },
+  { p: zoomThrough(), sfx: 'zoom' }, { p: skyWipe(), sfx: 'whoosh' }, { p: zoomThrough(), sfx: 'zoom' }, 
+  { p: whip(-1), sfx: 'whoosh' }, { p: skyWipe(), sfx: 'whoosh' }, { p: whip(1), sfx: 'whoosh' }, { p: zoomThrough(), sfx: 'zoom' }, { p: skyWipe(), sfx: 'whoosh' },
 ];
 const NO_CAPTIONS = new Set(['turn', 'outro']); // their words are already on screen
 

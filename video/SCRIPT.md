@@ -12,15 +12,26 @@ Scene durations follow the voice-over: each scene lasts as long as its line plus
 
 | # | Scene | Voice-over | On screen | Criterion |
 |---|---|---|---|---|
-| 1 | **Hook** | "At every esports booth, one fan plays… and fifteen people stand in line, staring at their phones." | Camera rises through clouds; kinetic type **1 PLAYS** / **15 WAIT**; a row of 15 grey phones | problem |
-| 2 | **Turn** | "So we asked: what if the line *was* the game?" | Phones light up cyan and violet one by one, whip-zoom into the **UPDRAFT** logo slam + *the queue is the weather* | idea |
-| 3 | **How it works** | "One player flies a little sky spirit up nine layers of sky, in seventy-five seconds. Everyone in line scans a QR code — no app, no login — and gets a game of their own. Hold the ring… and when it turns green, flick it into a lane above the flyer. Team Tailwind throws lift where the flyer is going. Team Storm drops thunderclouds where it will try to escape. And every drop carries the name of the fan who threw it." | The big screen beside the recorded phone, frame for frame: join page, the Tailwind phone charging and flicking, then the Storm phone; drops signed with names | end to end |
-| 4 | **Montage** | "Hit the dead centre, and it's a PERFECT: a golden thermal… or a storm cloud that hunts. Each side gets its own phone: dawn and turquoise, or night and lightning. Nobody in line yet? Sky spirits play the empty side, until a real fan takes it over. And in the last ten seconds, every PERFECT zone doubles." | PERFECT (screen + Tailwind phone) · TWO PHONES (both themes side by side) · SKY SPIRITS (a solo flight) · FINAL 10 (screen + Storm phone) | design |
-| 5 | **The fun layer** | "Before takeoff, the crowd calls how high the flyer will get. Every day rolls its own weather. A golden feather hides in the same spot all day, so by lunchtime the whole line is shouting where it is. And Assist mode gives kids and first-timers a real flight with one button." | Four glass cards flip in: CALL IT · TODAY'S SKY · GOLDEN FEATHER · ASSIST | idea, design |
-| 6 | **After the flight** | "Every flight ends with a shareable card — altitude curve, badges, the crowd's verdict — straight to the player's phone. And the crowd gets its own leaderboard." | Results screen → phone slides up with the flight card; boards | design |
-| 7 | **For the events team** | "For the events team there's a live dashboard: flights, phones joined, peak crowd, engagement by the hour. Staff can switch today's sky, record a pro's ghost or put a message on the big screen, from any laptop, behind a PIN." | Dashboard in a browser frame, counters ticking up, booth controls highlighted | impact |
-| 8 | **How it's built** | "Under the hood: Unity 6 for the game, an ASP.NET Core relay, and plain web pages — no app store, no cloud bill. And Junie, the AI agent in JetBrains Rider, wrote the relay's integration tests, the CI with Qodana, and the events team's one-day report." | Animated architecture (Phones → Relay → Unity), then Junie's three pieces of work with the files that prove them | tech |
-| 9 | **Outro** | "UPDRAFT. Nobody waits. Everybody plays." | Logo, tagline, *Play it now* link + QR, "Cloud9 × JetBrains · Sky's the Limit 2026 · Category 3" | presentation |
+| 1 | **Hook** | "At every esports booth, one fan plays… and fifteen people stand in line, staring at their phones." *(s1, kept)* | Kinetic type **1 PLAYS** / **15 WAIT**; a row of 15 grey phones | problem |
+| 2 | **Turn** | "So we asked: what if the line *was* the game?" *(s2, kept)* | Phones light up; **UPDRAFT** logo slam + *the queue is the weather* | idea |
+| 3 | **How it works** | "One player flies a little sky spirit up nine layers of sky, in seventy-five seconds. Everyone in line scans a QR code — no app, no login — and gets a game of their own. Hold the ring… let go when it turns green… then you have five seconds to read the flyer and tap a lane. Team Tailwind throws lift where the flyer is going. Team Storm drops thunderclouds where it will try to escape. And every drop carries the name of the fan who threw it." *(v3_s3, new)* | Big screen beside the recorded phone, frame for frame: join, charge, release, the lanes light up, a tap; Storm phone; signed drops | end to end |
+| 4 | **Montage** | PERFECT · two phones · sky spirits · FINAL 10 *(s4, kept: still true)* | Four punch-in cuts | design |
+| ~~5~~ | ~~The fun layer~~ | *Cut in v3 to stay under 3:00 (s5 and its scene are kept for a longer cut).* | | |
+| 6 | **After the flight** | "Every flight ends with a shareable card and a video clip, straight to the player's phone. And every fan in line sees the skill behind their drops: timing, read, and hits." *(v3_s6, new)* | Results → flight card on the phone; the phone's end screen with timing / read / hits | design |
+| 7 | **For the events team** | "For the events team, there's a live dashboard and a one-day report: flights, phones joined, peak crowd, engagement by the hour. Staff run the booth from any laptop, behind a PIN." *(v3_s7, new)* | Dashboard in a browser frame, KPIs → report → booth controls → PIN | impact |
+| 7b | **Beyond the booth** | "And the game doesn't stop at the rope. A stream overlay puts the same QR on the broadcast, so fans at home play the same flight as the line. When Cloud9 takes a round on stage, staff hit the Cloud9 wave: golden lift for the flyer… and a flash on every phone." *(v3_beyond, new)* | `/overlay?bg=1` in a browser frame → cut to the booth screen during a real wave, phone flashing gold | impact, idea |
+| 8 | **How it's built** | "Under the hood: Unity 6 for the game, an ASP.NET Core relay, and plain web pages — no app store, no cloud bill. Built in JetBrains Rider. Junie wrote the relay's integration tests, the CI with Qodana, and the one-day report. JetBrains Air built the flight clip and the phone page in five languages. And on every push, a real touchscreen test plays the phone." *(v3_s8, new)* | Architecture, then five work cards: 3 × Junie, Air, Playwright | tech |
+| 9 | **Outro** | "UPDRAFT. Nobody waits. Everybody plays." *(s9, kept)* | Logo, tagline, **Try it now · updraft-relay.onrender.com/judge** | presentation |
+
+v3 (2026-12-20): the phone became two beats, and the online play, stream overlay, Cloud9 wave, phone skill stats
+and JetBrains Air arrived after the last cut. Only five lines are new (`v3_*.mp3`, same ElevenLabs voice as s1–s9:
+Christian, `VcxG3gS9LOeusVhjV6fs`), about 1,700 characters.
+
+**ElevenLabs video for transitions** (optional, 5 s clips into `public/footage/el-*.mp4`, no logos or real people):
+- `el-clouds`: "camera rising fast through soft violet and cyan clouds at dusk, cel-shaded, stylised game art, no text"
+  (under the cold open → hook);
+- `el-gold`: "a column of golden light bursting up through clouds, sparks, stylised, no text" (into the Cloud9 wave);
+- `el-portal`: "flying through a ring of cyan light into a starry night sky, stylised, no text" (into the outro).
 
 ## Footage list
 

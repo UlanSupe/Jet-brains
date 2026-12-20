@@ -208,7 +208,7 @@ namespace Updraft
             var card = Img(join, "QrCard", Art.Get("ui_panel"), 200, 270, 310, 310, Color.white, sliced: true);
             Qr = Raw(card.rectTransform, 0, 0, 280, 280);
             var steps = Txt(join, 200, 520, 340, 170, 22, Art.Body, Ink, TextAlignmentOptions.Left);
-            steps.text = "<color=#5ee1ff>1</color>  Scan with your phone camera\n<color=#5ee1ff>2</color>  Pick <color=#5ee1ff>Tailwind</color> or <color=#c77dff>Storm</color>\n<color=#5ee1ff>3</color>  Charge the ring, flick into a lane";
+            steps.text = "<color=#5ee1ff>1</color>  Scan with your phone camera\n<color=#5ee1ff>2</color>  Pick <color=#5ee1ff>Tailwind</color> or <color=#c77dff>Storm</color>\n<color=#5ee1ff>3</color>  Charge the ring, then tap a lane";
             steps.lineSpacing = 22;
             JoinUrl = Txt(join, 200, 650, 360, 30, 16, Art.Body, Dim);
             JoinUrl.enableAutoSizing = true;
