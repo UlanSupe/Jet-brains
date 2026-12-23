@@ -648,7 +648,7 @@ namespace Updraft
             if (_state == State.Run)
             {
                 var pts = _stats.Ring(_runT, gold);
-                _sfx.PlayPitch(gold ? "ring_gold" : "ring", 0.8f, 1 + (_stats.Combo - 1) * 0.12f);
+                _sfx.PlayCombo(gold ? "ring_gold" : "ring", 0.8f, _stats.Combo);
                 _fx.Text(p + Vector2.up * 2.6f, _stats.Combo > 1 ? $"+{pts}  x{_stats.Combo}" : $"+{pts}", Tuning.Gold, 4);
                 if (_stats.Combo == 3) Say("combo3");
                 if (_stats.Combo == RunStats.MaxComboLevel) { Say("combo5", force: true); _sfx.Play("combo_max"); SlowMo(0.4f, 0.45f); }

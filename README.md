@@ -319,8 +319,7 @@ checks each drop names a real lane and comes no faster than a real charge can, w
 - Menu **Updraft → Rebuild Main Scene / Build Windows Player** (also runnable with `-executeMethod`).
 - Art: `python tools/make_art.py` regenerates every sprite into `Assets/Updraft/Resources/Art`; a hand-painted PNG with
   the same name replaces it. Shot list and prompts: [docs/ART_PROMPTS.md](docs/ART_PROMPTS.md).
-- Sound effects were generated from those prompts with ElevenLabs Sound Effects (a few cues still from Mirelo via
-  Higgsfield) and mastered by a small script (trim to the transient, fade, per-cue level, numbered variants for the
+- Sound effects were generated from those prompts with ElevenLabs Sound Effects v3 and mastered by a small script (trim to the transient, fade, per-cue level, numbered variants for the
   frequent ones). The music is an ElevenLabs Music track cut into a beat-aligned 120 s loop (`music.wav`).
 - Audio: drop `<key>.wav/.ogg` into `Assets/Updraft/Resources/Audio` (variants `flap_1`, `flap_2`…). Keys, specs and
   generation prompts for every sound and the music stems: [docs/SOUND_PROMPTS.md](docs/SOUND_PROMPTS.md).
@@ -384,7 +383,7 @@ node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
 - Code: MIT ([LICENSE](LICENSE)). The relay uses [QRCoder](https://github.com/codebude/QRCoder) (MIT).
 - Art: every sprite is drawn by [tools/make_art.py](tools/make_art.py) for this project.
 - Audio: sound effects, the music (Eleven Music) and the video's voice-over were generated with
-  [elevenlabs.io](https://elevenlabs.io); a few game cues with Mirelo via Higgsfield.
+  [elevenlabs.io](https://elevenlabs.io).
 - Fonts: Liberation Sans in the game (SIL OFL, file in `Updraft/Assets/TextMesh Pro/Fonts`); Inter and Sora in the
   video (SIL OFL, Google Fonts).
 - Video: made in code with [Remotion](https://www.remotion.dev) ([video/](video/)).

@@ -22,12 +22,15 @@ namespace Updraft
 
         readonly Dictionary<string, AudioClip> _synth = new();
         readonly Dictionary<string, List<AudioClip>> _files = new();
-        AudioSource _src, _music, _drums;
+        // Pitch belongs to the AudioSource, not the shot: on one shared source every flap bent the rings still ringing.
+        readonly AudioSource[] _voices = new AudioSource[8];
+        int _voice;
+        AudioSource _music, _drums;
         float _intensity;
 
         void Awake()
         {
-            _src = gameObject.AddComponent<AudioSource>();
+            for (var i = 0; i < _voices.Length; i++) _voices[i] = gameObject.AddComponent<AudioSource>();
             foreach (var c in Resources.LoadAll<AudioClip>("Audio"))
             {
                 var key = Regex.Replace(c.name.ToLowerInvariant(), @"_\d+$", "");
@@ -146,21 +149,24 @@ namespace Updraft
         static float Hz(int midi) => 440f * Mathf.Pow(2, (midi - 69) / 12f);
         static float Tri(float phase) => 1 - 4 * Mathf.Abs(Mathf.Repeat(phase + 0.25f, 1) - 0.5f);
 
-        // Fixed pitch: combo rings climb a scale.
-        public void PlayPitch(string key, float volume, float pitch)
-        {
-            var c = Clip(key);
-            if (!c) return;
-            _src.pitch = pitch;
-            _src.PlayOneShot(c, volume);
-        }
+        // Combo rings climb C D E F G: real notes, topping out a fifth up so x5 stays warm instead of shrill.
+        static readonly int[] ComboSteps = { 0, 2, 4, 5, 7 };
 
-        public void Play(string key, float volume = 1f, float pitchJitter = 0.05f)
+        public void PlayCombo(string key, float volume, int combo) =>
+            Shoot(key, volume, Mathf.Pow(2, ComboSteps[Mathf.Clamp(combo - 1, 0, ComboSteps.Length - 1)] / 12f));
+
+        public void Play(string key, float volume = 1f, float pitchJitter = 0.05f) =>
+            Shoot(key, volume, 1 + Random.Range(-pitchJitter, pitchJitter));
+
+        void Shoot(string key, float volume, float pitch)
         {
             var c = Clip(key);
             if (!c) return;
-            _src.pitch = 1 + Random.Range(-pitchJitter, pitchJitter);
-            _src.PlayOneShot(c, volume);
+            var src = _voices[_voice = (_voice + 1) % _voices.Length];   // the oldest voice; it is cut if still sounding
+            src.pitch = pitch;
+            src.clip = c;
+            src.volume = volume;
+            src.Play();
         }
 
         static AudioClip Sweep(float seconds, float f0, float f1, float amp, float noise = 0, bool chime = false)
