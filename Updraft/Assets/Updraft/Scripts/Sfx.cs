@@ -36,6 +36,7 @@ namespace Updraft
                 var key = Regex.Replace(c.name.ToLowerInvariant(), @"_\d+$", "");
                 if (!_files.TryGetValue(key, out var list)) _files[key] = list = new List<AudioClip>();
                 list.Add(c);
+                c.LoadAudioData();   // else a browser decodes on first use and that first sound is late
             }
             Debug.Log($"UPDRAFT audio: {_files.Count} sound files ({string.Join(", ", _files.Keys)})");
             _synth["flap"] = Sweep(0.09f, 420, 700, 0.25f, noise: 0.3f);
