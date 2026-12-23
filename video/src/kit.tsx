@@ -186,14 +186,14 @@ export const Browser: React.FC<{ width: number; height: number; url: string; sty
   );
 
 // Gameplay footage (recorded with `UPDRAFT.exe -record`): `at` = second in gameplay.mp4, optional zoom on a point.
-export const Clip: React.FC<{ at: number; zoom?: number; focus?: [number, number]; rate?: number; drift?: number }> =
-  ({ at, zoom = 1, focus = [0.5, 0.5], rate = 1, drift = 0.04 }) => {
+export const Clip: React.FC<{ at: number; zoom?: number; focus?: [number, number]; rate?: number; drift?: number; src?: string }> =
+  ({ at, zoom = 1, focus = [0.5, 0.5], rate = 1, drift = 0.04, src = 'gameplay' }) => {
     const f = useCurrentFrame();
     const { fps, durationInFrames } = useVideoConfig();
     const z = zoom * (1 + drift * (f / Math.max(1, durationInFrames)));
     return (
       <AbsoluteFill style={{ overflow: 'hidden', background: '#000' }}>
-        <OffthreadVideo src={staticFile('footage/gameplay.mp4')} trimBefore={Math.round(at * fps)} playbackRate={rate} muted
+        <OffthreadVideo src={staticFile(`footage/${src}.mp4`)} trimBefore={Math.round(at * fps)} playbackRate={rate} muted
           style={{ width: '100%', height: '100%', transform: `scale(${z})`, transformOrigin: `${focus[0] * 100}% ${focus[1] * 100}%` }} />
       </AbsoluteFill>
     );

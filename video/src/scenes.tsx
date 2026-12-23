@@ -4,7 +4,8 @@ import { C, FPS, Scene, beat, body, display } from './theme';
 import { Browser, Chip, Clip, Crop, Flash, Flyer, Focus, Label, Phone, Pop, Screen, Sky, Stinger, Slam, Stream, Words, art, clamp, glass } from './kit';
 
 // Seconds into footage/gameplay.mp4 (and the phone clips recorded against it). Re-check after a re-record.
-const AT = { howOpen: 13, howStorm: 21, howNames: 42, perfect: 26.5, themes: 46, final: 83, wave: 59.5, end: 108, overlay: 40, cold: [22, 44, 62, 30] };
+// A Clip or Phone plays from the start of its enclosing Sequence: give every cut its own Sequence, or it runs ahead.
+const AT = { howOpen: 11.3, howStorm: 35.7, howNames: 54, perfect: 25.4, themes: 61.8, final: 81.4, wave: 56.5, solo: 3.5, end: 94, cold: [15.3, 78.3, 60.2, 54.3] };
 
 export type SceneProps = { s: Scene; vo: number; dur: number };
 
@@ -162,22 +163,25 @@ export const How: React.FC<SceneProps> = ({ s, vo }) => {
       {f >= split && (
         <div style={{ position: 'absolute', left: phoneLeft + (1 - ph) * 700, top: phoneTop, transform: `rotate(${(1 - ph) * 8}deg)` }}>
           {f < hold ? <Phone src="phone/join.jpg" width={330} />
-            : f < storm ? <Phone at={AT.howOpen + hold / FPS} team="tail" width={330} />
-            : <Phone at={AT.howStorm} team="storm" width={330} />}
+            : f < storm ? <Phone at={AT.howOpen} team="tail" width={330} />
+            : <>
+              <Sequence from={storm} durationInFrames={names - storm} layout="none"><Phone at={AT.howStorm} team="storm" width={330} /></Sequence>
+              <Sequence from={names} layout="none"><Phone at={AT.howNames} team="storm" width={330} /></Sequence>
+            </>}
         </div>
       )}
-      <Pop at={split + 18} style={{ left: 110, top: 800 }}><Chip text="No app" size={28} color={C.ink} /></Pop>
-      <Pop at={split + 30} style={{ left: 360, top: 800 }}><Chip text="No login" size={28} color={C.ink} /></Pop>
-      <Pop at={hold} style={{ left: 640, top: 800 }}><Chip text="Hold · let go in the green · 5 s to tap a lane" size={28} color={C.gold} /></Pop>
-      <Pop at={tail} style={{ left: 110, top: 890 }}><Chip text="Tailwind · lift where it's going" icon="icon_tail" size={28} /></Pop>
-      <Pop at={storm} style={{ left: 640, top: 890 }}><Chip text="Storm · clouds where it escapes" icon="icon_storm" size={28} color={C.violet} /></Pop>
-      <Pop at={names + 4} style={{ left: 110, top: 980 }}><Chip text="Every drop has a name" size={28} color={C.gold} /></Pop>
+      <Pop at={split + 18} style={{ left: 110, top: 836 }}><Chip text="No app" size={28} color={C.ink} /></Pop>
+      <Pop at={split + 30} style={{ left: 360, top: 836 }}><Chip text="No login" size={28} color={C.ink} /></Pop>
+      <Pop at={hold} style={{ left: 640, top: 836 }}><Chip text="Hold · let go in the green · 5 s to tap a lane" size={28} color={C.gold} /></Pop>
+      <Pop at={tail} style={{ left: 110, top: 910 }}><Chip text="Tailwind · lift where it's going" icon="icon_tail" size={28} /></Pop>
+      <Pop at={storm} style={{ left: 920, top: 910 }}><Chip text="Storm · clouds where it escapes" icon="icon_storm" size={28} color={C.violet} /></Pop>
+      <Pop at={names + 4} style={{ left: 110, top: 984 }}><Chip text="Every drop has a name" size={28} color={C.gold} /></Pop>
       <Stream from={[phoneLeft + 165, phoneTop + 360]} to={[650, 430]} at={tail + 4} until={storm - 6} color={C.cyan} />
       <Stream from={[phoneLeft + 165, phoneTop + 360]} to={[520, 330]} at={storm + 4} until={names - 6} color={C.violet} />
       <Sfx name="whoosh" at={split} volume={0.5} />
       {[split + 18, split + 30, hold, tail, storm, names + 4].map((a, i) => <Sfx key={i} name="pop" at={a} volume={0.45} />)}
       <Sfx name="spawn_tail" at={tail + 20} game volume={0.5} />
-      <Sfx name="twister" at={storm + 20} game volume={0.35} />
+      <Sfx name="spawn_storm" at={storm + 20} game volume={0.5} />
     </AbsoluteFill>
   );
 };
@@ -185,7 +189,6 @@ export const How: React.FC<SceneProps> = ({ s, vo }) => {
 // ---------------------------------------------------------------- 4 · montage
 
 export const Montage: React.FC<SceneProps> = ({ s, vo, dur }) => {
-  const f = useCurrentFrame();
   const b = (w: string, n = 0) => beat(s, vo, w, n);
   const each = b('each'), nobody = b('nobody'), last = b('last');
   const cut = (from: number, until: number, children: React.ReactNode, i: number) => (
@@ -196,7 +199,6 @@ export const Montage: React.FC<SceneProps> = ({ s, vo, dur }) => {
     </Sequence>
   );
   const shade = <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(3,5,20,.75) 0%, transparent 45%)' }} />;
-  const k = interpolate(f - nobody, [0, last - nobody], [1.05, 1.25], clamp);
   return (
     <AbsoluteFill style={{ background: '#000' }}>
       {cut(0, each, <>
@@ -211,9 +213,7 @@ export const Montage: React.FC<SceneProps> = ({ s, vo, dur }) => {
         <TwoPhones at={AT.themes} />
       </>, 1)}
       {cut(nobody, last, <>
-        <AbsoluteFill style={{ overflow: 'hidden' }}>
-          <Img src={staticFile('art/solo-spirits.png')} style={{ width: '100%', height: '100%', transform: `scale(${k})`, transformOrigin: '80% 30%' }} />
-        </AbsoluteFill>{shade}
+        <Clip src="solo" at={AT.solo} zoom={1.12} focus={[0.8, 0.4]} drift={0.08} />{shade}
         <Label title="SKY SPIRITS" sub="nobody in line? the sky plays the empty side" color={C.violet} at={4} />
         <Sfx name="spawn_tail" at={8} game volume={0.45} />
       </>, 2)}
@@ -307,7 +307,7 @@ export const Card: React.FC<SceneProps> = ({ s, vo }) => {
       </div>
       <Stream from={[690, 420]} to={[1480, 520]} at={land - 34} until={land - 6} color={C.gold} count={14} />
       <div style={{ position: 'absolute', left: 1310, top: 120 + (1 - p) * 1000, transform: `rotate(${(1 - p) * -12}deg)` }}>
-        {f < board ? <Phone src="phone/card.png" width={360} /> : <Phone at={AT.end} team="tail" width={360} />}
+        {f < board ? <Phone src="phone/card.png" width={360} /> : <Sequence from={board} layout="none"><Phone at={AT.end} team="tail" width={360} /></Sequence>}
       </div>
       {f < board && <Pop at={land + 10} style={{ left: 1290, top: 940 }}><Chip text="Your flight card" size={26} color={C.gold} /></Pop>}
       <Pop at={board} style={{ left: 1290, top: 940 }}><Chip text="Timing · read · hits" size={26} color={C.cyan} /></Pop>
@@ -327,17 +327,17 @@ export const Events: React.FC<SceneProps> = ({ s, vo }) => {
   const b = (w: string) => beat(s, vo, w);
   const kpi = b('flights'), chart = b('engagement'), staff = b('staff'), pin = b('pin');
   const S = 1500 / 1320; // source px -> screen px
-  const scroll = interpolate(f, [staff - 6, staff + 26], [100, 1300], { ...clamp, easing: (t: number) => t * t * (3 - 2 * t) });
+  const scroll = interpolate(f, [chart - 14, chart, staff - 6, staff + 26], [100, 400, 400, 1500], { ...clamp, easing: (t: number) => t * t * (3 - 2 * t) });
   const box = (x: number, y: number, w: number, h: number) => ({ x: (x - 300) * S, y: (y - scroll) * S, w: w * S, h: h * S });
   return (
     <AbsoluteFill>
       <Sky tone={0.4} rush={0.5} />
       <Browser width={1500} height={880} url="updraft relay  /dashboard" style={{ left: 210, top: 100 }}>
         <Img src={staticFile('phone/dashboard-full.png')} style={{ position: 'absolute', left: -300 * S, top: -scroll * S, width: 1920 * S }} />
-        <Sequence from={kpi} durationInFrames={chart - kpi} layout="none"><Focus {...box(349, 135, 1220, 158)} at={0} label="LIVE KPIs" /></Sequence>
-        <Sequence from={chart} durationInFrames={staff - chart} layout="none"><Focus {...box(349, 314, 1220, 360)} at={0} label="ONE-DAY REPORT" color={C.cyan} /></Sequence>
-        <Sequence from={staff + 28} durationInFrames={pin - staff - 28} layout="none"><Focus {...box(349, 1776, 1220, 272)} at={0} label="BOOTH CONTROLS" color={C.gold} /></Sequence>
-        <Sequence from={pin} layout="none"><Focus {...box(584, 1852, 204, 42)} at={0} label="STAFF PIN" color={C.pink} /></Sequence>
+        <Sequence from={kpi} durationInFrames={chart - kpi} layout="none"><Focus {...box(349, 134, 1222, 318)} at={0} label="LIVE KPIs" /></Sequence>
+        <Sequence from={chart} durationInFrames={staff - chart} layout="none"><Focus {...box(349, 472, 1222, 615)} at={0} label="ONE-DAY REPORT" color={C.cyan} /></Sequence>
+        <Sequence from={staff + 28} durationInFrames={pin - staff - 28} layout="none"><Focus {...box(349, 1931, 1222, 275)} at={0} label="BOOTH CONTROLS" color={C.gold} /></Sequence>
+        <Sequence from={pin} layout="none"><Focus {...box(590, 2008, 196, 43)} at={0} label="STAFF PIN" color={C.pink} /></Sequence>
       </Browser>
       {[kpi, chart, staff + 28, pin].map((a, i) => <Sfx key={i} name="pop" at={a} volume={0.45} />)}
       <Sfx name="whoosh" at={staff - 6} volume={0.35} />
@@ -365,10 +365,10 @@ export const Beyond: React.FC<SceneProps> = ({ s, vo }) => {
       </AbsoluteFill>
       {f >= wave - 8 && (
         <AbsoluteFill style={{ opacity: 1 - out }}>
-          <Clip at={AT.wave} zoom={1.12} focus={[0.5, 0.45]} drift={0.06} />
+          <Sequence from={wave - 8}><Clip at={AT.wave} zoom={1.12} focus={[0.5, 0.45]} drift={0.06} /></Sequence>
           <AbsoluteFill style={{ background: 'linear-gradient(90deg, rgba(3,5,20,.75) 0%, transparent 45%)' }} />
           <Label title="CLOUD9 WAVE" sub="the stage's big moment, on every screen at once" color={C.gold} at={wave + 4} />
-          <PhoneIn team="tail" at={AT.wave + 1.2} />
+          <Sequence from={wave - 8}><PhoneIn team="tail" at={AT.wave} /></Sequence>
         </AbsoluteFill>
       )}
       <Stinger name="gold" from={wave - 14} len={30} fade={10} blend="screen" />

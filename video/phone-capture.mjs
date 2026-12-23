@@ -1,20 +1,22 @@
 // Phone footage that lines up frame by frame with the booth recording: loads the phone page in replay mode, feeds it
 // a flight logged by tools/phone-recorder.mjs, and for every recorded booth frame seeks the phone to that frame's
 // flight time (clock.txt from the game's -record) and saves a screenshot.
-//   node phone-capture.mjs <phone.json> <clock.txt> <outDir> [pageUrl]
+//   node phone-capture.mjs <phone.json> <clock.txt> <outDir> [pageUrl] [ranges]
+// `ranges` = the seconds the edit uses, e.g. 22-33,56-67: frames outside them just repeat the last screenshot (much faster).
 import { spawn } from 'node:child_process';
 import { readFileSync, writeFileSync, readdirSync, mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 
-const [logPath, clockPath, outDir, page = 'http://localhost:5080/?room=VIDEO&replay=1'] = process.argv.slice(2);
+const [logPath, clockPath, outDir, page = 'http://localhost:5080/?room=VIDEO&replay=1', ranges = '0-9999'] = process.argv.slice(2);
 const data = JSON.parse(readFileSync(logPath, 'utf8'));
 const clock = readFileSync(clockPath, 'utf8').trim().split('\n').map(Number);
 mkdirSync(outDir, { recursive: true });
 
-// Each booth frame's flight time: before take-off the pre-flight state; on the results screen, time keeps running.
-const lastRun = clock.reduce((a, c) => (c >= 0 ? c : a), 0);
-const firstResults = clock.findIndex(c => c === -2);
-const times = clock.map((c, i) => (c >= 0 ? c : c === -1 || firstResults < 0 ? -1 : lastRun + (i - firstResults) / 30));
+// Each booth frame's flight time: before take-off the pre-flight state; from the first results screen on, time keeps
+// running (a second flight later in the recording is ignored: the log covers one).
+const firstResults = clock.indexOf(-2);
+const lastRun = Math.max(0, ...clock.slice(0, firstResults < 0 ? undefined : firstResults));
+const times = clock.map((c, i) => (firstResults >= 0 && i >= firstResults ? lastRun + (i - firstResults) / 30 : c));
 
 const root = join(import.meta.dirname, 'node_modules/.remotion/chrome-headless-shell');
 const exe = join(root, readdirSync(root)[0], 'win64/chrome-headless-shell-win64/chrome-headless-shell.exe');
@@ -44,9 +46,13 @@ try {
   await send('Page.navigate', { url: page });
   await sleep(2500);
   await run(`__load(${JSON.stringify(data)})`);
+  const used = ranges.split(',').map(r => r.split('-').map(s => s * 30));
+  let shot;
   for (let f = 0; f < times.length; f++) {
-    await run(`__seek(${times[f]})`);
-    const shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
+    if (!shot || used.some(([a, b]) => f >= a && f <= b)) {
+      await run(`__seek(${times[f]})`);
+      shot = await send('Page.captureScreenshot', { format: 'jpeg', quality: 90 });
+    }
     writeFileSync(join(outDir, `${String(f).padStart(5, '0')}.jpg`), Buffer.from(shot.result.data, 'base64'));
     if (f % 300 === 0) console.log('frame', f, 'of', times.length, 'rt', times[f].toFixed(2));
   }

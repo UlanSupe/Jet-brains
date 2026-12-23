@@ -18,6 +18,7 @@ ws.onmessage = e => {
   if (m.t === 'state') { running = m.phase === 'run'; if (running) rt = Math.max(rt, 75 - m.time); }
   log.push({ rt, m });
   if (m.t === 'sky') sky = m;
+  if (m.t === 'predict_open') console.log('flyer', m.player);   // the autopilot picks a random callsign: re-take if it's a secret one
   if (m.t === 'predict_open') setTimeout(() => { send({ t: 'predict', opt: 1 }); log.push({ rt, m: { t: '_predict', opt: 1 } }); }, 1500);
   if (m.t === 'run_end' && !ended) {
     ended = true;

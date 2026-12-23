@@ -28,6 +28,11 @@ and JetBrains Air arrived after the last cut. Only five lines are new (`v3_*.mp3
 connector with the same voice as s1–s9 (Christian, `VcxG3gS9LOeusVhjV6fs`, model `eleven_v4`), 702 credits.
 With the real voice the cut runs 2:49, so scene 5 is back in.
 
+v4 (2026-12-24): same voice and script, everything seen and heard re-made on v1.0.8 (new art, new sounds): both phones,
+the flight, the stills, the sprites and the game cues. The sky-spirits still became a live clip (`solo.mp4`). Fixed: phone
+clips and the Cloud9 wave ran seconds ahead of the booth screen, because a clip plays from the start of its enclosing
+`Sequence`.
+
 **ElevenLabs video** (LTX-2 Fast, 6 s, 1080p, 727 credits each; `public/footage/el-*.mp4`, laid in with `Stinger`
 from `src/kit.tsx`, no logos or real people):
 - `el-clouds`: rising through violet and cyan clouds at dusk, under the first second of the hook;
@@ -41,7 +46,8 @@ from `src/kit.tsx`, no logos or real people):
 |---|---|
 | `gameplay.mp4` | `UPDRAFT.exe -autopilot -record <dir> -recordSeconds 130` with `node tools/crowd-sim.mjs <room> 6` and two `tools/phone-recorder.mjs` phones (Juno · tail, Rook · storm), encoded with `npx remotion ffmpeg` |
 | `phone-tail.mp4`, `phone-storm.mp4` | `tools/phone-recorder.mjs` logs two phones during the same flight; `phone-capture.mjs` replays each log in the phone page's `?replay=1` mode, one screenshot per booth frame (the game's `clock.txt`), so phone and screen line up frame for frame |
-| stills | `docs/media/*` (results, flight card, dashboard, wisp picker, call it, final gust) |
+| `solo.mp4` | the same recording with no phones in the room, seconds 18-32 (sky spirits play) |
+| stills | results and wisp picker are frames of the recording; join, flight card and dashboard come from `capture.mjs` against the same relay; call it is the first frame of the tail phone |
 
 ## Build it
 
@@ -60,12 +66,15 @@ npm run render                         # -> out/updraft-demo.mp4
   `UPDRAFT.exe -autopilot -record <dir> -recordSeconds 125 -relay http://localhost:5080 -room BOOTH -popupwindow -screen-width 1920 -screen-height 1080`,
   then `npx remotion ffmpeg -framerate 30 -i <dir>/%05d.jpg -c:v libx264 -crf 17 -pix_fmt yuv420p public/footage/gameplay.mp4`.
   Moments used by the edit are seconds into that clip (`Clip at={…}` in `scenes.tsx`); re-check them after a re-record.
+- The autopilot picks a random callsign, and TNY / BIG / RGB are secret modes that change the wisp: `phone-recorder.mjs`
+  prints `flyer <name>` before take-off, so re-take until it says BOT. Set the sky from the dashboard (Golden Hour).
+- **Phones**: `node phone-capture.mjs <phone.json> <clock.txt> <outDir> <pageUrl> 21-33,55-67` captures only the seconds the
+  edit uses (the `AT` table in `scenes.tsx`); re-capture if those move.
 - **Crisp page captures**: `node capture.mjs <url> <out.png> <w> <h> <scale>` (dashboard, flight card).
 - Audio: voice, music and transition SFX from ElevenLabs; in-game cues from `Resources/Audio`.
 
 ## To do before the final cut
 
-- Outro: set `PLAY_URL` in `src/scenes.tsx` once the relay is public, and re-render.
 - If Air or WebStorm end up doing real work, add them to scene 8 (and only then).
 - Real booth footage (people + phones), if there's a playtest: even 5 seconds of real hands beats any animation.
-- Upload `out/updraft-demo.mp4` to YouTube (public or unlisted-public, as the rules ask) and link it in the submission.
+- Upload `out/updraft-demo-v4.mp4` to YouTube (public or unlisted-public, as the rules ask) and link it in the submission.
