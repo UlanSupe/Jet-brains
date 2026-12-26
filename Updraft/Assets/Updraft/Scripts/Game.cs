@@ -264,14 +264,14 @@ namespace Updraft
             if (!_showWinds)
             {
                 _ui.BoardTitle.text = "TODAY'S TOP FLYERS";
-                var rows = _board.Top(8).Select((e, i) => $"<color={Medal(i)}><b>{i + 1}</b></color>   {e.name}<pos=78%><color=#ffd15a>{e.score:N0}</color>").ToList();
+                var rows = _board.Top(8).Select((e, i) => $"<color={Medal(i)}><b>{i + 1}</b></color>   {e.name}<pos=74%><color=#ffd15a>{e.score:N0}</color>").ToList();
                 _ui.Board.text = rows.Count > 0 ? string.Join("\n", rows) : "<color=#9aa6d6>No flights yet.\nBe the first legend\nof the day.</color>";
             }
             else
             {
                 _ui.BoardTitle.text = "TODAY'S TOP WINDS";
                 var rows = _windsToday.OrderByDescending(w => w.Value.total).Take(8)
-                    .Select((w, i) => $"<color={Medal(i)}><b>{i + 1}</b></color>   <color={(w.Value.team == Crowd.Storm ? "#c77dff" : "#5ee1ff")}>●</color> {w.Key}<pos=78%><color=#ffd15a>{w.Value.total}</color>").ToList();
+                    .Select((w, i) => $"<color={Medal(i)}><b>{i + 1}</b></color>   <color={(w.Value.team == Crowd.Storm ? "#c77dff" : "#5ee1ff")}>●</color> {w.Key}<pos=74%><color=#ffd15a>{w.Value.total}</color>").ToList();
                 _ui.Board.text = rows.Count > 0 ? string.Join("\n", rows) : "<color=#9aa6d6>The crowd scores too.\nScan the code and\nclaim the top spot.</color>";
             }
         }

@@ -200,7 +200,7 @@ namespace Updraft
 
             var board = Panel(a, 230, 540, 400, 780);
             BoardTitle = Txt(board, 200, 64, 360, 50, 26, Art.Display);
-            Board = Txt(board, 200, 420, 340, 600, 27, Art.Body, Ink, TextAlignmentOptions.TopLeft);
+            Board = Fit(Txt(board, 200, 420, 352, 600, 27, Art.Body, Ink, TextAlignmentOptions.TopLeft));
             Board.lineSpacing = 18;
 
             var join = Panel(a, 1690, 540, 400, 780);
@@ -262,7 +262,7 @@ namespace Updraft
             ResultsKicker.characterSpacing = 8;
             ResultsTitle = Txt(card, 380, 185, 700, 140, 118, Art.Display);
             ResultsLayer = Txt(card, 380, 280, 700, 40, 26, Art.Body, Dim);
-            ResultsStats = Txt(card, 380, 360, 720, 120, 28, Art.Body);
+            ResultsStats = Fit(Txt(card, 380, 360, 720, 120, 28, Art.Body));
             ResultsStats.lineSpacing = 8;
             ResultsBadges = Txt(card, 380, 462, 720, 60, 18, Art.Display, Tuning.Gold);
             ResultsBadges.characterSpacing = 3;
