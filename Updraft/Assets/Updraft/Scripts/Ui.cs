@@ -101,7 +101,7 @@ namespace Updraft
             Time = Txt(left, 170, 160, 220, 120, 96, Art.Display);
             Txt(left, 170, 228, 220, 30, 18, Art.Body, Dim).text = "SECONDS";
             Altitude = Txt(left, 170, 350, 340, 80, 66, Art.Display);
-            LayerName = Txt(left, 170, 418, 340, 60, 22, Art.Body, Dim);
+            LayerName = Fit(Txt(left, 170, 418, 270, 60, 22, Art.Body, Dim));   // clear of the altimeter's numbers
             for (var i = 0; i < Pips.Length; i++)
                 Pips[i] = Img(left, "Pip", Art.Get("ui_pill"), 170 + (i - 1.5f) * 64, 486, 54, 16, Tuning.TailColor, sliced: true);
             Txt(left, 170, 512, 300, 24, 15, Art.Body, Dim).text = "FLAP ENERGY";
@@ -189,7 +189,7 @@ namespace Updraft
             Tagline.text = "Climb nine skies in 75 seconds.\n<color=#c9d4ff>Everyone in line is the weather.</color>";
 
             Pill(a, 960, 640, 760, 54, new Color(1f, 0.82f, 0.35f, 0.16f));
-            SkyChip = Txt(a, 960, 640, 740, 50, 22, Art.Body, Tuning.Gold);
+            SkyChip = Fit(Txt(a, 960, 640, 720, 50, 22, Art.Body, Tuning.Gold));
             PromptPill = Img(a, "PromptPill", Art.Get("ui_pill"), 960, 860, 520, 92, Tuning.TailColor, sliced: true).rectTransform;
             Prompt = Txt(PromptPill, 0, 0, 500, 80, 36, Art.Display, Navy);
             Prompt.rectTransform.anchorMin = Prompt.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
@@ -207,7 +207,7 @@ namespace Updraft
             Txt(join, 200, 64, 360, 50, 26, Art.Display).text = "SCAN TO BE THE WIND";
             var card = Img(join, "QrCard", Art.Get("ui_panel"), 200, 270, 310, 310, Color.white, sliced: true);
             Qr = Raw(card.rectTransform, 0, 0, 280, 280);
-            var steps = Txt(join, 200, 520, 340, 170, 22, Art.Body, Ink, TextAlignmentOptions.Left);
+            var steps = Fit(Txt(join, 200, 520, 340, 170, 22, Art.Body, Ink, TextAlignmentOptions.Left));
             steps.text = "<color=#5ee1ff>1</color>  Scan with your phone camera\n<color=#5ee1ff>2</color>  Pick <color=#5ee1ff>Tailwind</color> or <color=#c77dff>Storm</color>\n<color=#5ee1ff>3</color>  Charge the ring, then tap a lane";
             steps.lineSpacing = 22;
             JoinUrl = Txt(join, 200, 650, 360, 30, 16, Art.Body, Dim);
@@ -267,7 +267,7 @@ namespace Updraft
             ResultsBadges = Txt(card, 380, 462, 720, 60, 18, Art.Display, Tuning.Gold);
             ResultsBadges.characterSpacing = 3;
             VerdictStrip = Img(card, "Verdict", Art.Get("ui_panel"), 380, 560, 640, 140, Tuning.TailColor, sliced: true);
-            ResultsVerdict = Txt(card, 380, 560, 600, 130, 27, Art.Body);
+            ResultsVerdict = Fit(Txt(card, 380, 560, 600, 120, 27, Art.Body));
             ResultsPrompt = Txt(card, 380, 700, 700, 40, 22, Art.Body, Dim);
 
             var qrCard = Img(card, "QrCard", Art.Get("ui_panel"), 900, 330, 300, 300, Color.white, sliced: true);
@@ -400,6 +400,16 @@ namespace Updraft
             t.textWrappingMode = TextWrappingModes.Normal;
             t.overflowMode = TextOverflowModes.Overflow;
             Place(t.rectTransform, cx, cy, w, h);
+            return t;
+        }
+
+        // Never wraps: a line too long for its box shrinks instead.
+        static TextMeshProUGUI Fit(TextMeshProUGUI t)
+        {
+            t.textWrappingMode = TextWrappingModes.NoWrap;
+            t.enableAutoSizing = true;
+            t.fontSizeMin = t.fontSize * 0.6f;
+            t.fontSizeMax = t.fontSize;
             return t;
         }
 

@@ -165,6 +165,12 @@ Keep every existing test green.
 
 ## Card 6 · Authenticate the booth screen (GAME_KEY + Origin check) — **Junie**
 
+> **Closed on 2026-12-26 in a different way, by Claude Code, not Junie.** One shared `GAME_KEY` would have locked judges
+> out of the public `/play/` and `/judge`. Instead every screen sends its own random `gk` and holds its room while it is
+> live (`Room.ClaimScreen` in `relay/Program.cs`, test `A_live_booth_screen_keeps_its_room_until_it_closes_or_goes_silent`).
+> The Origin check was left out: the relay uses no cookies, so it would stop no one who writes a script. The original
+> card is kept below as written.
+
 **Why:** today anyone can open `/ws?role=game&room=X` and displace the real booth screen mid-flight, and receive its
 flight token. On a public relay that is the one way a stranger can break somebody else's demo (REVIEW.md §2.1).
 

@@ -268,6 +268,11 @@ Phones on the same Wi-Fi scan the QR on the attract screen (allow port 5080 thro
 private networks). If the relay can't be reached the game still plays, with sky spirits as the crowd, and a callsign
 screen left alone for 30 seconds returns to attract for the next fan.
 
+**Nobody can take the booth screen over.** Room codes are public (they are in the QR), so each PC or browser keeps a
+random key of its own and the relay holds the room for that key while its screen is live: another screen gets HTTP 409.
+The same PC gets its room straight back after a restart, and a screen that closes or goes silent for 10 s frees it for a
+spare PC. Nothing to set up; builds before v1.0.9 send no key and are not protected.
+
 **A restart mid-shift.** The game and every phone reconnect on their own (within a few seconds) and a
 phone rejoins with its name and side; nobody has to rescan. Tested by killing the relay 15 s into a flight with a
 phone playing: both came back, the phone's next drops landed and scored, and the next flight was stored as usual. The
@@ -384,8 +389,8 @@ node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
 - Art: every sprite is drawn by [tools/make_art.py](tools/make_art.py) for this project.
 - Audio: sound effects, the music (Eleven Music) and the video's voice-over were generated with
   [elevenlabs.io](https://elevenlabs.io).
-- Fonts: Liberation Sans in the game (SIL OFL, file in `Updraft/Assets/TextMesh Pro/Fonts`); Inter and Sora in the
-  video (SIL OFL, Google Fonts).
+- Fonts: Sora and Inter in the game (SIL OFL, files and licences in `Updraft/Assets/Updraft/Resources/Fonts`) and in
+  the video; Liberation Sans as the fallback (SIL OFL, `Updraft/Assets/TextMesh Pro/Fonts`).
 - Video: made in code with [Remotion](https://www.remotion.dev) ([video/](video/)).
 
 ## Not done yet

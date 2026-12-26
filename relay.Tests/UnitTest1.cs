@@ -470,6 +470,43 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
+    public async Task A_live_booth_screen_keeps_its_room_until_it_closes_or_goes_silent()
+    {
+        const string mine = "&gk=booth-screen-key-0001", theirs = "&gk=stranger-screen-key-02";
+        Task<WebSocket> Screen(string room, string key) => ConnectAsync($"ws://localhost/ws?room={room}&role=game{key}", null);
+
+        var room = NewRoom();
+        var booth = await Screen(room, mine);
+        await Assert.ThrowsAnyAsync<Exception>(() => Screen(room, theirs));
+        await Assert.ThrowsAnyAsync<Exception>(() => Screen(room, ""));        // no key at all is a stranger too
+        using var phone = await ConnectPhoneAsync(room);                       // the refused screens changed nothing
+        await SendJsonAsync(phone, new { t = "join", name = "Kite", team = "tail" });
+        using (var joined = await ReceiveJsonAsync(booth)) Assert.Equal("join", joined.RootElement.GetProperty("t").GetString());
+
+        using var restarted = await Screen(room, mine);                        // the same PC gets its room straight back
+        booth.Dispose();
+        await restarted.CloseOutputAsync(WebSocketCloseStatus.NormalClosure, "closed", CancellationToken.None);
+        using var next = await RetryAsync(() => Screen(room, theirs));         // a closed screen frees the room
+
+        var old = NewRoom();
+        using var keyless = await Screen(old, "");
+        using var newer = await Screen(old, theirs);                           // builds before v1.0.9 stay replaceable
+
+        var dead = NewRoom();
+        using var silent = await Screen(dead, mine);
+        Environment.SetEnvironmentVariable("UPDRAFT_SCREEN_SILENT_MS", "0");
+        try { using var spare = await Screen(dead, theirs); }                  // a dead PC's half-open socket holds nothing
+        finally { Environment.SetEnvironmentVariable("UPDRAFT_SCREEN_SILENT_MS", null); }
+    }
+
+    static async Task<WebSocket> RetryAsync(Func<Task<WebSocket>> connect)
+    {
+        for (var i = 0; ; i++)
+            try { return await connect(); }
+            catch (Exception) when (i < 20) { await Task.Delay(100); }
+    }
+
+    [Fact]
     public async Task Overlay_route_serves_the_stream_overlay()
     {
         using var response = await _client.GetAsync("/overlay?room=ABCD");

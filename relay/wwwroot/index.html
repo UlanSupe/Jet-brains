@@ -451,6 +451,7 @@ function on(m) {
       toast(T().start(m.player)); buzz(60);
       break;
     case 'predict_open': {
+      if (!joined) break;   // the vote would cover the nickname form, and only players can vote
       predictEnd = now() + m.secs * 1000; predictSecs = m.secs; myPick = -1;
       $('predictQ').textContent = S.predictQuestion(m.player);
       $('predictOpts').innerHTML = (m.options || []).map((o, i) => `<button data-opt="${i}">${o}</button>`).join('');

@@ -26,6 +26,10 @@ const page = await context.newPage();
 const errors = [];
 page.on('pageerror', e => errors.push(e.message));
 await page.goto(`${RELAY}/?room=${room}&lang=en`);
+// A CALL IT vote that opens before this phone has joined must not cover the nickname form.
+await page.waitForFunction(() => ws && ws.readyState === 1);
+await page.evaluate(() => on({ t: 'predict_open', player: 'E2E', options: ['a', 'b'], secs: 10 }));
+assert.equal(await page.evaluate(() => $('predictSheet').classList.contains('open')), false, 'no vote sheet over the join form');
 await page.fill('#name', 'Thumb');
 await page.tap('.team.tail');
 await page.waitForFunction(() => running === true, null, { timeout: 10000 });

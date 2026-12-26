@@ -7,6 +7,7 @@ using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Net.WebSockets;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -198,6 +199,8 @@ app.Map("/ws", async (HttpContext ctx) =>
         return;
     }
     var room = rooms.GetOrAdd(code, c => new Room(c));
+    // Refused before the socket opens: a stranger's screen never sees the room, its phones or its flight token.
+    if (isGame && !room.ClaimScreen(Clean(ctx.Request.Query["gk"], 40))) { ctx.Response.StatusCode = 409; return; }
     if (isWatch && room.Watchers.Count >= MaxWatchersPerRoom) { await RefuseFull(ctx); return; }
     var ws = new Conn(await ctx.WebSockets.AcceptWebSocketAsync());
     var ip = ClientIp(ctx);
@@ -237,7 +240,7 @@ async Task RunGame(Room room, Conn ws)
     room.HadGame = true;
     room.Touch();
     newestGameRoom = room.Code;
-    if (old != null) await old.Close();
+    if (old != null) _ = old.Close();   // never awaited: a dead screen must not hold up the one that replaces it
     // Replay current crowd so a restarted game sees phones that joined earlier.
     foreach (var p in room.Phones.Values.Where(p => p.Joined))
         await ws.Send(Stamp("join", p));
@@ -245,6 +248,7 @@ async Task RunGame(Room room, Conn ws)
 
     await foreach (var msg in ws.Receive())
     {
+        room.ScreenAlive();
         // Take-off: the flight's one-time token goes to this booth screen only, never to the phones.
         if (room.Flight.Watch(msg) is { } token) await ws.Send($$"""{"t":"flight","token":"{{token}}"}""");
         if (msg.Contains("\"run_end\"")) room.Runs++;
@@ -640,6 +644,26 @@ class Room(string code)
     public readonly ConcurrentDictionary<int, Phone> Phones = new();
     public int Runs, PhonesEver, PeakCrowd, Drops, Calls, OnlineEver;
     public string GameIp = "";
+
+    // The screen that opened the room holds it with its own random key while it is live, so nobody who merely knows
+    // the room code can push the booth screen out mid-flight. A closed or silent screen (a dead PC: a live one sends
+    // its state several times a second) frees the room. Builds before v1.0.9 send no key and stay replaceable.
+    string _screenKey = "";
+    long _lastScreen;
+    public void ScreenAlive() => Volatile.Write(ref _lastScreen, Environment.TickCount64);
+    public bool ClaimScreen(string key)
+    {
+        lock (_keys)
+        {
+            var silentMs = int.TryParse(Environment.GetEnvironmentVariable("UPDRAFT_SCREEN_SILENT_MS"), out var ms) ? ms : 10_000;
+            var live = Game != null && Environment.TickCount64 - Volatile.Read(ref _lastScreen) < silentMs;
+            if (live && _screenKey.Length > 0 && !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(key), Encoding.UTF8.GetBytes(_screenKey))) return false;
+            _screenKey = key;
+            ScreenAlive();
+            return true;
+        }
+    }
+
     public bool Demo;
     public long LastWave;
     // Rooms that never hosted a booth screen (a stale link, a typo, a scanner hitting /ws) are swept once they sit
@@ -780,8 +804,12 @@ class Conn(WebSocket ws, TimeSpan? sendTimeout = null)
 
     public async Task Close()
     {
-        try { await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "replaced", CancellationToken.None); }
+        // A dead peer never answers the close: without the limit its replacement would wait here for good.
+        using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+        try { await ws.CloseAsync(WebSocketCloseStatus.NormalClosure, "replaced", timeout.Token); }
+        catch (OperationCanceledException) { ws.Abort(); }
         catch (WebSocketException) { }
+        catch (ObjectDisposedException) { }
     }
 
     public async IAsyncEnumerable<string> Receive()

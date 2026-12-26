@@ -68,16 +68,15 @@ namespace Updraft
             return Cache["gen:" + key] = Sprite.Create(tex, new Rect(0, 0, size, size), new Vector2(0.5f, 0.5f), size);
         }
 
-        // --- fonts: the booth PC's own Segoe UI Black/Bold (never shipped in the repo), else TMP's default ---
+        // --- fonts: Sora and Inter (SIL OFL) from Resources/Fonts, so Windows and the browser build look the same ---
         static TMP_FontAsset _display, _body;
-        public static TMP_FontAsset Display => _display ??= SystemFont("seguibl.ttf");
-        public static TMP_FontAsset Body => _body ??= SystemFont("segoeuib.ttf");
+        public static TMP_FontAsset Display => _display ??= LoadFont("Sora-ExtraBold");
+        public static TMP_FontAsset Body => _body ??= LoadFont("Inter-Bold");
 
-        static TMP_FontAsset SystemFont(string file)
+        static TMP_FontAsset LoadFont(string name)
         {
-            var path = Path.Combine(System.Environment.GetFolderPath(System.Environment.SpecialFolder.Fonts), file);
-            TMP_FontAsset font = null;
-            if (File.Exists(path)) font = TMP_FontAsset.CreateFontAsset(path, 0, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024);
+            var ttf = Resources.Load<Font>("Fonts/" + name);
+            var font = ttf ? TMP_FontAsset.CreateFontAsset(ttf, 90, 9, GlyphRenderMode.SDFAA, 1024, 1024) : null;
             if (font == null) return TMP_Settings.defaultFontAsset;
             if (TMP_Settings.defaultFontAsset) font.fallbackFontAssetTable = new List<TMP_FontAsset> { TMP_Settings.defaultFontAsset };
             return font;

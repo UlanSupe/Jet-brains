@@ -116,9 +116,21 @@ namespace Updraft
             _world.DropHit += OnDropHit;
 
             ApplySky(Sky.ForDay(_seed));
-            _relay = new Relay(_relayBase.Replace("http", "ws") + "/ws?role=game&room=" + _room);
+            _relay = new Relay(_relayBase.Replace("http", "ws") + "/ws?role=game&room=" + _room + "&gk=" + ScreenKey());
             StartCoroutine(FetchJoinQr());
             EnterAttract();
+        }
+
+        // A random key this PC (or browser) keeps: the relay lets nobody else take a room over while this screen is live,
+        // and a restarted game still gets its own room straight back.
+        static string ScreenKey()
+        {
+            var key = PlayerPrefs.GetString("screen-key", "");
+            if (key.Length > 0) return key;
+            key = Guid.NewGuid().ToString("N");
+            PlayerPrefs.SetString("screen-key", key);
+            PlayerPrefs.Save();
+            return key;
         }
 
         void ReadArgs()
