@@ -44,6 +44,9 @@ app.UseStaticFiles(new StaticFileOptions
     ContentTypeProvider = UnityContentTypes(),
     OnPrepareResponse = ctx =>
     {
+        // Ask again every time (a 304 when nothing changed). Without this a browser guesses, and after a release it ran
+        // the last build's engine from its cache with the new build's data: the game crashed at start.
+        ctx.Context.Response.Headers.CacheControl = "no-cache";
         var name = ctx.File.Name;
         if (!name.EndsWith(".gz")) return;
         ctx.Context.Response.Headers.ContentEncoding = "gzip";

@@ -507,6 +507,17 @@ public sealed class RelayIntegrationTests : IClassFixture<RelayFactory>, IDispos
     }
 
     [Fact]
+    public async Task Browsers_recheck_static_files_so_a_new_release_never_runs_on_old_ones()
+    {
+        using var first = await _client.GetAsync("/index.html");
+        Assert.True(first.Headers.CacheControl!.NoCache);
+        using var again = new HttpRequestMessage(HttpMethod.Get, "/index.html");
+        again.Headers.IfNoneMatch.Add(first.Headers.ETag!);
+        using var unchanged = await _client.SendAsync(again);
+        Assert.Equal(HttpStatusCode.NotModified, unchanged.StatusCode);
+    }
+
+    [Fact]
     public async Task Overlay_route_serves_the_stream_overlay()
     {
         using var response = await _client.GetAsync("/overlay?room=ABCD");
