@@ -1,6 +1,7 @@
-# The free Render instance sleeps after 15 idle minutes and takes about a minute to wake. A ping every 5 minutes
-# until the end of judging keeps the demo instant for judges (750 free hours a month covers one always-on service;
-# GitHub may start a scheduled run late, so 5 minutes leaves room for a missed one). Run it by hand to wake the relay right now.
+# The free Render instance sleeps after 15 idle minutes and takes about a minute to wake. GitHub starts scheduled
+# runs hours late, so one run pings every 5 minutes for almost 6 hours (the job limit) and then starts the next one.
+# The schedule only restarts a broken chain. To stop it: disable this workflow, then cancel the current run.
+# Run it by hand to wake the relay right now. 750 free Render hours a month cover one always-on service.
 name: Keep demo awake
 
 on:
@@ -8,14 +9,41 @@ on:
     - cron: '*/5 * * 12,1,2 *'
   workflow_dispatch:
 
+permissions:
+  actions: write # start the next run
+
+# One run at a time; a run that starts meanwhile waits for its turn
+concurrency:
+  group: keep-awake
+
+env:
+  LAST_DAY: 20270204 # judging ends
+  RUN_SECONDS: 20400
+  EVERY_SECONDS: 300
+
 jobs:
   ping:
     runs-on: ubuntu-latest
+    timeout-minutes: 355
     steps:
       - name: Ping the relay
         run: |
-          today=$(date -u +%Y%m%d)
-          if [ "${{ github.event_name }}" = schedule ] && [ "$today" -gt 20270204 ]; then
-            echo "Judging ended on 2027-02-04, nothing to do"; exit 0
+          ok=1
+          while [ "$(date -u +%Y%m%d)" -le "$LAST_DAY" ] && [ "$SECONDS" -lt "$RUN_SECONDS" ]; do
+            date -u +%T
+            if curl -sS --fail --retry 3 --retry-delay 20 --max-time 60 -o /dev/null -w '%{http_code} in %{time_total}s\n' https://updraft-relay.onrender.com/stats; then
+              ok=1
+            else
+              ok=0; echo "::warning::The relay did not answer, trying again in $EVERY_SECONDS s"
+            fi
+            sleep "$EVERY_SECONDS"
+          done
+          [ "$ok" = 1 ] # a run that ends with the relay down is red
+      - name: Start the next run
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$(date -u +%Y%m%d)" -le "$LAST_DAY" ]; then
+            gh workflow run keep-awake.yml --repo "$GITHUB_REPOSITORY" --ref "$GITHUB_REF_NAME"
           fi
-          curl -fsS --retry 3 --retry-delay 20 --max-time 120 -o /dev/null -w '%{http_code} in %{time_total}s\n' https://updraft-relay.onrender.com/stats
