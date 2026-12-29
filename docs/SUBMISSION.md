@@ -88,6 +88,8 @@ overlay at once.
   phone languages. Most other code was written with Claude Code and reviewed in Rider.
 
 ## Challenges
+- **A bet nobody can call in advance:** 222 beginner-bot flights showed Tailwind winning most of them on two of the three daily skies,
+  so each sky now has its own win line near the median climb of a beginner bot.
 - **Fairness:** a big team could drown a small one, so each team keeps at most six drops in the sky (a seventh
   retires its oldest), and a phone's cloud stings the flyer but never floors it.
 - **A game on the phone, not a button:** the first version was "tap GUST as fast as you can"; a card game with
@@ -155,11 +157,12 @@ from anywhere). To play every part yourself:
 1. Open https://updraft-relay.onrender.com/play/ on a computer (Chrome, Edge or Firefox). The free host may take about a
    minute to wake up on the first visit.
 2. Scan the QR code on the screen with a phone, enter a nickname and pick Tailwind or Storm.
-3. On the computer press Space, type a three-letter callsign and press Space again, pick a wisp colour and press
-   Space to take off (Space / W / ↑ to flap, hold to glide, A / D to steer). On the phone hold the ring, let go
+3. On the computer one mouse is enough: click to start, NEXT on the callsign and colour screens, then click to flap and hold
+   to glide; the wisp follows the cursor (keyboard: Space, A / D; a gamepad works too). On the phone hold the ring, let go
    when it turns green, then tap a lane within 5 s (on a laptop: hold and release Space, press ← ↑ →): a thermal or storm cloud lands in
    that lane on the big screen with your name.
-4. After the run, scan the results QR for the flight card. The dashboard is at `/dashboard`.
+4. After the run, scan the results QR for the flight card; **Dare a friend** on it sends a link that opens the same sky with
+   your climb as the ghost. The dashboard is at `/dashboard`, the second monitor's live board at `/stage`.
 
 No phone at hand? Open https://updraft-relay.onrender.com/join in a second browser window: it joins the game screen opened last. The Windows
 build is on the Release page above; run `UPDRAFT.exe -relay https://updraft-relay.onrender.com`. No phone and no

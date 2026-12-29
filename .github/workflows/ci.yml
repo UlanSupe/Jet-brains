@@ -97,10 +97,11 @@ jobs:
           npx playwright install --with-deps chromium
       # A Chromium phone plays Charge & Drop against a fake booth screen: release, 5 s lane pick, long press, bounce,
       # scroll and the end-screen stats, with touches through the browser's own input pipeline.
-      - name: Start relay and run the phone touch test
+      - name: Start relay and run the phone touch, stage and duel tests
         run: |
           dotnet run --project relay/Updraft.Relay.csproj --configuration Release --no-launch-profile --urls http://127.0.0.1:5080 > "$RUNNER_TEMP/relay.log" 2>&1 &
           relay_pid=$!
           trap 'kill "$relay_pid" 2>/dev/null || true' EXIT
           for attempt in {1..30}; do curl --fail --silent http://127.0.0.1:5080/dashboard > /dev/null && break; sleep 1; done
           RELAY=http://127.0.0.1:5080 node e2e/phone-touch.mjs || { sed -n '1,120p' "$RUNNER_TEMP/relay.log"; exit 1; }
+          RELAY=http://127.0.0.1:5080 node e2e/stage-duel.mjs || { sed -n '1,120p' "$RUNNER_TEMP/relay.log"; exit 1; }

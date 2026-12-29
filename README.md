@@ -9,7 +9,7 @@
 | **For** | Fans in line and watching online, and the Cloud9 events team (live dashboard + one-day report). |
 | **Try it** | [**/judge**](https://updraft-relay.onrender.com/judge): booth screen, a phone and the dashboard on one page. |
 | **Built with** | Unity 6 game, ASP.NET Core (.NET 10) relay, plain HTML phone pages. Rider, Junie, JetBrains Air, Qodana, HTTP Client. |
-| **Proof** | 40 relay integration tests, a Playwright touchscreen test, 100-phone load test with no lost taps, green CI. |
+| **Proof** | 42 relay tests, 14 game logic tests, two Playwright browser tests, a 500-flight endurance run, 100-phone load test with no lost taps, green CI. |
 
 A 75-second arcade climb for the Cloud9 booth (Cloud9 × JetBrains *Sky's the Limit* 2026, Category 3).
 One fan flies a little sky spirit up through nine cloud layers. **Everyone waiting in line scans a QR code and
@@ -34,8 +34,8 @@ your own phone to play the same flight from anywhere). To play every part yourse
    [updraft-relay.onrender.com/join](https://updraft-relay.onrender.com/join) in a second browser window: it joins the
    game screen opened last (the link printed under the QR always joins that exact screen). Enter a nickname, pick
    Tailwind or Storm.
-3. In the game press Space to start, Enter to keep the callsign, Space to take off. Tap Space to flap, hold it to
-   glide, A / D to steer. On the phone hold the ring, let go when it turns green, then tap a lane on the
+3. In the game **one mouse is enough**: click to start, NEXT, NEXT, then click to flap, hold to glide; the wisp
+   follows the cursor. On the keyboard: Space to start, flap and glide (hold), Enter to keep the callsign, A / D to steer. On the phone hold the ring, let go when it turns green, then tap a lane on the
    sky map within 5 s: a thermal or storm cloud lands in that lane on the big screen with your nickname on it. On a laptop:
    hold and release Space, then press ← ↑ →.
 4. Open [the dashboard](https://updraft-relay.onrender.com/dashboard): your flight, the phone you joined with and
@@ -56,7 +56,7 @@ Just want to watch? [/play/?autopilot](https://updraft-relay.onrender.com/play/?
 | [Phone page](https://updraft-relay.onrender.com/join) | Scan the QR the booth game shows, or open this link: it joins the game screen opened last. Each screen has its own four-letter room. No app, no login. |
 | [Booth dashboard](https://updraft-relay.onrender.com/dashboard) | Live booth metrics; staff controls need the `ADMIN_PIN`. |
 | [Online view](https://updraft-relay.onrender.com/overlay?bg=1) | The stream overlay as a live view of a booth: sky, feed and join QR. Room `BOOTH` unless `&room=`. |
-| [Stage screen](https://updraft-relay.onrender.com/stage) | A second monitor for the line: join QR, today's top flyers and winds. |
+| [Stage screen](https://updraft-relay.onrender.com/stage) | A second monitor for the line: join QR, the flight in the air climbing today's board live, top winds. |
 
 The phone page follows the browser language (English, Spanish, Brazilian Portuguese, French or Russian); append
 `&lang=es`, `&lang=pt`, `&lang=fr` or `&lang=ru` to its `/?room=...` URL to choose one.
@@ -126,7 +126,16 @@ Everything else exists to keep people in line, bring them back, or carry the boo
 - **Clean names on the big screen** — nicknames and callsigns pass a word filter in the relay (leetspeak folded,
   English and Russian); a blocked nickname becomes `Wind 7`, a blocked callsign `???`. Real names like *Cassie* pass.
 - **Stage screen** (`/stage?room=BOOTH`) — for a second monitor facing the line: a big join QR, today's top flyers and
-  top winds, phones in the sky right now and the last flight. Nothing to click; it refreshes every 5 s.
+  top winds, phones in the sky right now and the last flight. The flight in the air is a row of its own that climbs the
+  board live, and a new number one gets a banner across the screen. Nothing to click.
+- **Next to beat** — the flyer always sees one name and score to overtake on today's board, and hears it when they do.
+- **Dare a friend** — the flight card has a *Beat KAI's flight* button and a link to send. It opens the game in a browser,
+  on a phone or a computer, with the same sky and that climb as the ghost, then says who won and offers a rematch. The
+  link carries everything (callsign, score, sky, altitudes); duels never touch the booth's daily board.
+- **One hand is enough** — mouse, touchscreen, keyboard or gamepad; the callsign and colour screens work by click too.
+- **Walk-away reset** — nobody at the controls for 8 s mid-flight: the game asks; after 15 s it drops the flight, saves
+  nothing and is ready for the next fan. **Esc** does it at once, **R** on the results screen flies again. A booth PC left
+  on overnight starts the new day's sky and boards by itself.
 - **The sky beyond the booth** — with `ONLINE` (see *Run it*) the booth plays on the public relay, so anyone watching
   a Cloud9 stream, or at home, scans the same QR and plays the same flight as the line, from their phone's live map
   of the sky. The relay tells the two apart (a phone on the booth screen's network is *at the booth*, any other is
@@ -246,9 +255,12 @@ The Render link is the **online demo**, for trying UPDRAFT from anywhere. A real
 PC: relay, game and dashboard on one machine, phones on the booth's own Wi-Fi router or a phone hotspot. No cloud, no
 internet, no sleeping server, 1–4 ms from phone to screen.
 
+**Running the booth?** The one-page staff guide is [docs/BOOTH.md](docs/BOOTH.md).
+
 **One click:** `start-booth.bat` (Windows) or `./start-booth.sh` (macOS/Linux; it opens the browser build). It starts
 the relay in its own window (that window shows the staff PIN; close it to stop the booth), waits until the relay
-answers, opens the booth screen in room `BOOTH` and the dashboard for that room. Needs the .NET 10 SDK. With no game
+answers, opens the booth screen in room `BOOTH`, the dashboard for that room and, with a second monitor, the stage
+screen full screen on it. Needs the .NET 10 SDK. With no game
 build in the folder it downloads the release once; after that it needs no internet. Arguments go to the game
 (`start-booth.bat -democrowd`); `set ROOM=HALL2` before it starts a second screen on the same relay. Because the room
 is fixed, a printed QR or join link stays valid all day, across restarts.
@@ -290,13 +302,13 @@ it issued at that flight's take-off, and a restarted relay has never seen it.
 
 Launch args: `-relay http://host:5080` · `-room ABCD` · `-autopilot` (bot plays: soak test / demo loop) ·
 `-democrowd` (sky spirits play both sides every flight) · `-shots <dir>` (saves stills) · `-record <dir> -recordSeconds N` (one JPG per frame at 30 fps, plus each frame's
-flight time in `clock.txt`). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
+flight time in `clock.txt`) · `-soak N` (N bot flights as fast as the PC can, one CSV line each; see *A whole booth day*). No crowd at hand? `node tools/crowd-sim.mjs BOOTH 6` fakes six phones.
 
 | Who | Controls |
 |---|---|
-| Flyer | **Tap** Space / W / ↑ / pad A = flap · **Hold** = glide · A/D / ←→ / stick = steer |
+| Flyer | **Tap** mouse / Space / W / ↑ / pad A = flap · **Hold** = glide · cursor / A/D / ←→ / stick = steer |
 | Crowd | Pick a side · **hold** the ring · let go when it's green · **tap** a lane within 5 s (laptop: hold and release Space, press ← ↑ →) · call the altitude in **CALL IT** |
-| Staff | **F1** = next run records the PRO ghost · `/dashboard` on any laptop |
+| Staff | **Esc** = stop this flight · **R** on results = fly again · **F1** = next run records the PRO ghost · `/dashboard` on any laptop |
 
 ## How it fits together
 
@@ -337,13 +349,34 @@ checks each drop names a real lane and comes no faster than a real charge can, w
   (`relay.Tests/`), the CI workflow and Qodana setup, the Docker/Render deploy (commit `23ab2f8`), and the one-day
   booth report with its board timezone (in `relay/Program.cs` and the dashboard). Its rules live in [.junie/guidelines.md](.junie/guidelines.md), its deploy plan in
   [.junie/plans/](.junie/plans/), and the task cards it worked from in [docs/JUNIE_TASKS.md](docs/JUNIE_TASKS.md).
-- **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, plays the phone page on a Chromium touchscreen (`e2e/phone-touch.mjs`: release, the 5 s pick window, long press, bounce, scroll and the end-screen stats, against a fake booth screen), and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
+- **CI and Qodana** — GitHub Actions builds and tests the relay, runs `relay/booth.http`, plays the phone page on a Chromium touchscreen (`e2e/phone-touch.mjs`: release, the 5 s pick window, long press, bounce, scroll and the end-screen stats, against a fake booth screen), checks the live stage board and the duel link (`e2e/stage-duel.mjs`), and scans the relay with Qodana Community for .NET. Unity EditMode tests are not run in CI because they require a Unity licence. Scanning does not require a Qodana token; to publish results to Qodana Cloud, add a repository Actions secret named `QODANA_TOKEN`. The workflow reads it from that secret, and the report is also uploaded as a workflow artifact.
 - **JetBrains Air** — built the two cards in [docs/AIR_TASKS.md](docs/AIR_TASKS.md): the *Clip* button on the flight
   card (a 6-second 1080×1920 video recorded in the browser) and the phone page in five languages, with a test.
   Review found one bug (`&lang=en` was ignored on a non-English phone) and fixed it.
-- The `.idea` and `.junie` folders are committed as they were used.
+- The `.idea` and `.junie` folders are committed. Rider's Run menu has *Relay*, *Relay tests* and *Phone page test*.
 - Outside JetBrains: most of the code was written with Claude Code (as the commit messages say); Rider is where it
   was reviewed, fixed and run.
+
+## A whole booth day, and a fair bet
+
+These are bots, not people. They answer two questions a crowd should not have to answer for us.
+
+**Does it last?** `UPDRAFT.exe -batchmode -nographics -soak 500 -soakOut soak.csv` flew 500 flights in a row in one process
+(callsign, flight, results, 10.4 hours of flying) in 23 minutes: **no errors**, and the game's managed memory went
+from 10 to 15 MB. One CSV line per flight, so anyone can repeat it.
+
+**Is the crowd bet fair?** With one win line for every sky it was not: beginner bots (`-skill casual`: they look twice a
+second, misjudge and flap late) handed most flights to Tailwind on two skies of three. Each sky now has its own line, near the
+median climb of a beginner bot there:
+
+| Daily sky | Beginner flights | Win line before → now | Tailwind wins before → now |
+|---|---|---|---|
+| Golden Hour | 117 | 2,700 → 3,000 m | 78% → 56% |
+| Storm Season | 53 | 2,700 → 2,600 m | 36% → 43% |
+| Feather Day | 52 | 2,700 → 3,100 m | 83% → 52% |
+
+*Before* and *now* judge the same flights by the two lines. A better flyer still tips it: the steady bot of the 500-flight run
+won 83% for Tailwind on Golden Hour, which is what Storm's clouds are for.
 
 ## Load test: can a whole queue play at once?
 
@@ -396,6 +429,7 @@ node tools/load-test.mjs wss://updraft-relay.onrender.com 100 30
 ## Not done yet
 
 A playtest with a real crowd. Charge & Drop's timing (1.1 s ring, ±200 ms green zone, ±70 ms PERFECT) and its
-points are tuned against the autopilot and simulated phones, not yet with a queue of strangers. With 8 simulated phones
-the last four autopilot flights split 2–2 between Tailwind and Storm; real thumbs may tip it either way. The load test above shows the relay keeps up with a crowd; it can't
+points are tuned against bots and simulated phones, not yet with a queue of strangers. The win lines are set from bot
+flights (see *A whole booth day*); real thumbs may tip them either way. Two-monitor start was checked on a one-monitor PC
+only, and the game on a phone only in a browser's phone mode, not on a real one. The load test above shows the relay keeps up with a crowd; it can't
 show whether strangers find the game fun.

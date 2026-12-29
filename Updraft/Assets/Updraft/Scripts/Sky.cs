@@ -12,6 +12,10 @@ namespace Updraft
         public float GravityScale = 1;
         public float AltitudeMult = 1;    // altitude part of the score
         public int StormFromLayer = 5;    // natural lightning starts here
+        // The win line of the crowd bet, in metres: Tailwind wins if the flyer passes it. Each sky has its own, set near
+        // the median climb of a beginner bot there, so neither side starts ahead (measured with -soak, see README).
+        public int Par = 3000;
+        public float ParY => Par / Tuning.MetersPerUnit;
     }
 
     public static class Sky
@@ -19,8 +23,8 @@ namespace Updraft
         public static readonly SkyModifier[] All =
         {
             new() { Name = "GOLDEN HOUR", Blurb = "Golden thermals everywhere · double style", GoldChance = 0.4f },
-            new() { Name = "STORM SEASON", Blurb = "Angrier skies · altitude scores x1.25", CloudScale = 1.5f, StormFromLayer = 3, AltitudeMult = 1.25f },
-            new() { Name = "FEATHER DAY", Blurb = "Light air · everyone flies higher", GoldChance = 0.1f, GravityScale = 0.85f },
+            new() { Name = "STORM SEASON", Blurb = "Angrier skies · altitude scores x1.25", CloudScale = 1.5f, StormFromLayer = 3, AltitudeMult = 1.25f, Par = 2600 },
+            new() { Name = "FEATHER DAY", Blurb = "Light air · everyone flies higher", GoldChance = 0.1f, GravityScale = 0.85f, Par = 3100 },
         };
 
         public static SkyModifier ForDay(int dateSeed) => All[Mathf.Abs(dateSeed) % All.Length];

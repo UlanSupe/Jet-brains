@@ -410,7 +410,7 @@ static string CardFragment(JsonObject? run)
 {
     if (run == null) return "";
     var card = new JsonObject();
-    foreach (var k in new[] { "name", "score", "meters", "layer", "summit", "day", "sky", "style", "rank", "crowd", "verdict", "mvp", "top", "par" })
+    foreach (var k in new[] { "name", "score", "meters", "layer", "summit", "day", "sky", "style", "rank", "crowd", "verdict", "mvp", "top", "par", "secs" })
         if (run[k] is { } v) card[k] = v.DeepClone();
     if (run["badges"] is JsonArray b) card["badges"] = new JsonArray(b.Take(4).Select(x => x?.DeepClone()).ToArray());
     if (run["path"] is JsonArray p && p.Count > 1)

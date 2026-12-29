@@ -22,5 +22,6 @@ fi
 open_url() { command -v open >/dev/null && open "$1" || xdg-open "$1"; }
 open_url "$RELAY/play/?room=$ROOM"
 open_url "$RELAY/dashboard?room=$ROOM"
+echo "Second monitor for the line: $RELAY/stage?room=$ROOM  Staff guide: docs/BOOTH.md"
 echo "UPDRAFT booth is up: room $ROOM. Phones scan the QR on the game screen. Staff PIN: printed above. Ctrl+C stops it."
 wait

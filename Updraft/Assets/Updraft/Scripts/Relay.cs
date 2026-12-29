@@ -12,14 +12,14 @@ namespace Updraft
     // Wire format shared with relay/Program.cs and relay/wwwroot/index.html.
     // From the relay: phone messages stamped with id/name/team. drop = a charged flick into lane 0-2.
     [Serializable] public class InMsg { public string t; public int id; public string name; public string team; public int opt; public string cmd; public string text; public int lane; public bool perfect; public string token; }
-    [Serializable] public class StateMsg { public string t = "state"; public string phase; public string player; public int alt; public int layer; public float time; public bool final; public int crowd; public int par; public int top; }
+    [Serializable] public class StateMsg { public string t = "state"; public string phase; public string player; public int alt; public int layer; public float time; public bool final; public int crowd; public int par; public int top; public int score; }
     [Serializable] public class CrowdResult { public int id; public int drops; public int pts; public int total; public int rank; public bool prophet; }
     // The phones' live view (tenths of a unit): flyer position and velocity, objects as [kind, x, y, size] runs.
     [Serializable] public class SkyMsg { public string t = "sky"; public float rt; public int fx; public int fy; public int vx; public int vy; public int[] o; }
     // One phone's own numbers; the relay delivers it to that phone only. say = one line of feedback, or empty.
     [Serializable] public class YouMsg { public string t = "you"; public int id; public int pts; public int drops; public string say; }
     [Serializable] public class WindPost { public string name; public string team; public int pts; public int total; }
-    [Serializable] public class RunPost { public string room; public string name; public int score; public int meters; public int layer; public bool summit; public string verdict; public string mvp; public int crowd; public int rank; public string day; public int top; public int par; public int[] path; public WindPost[] winds; public int style; public string[] badges; public string sky; public bool assist; public string token; }
+    [Serializable] public class RunPost { public string room; public string name; public int score; public int meters; public int layer; public bool summit; public string verdict; public string mvp; public int crowd; public int rank; public string day; public int top; public int par; public int[] path; public WindPost[] winds; public int style; public string[] badges; public string sky; public bool assist; public string token; public int secs; }
     [Serializable] public class RunPostReply { public string id; }
     [Serializable] public class PredictOpenMsg { public string t = "predict_open"; public string player; public string[] options; public int secs; }
     [Serializable] public class PredictCloseMsg { public string t = "predict_close"; public int count; }

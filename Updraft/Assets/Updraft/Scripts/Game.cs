@@ -61,6 +61,10 @@ namespace Updraft
         bool _finalOn, _aheadOfGhost;
         readonly DemoCrowd _demo = new();
         float _slowT, _slowScale = 1;
+        Duel _duel;               // a friend's flight from a card link: same sky, their climb as the ghost
+        ScoreEntry _chase;        // the next name to beat on today's board
+        bool _pointer, _casual;   // the flyer is on the mouse or a touchscreen; -skill casual: a clumsier autopilot
+        float _clock, _holdT, _aimT, _aim;
         string _secret;
         List<string> _badges = new();
         static readonly string[] BotNames = { "BOT", "BOT", "BIG", "TNY", "RGB" };   // the demo loop shows off the secrets
@@ -81,6 +85,7 @@ namespace Updraft
             ["dropTail"] = new[] { "{N}'s thermal lands right on time!", "Lift from the line, thanks {N}!" },
             ["dropStorm"] = new[] { "{N} saw that coming!", "{N}'s cloud cuts {P} off!" },
             ["layer7"] = new[] { "Aurora Veil! The air gets thin up here.", "Northern lights for {P}!" },
+            ["passed"] = new[] { "{P} just passed {N}!", "{N} drops a place. Go on, {P}!" },
             ["summit"] = new[] { "CLOUD NINE! {P} touched the top of the sky!" },
             ["feather"] = new[] { "{P} found today's GOLDEN FEATHER! Tell no one where.", "The Golden Feather! {P} knows the secret spot!" },
         };
@@ -90,10 +95,9 @@ namespace Updraft
             System.Globalization.CultureInfo.DefaultThreadCurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             System.Threading.Thread.CurrentThread.CurrentCulture = System.Globalization.CultureInfo.InvariantCulture;
             ReadArgs();
-            Application.targetFrameRate = 120;
+            Application.targetFrameRate = Soak.On ? -1 : 120;
             _cam = Camera.main;
-            _seed = int.Parse(DateTime.Now.ToString("yyyyMMdd"));
-            _board = Leaderboard.Load();
+            _board = Soak.On ? new Leaderboard() : Leaderboard.Load();
 
             _fx = new GameObject("Fx").AddComponent<Fx>();
             _sfx = new GameObject("Sfx").AddComponent<Sfx>();
@@ -115,7 +119,7 @@ namespace Updraft
             _world.LayerEntered += OnLayer;
             _world.DropHit += OnDropHit;
 
-            ApplySky(Sky.ForDay(_seed));
+            if (_duel != null) { _seed = _duel.Seed; ApplySky(_duel.Sky); }
             _relay = new Relay(_relayBase.Replace("http", "ws") + "/ws?role=game&room=" + _room + "&gk=" + ScreenKey());
             StartCoroutine(FetchJoinQr());
             EnterAttract();
@@ -152,6 +156,13 @@ namespace Updraft
             {
                 if (args[i] == "-relay") _relayBase = args[i + 1].TrimEnd('/');
                 if (args[i] == "-room") _room = args[i + 1].ToUpperInvariant();
+                if (args[i] == "-duel") _duel = Duel.Parse(args[i + 1]);
+                if (args[i] == "-skill") _casual = args[i + 1] == "casual";
+                if (args[i] == "-soak" && int.TryParse(args[i + 1], out var flights))
+                {
+                    var at = args.IndexOf("-soakOut");
+                    Soak.Begin(flights, at >= 0 && at + 1 < args.Count ? args[at + 1] : "soak.csv");
+                }
                 if (args[i] == "-shots") _shotDir = args[i + 1];
                 if (args[i] == "-record")
                 {
@@ -159,7 +170,7 @@ namespace Updraft
                     FrameRecorder.Begin(args[i + 1], at >= 0 && at + 1 < args.Count ? float.Parse(args[at + 1], System.Globalization.CultureInfo.InvariantCulture) : 120);
                 }
             }
-            _autopilot = args.Contains("-autopilot");
+            _autopilot = args.Contains("-autopilot") || Soak.On;
             _demoCrowd = args.Contains("-democrowd");
             _room ??= new string(Enumerable.Range(0, 4).Select(_ => "ABCDEFGHJKLMNPQRSTUVWXYZ"[Random.Range(0, 24)]).ToArray());
         }
@@ -196,7 +207,9 @@ namespace Updraft
         void Update()
         {
             var dt = Time.deltaTime;
-            _slowT -= Time.unscaledDeltaTime;
+            var real = Soak.On ? Time.captureDeltaTime : Time.unscaledDeltaTime;
+            _clock += real;
+            _slowT -= real;
             Time.timeScale = _slowT > 0 ? _slowScale : 1;
             _stateT += dt;
             // The recorder notes each frame's flight time, so phone captures can be lined up frame by frame.
@@ -208,6 +221,9 @@ namespace Updraft
                 _recordPro = !_recordPro;
                 Banner(_recordPro ? "NEXT RUN RECORDS THE PRO GHOST" : "PRO GHOST RECORDING OFF");
             }
+
+            // Staff (or a flyer who has to go): Esc or the pad's Select drops the flight, nothing is saved.
+            if (_state != State.Attract && Pressed(Key.Escape, gp => gp.selectButton)) Abort("stopped");
 
             switch (_state)
             {
@@ -244,18 +260,36 @@ namespace Updraft
 
         // ------------------------------------------------------------------ attract
 
+        static int DateSeed => int.Parse(DateTime.Now.ToString("yyyyMMdd"));
+        GhostRun ToRace => _duel != null ? _duel.Ghost : _board.GhostToRace;
+
+        // Leaves a flight nobody is finishing: no score, no board, phones go back to waiting.
+        void Abort(string why)
+        {
+            Debug.Log($"UPDRAFT run dropped: {_playerName} {why}");
+            _slowT = 0;
+            _finalOn = false;
+            _world.ShowLanes(0, false);
+            if (_crowd.PredictionsOpen) { _crowd.ClosePredictions(); _relay.Send(new PredictCloseMsg()); }
+            EnterAttract();
+        }
+
         void EnterAttract()
         {
+            // A booth PC left on overnight starts the new day by itself: new sky, empty boards.
+            if (_duel == null && _seed != DateSeed) { _seed = DateSeed; _windsToday.Clear(); ApplySky(Sky.ForDay(_seed)); }
             _state = State.Attract;
             _stateT = _attractT = _boardT = 0;
             _showWinds = false;
-            _racing = _board.GhostToRace;
+            _racing = ToRace;
             _world.ResetSky(_seed);
             _player.gameObject.SetActive(false);
             _ui.Show(_ui.Attract);
             _sfx.SetIntensity(0);
             RenderBoard();
-            _ui.Ghost.text = _racing != null ? $"Today's ghost to beat: <color=#ffd15a>{_racing.name}</color> · {_racing.score:N0}{(_racing.pro ? "  <color=#5ee1ff>PRO</color>" : "")}" : "";
+            _ui.Prompt.text = _duel != null ? $"CLICK TO BEAT {_duel.Ghost.name}" : "SPACE OR CLICK TO FLY";
+            _ui.Ghost.text = _duel != null ? $"<color=#ffd15a>{_duel.Ghost.name}</color> flew this sky to {_duel.Ghost.score:N0}. Your turn."
+                : _racing != null ? $"Today's ghost to beat: <color=#ffd15a>{_racing.name}</color> · {_racing.score:N0}{(_racing.pro ? "  <color=#5ee1ff>PRO</color>" : "")}" : "";
         }
 
         void RenderBoard()
@@ -279,6 +313,7 @@ namespace Updraft
         void TickAttract(float dt)
         {
             _attractT += dt;
+            if (_duel == null && _seed != DateSeed) { EnterAttract(); return; }
             if ((_boardT += dt) > 7) { _boardT = 0; _showWinds = !_showWinds; RenderBoard(); }
             Vector2 focus;
             if (_racing != null)
@@ -336,6 +371,16 @@ namespace Updraft
                 _ui.Slots[i].color = active ? Tuning.TailColor : Ui.Ink;
                 _ui.SlotFrames[i].color = active ? new Color(0.37f, 0.88f, 1f, 0.22f + Mathf.Sin(_stateT * 6) * 0.06f) : new Color(1, 1, 1, 0.07f);
             }
+            // Click or tap: upper half of a letter = next, lower half = back, hold to run through the alphabet.
+            if (Pointer.current is { } ptr && ptr.press.isPressed)
+            {
+                _holdT = ptr.press.wasPressedThisFrame ? 0 : _holdT + Time.unscaledDeltaTime;
+                var step = ptr.press.wasPressedThisFrame || _holdT > 0.4f;
+                if (step && _holdT > 0.4f) _holdT = 0.32f;
+                for (var i = 0; step && i < 3; i++)
+                    if (Over(_ui.SlotFrames[i].rectTransform, 45, out var at)) { _initialPos = i; Cycle(at.y >= 0 ? 1 : -1); }
+                if (ptr.press.wasPressedThisFrame && _stateT > 0.2f && Over(_ui.NextPill, 10, out _)) { ShowSkinStep(true); _stateT = 0; _sfx.Play("ui_confirm"); return; }
+            }
             var x = _ui.SlotFrames[_initialPos].rectTransform.anchoredPosition.x;
             _ui.SlotUp.rectTransform.anchoredPosition = new Vector2(x, _ui.SlotUp.rectTransform.anchoredPosition.y);
             _ui.SlotDown.rectTransform.anchoredPosition = new Vector2(x, _ui.SlotDown.rectTransform.anchoredPosition.y);
@@ -376,7 +421,8 @@ namespace Updraft
             _relay.Send(new PredictOpenMsg { player = new string(_initials), options = Crowd.Brackets, secs = (int)(PredictSeconds + 3.4f) });
             _player.ResetAt(new Vector2(0, 2));
             _camY = 8;
-            _racing = _board.GhostToRace;
+            _racing = ToRace;
+            _chase = NextToBeat(0);
             _feed.Clear();
             _ui.VotePanel.alpha = 1;
             _ui.Show(_ui.CountdownRoot);
@@ -405,7 +451,7 @@ namespace Updraft
         void EnterRun()
         {
             _state = State.Run;
-            _stateT = _runT = _recT = _directorT = 0;
+            _stateT = _runT = _recT = _directorT = _idleT = 0;
             _summit = false;
             _recording = new GhostRun { name = _playerName, day = Leaderboard.Today, pro = _recordPro };
             _ui.Show(_ui.Hud);
@@ -426,6 +472,10 @@ namespace Updraft
         void TickRun(float dt)
         {
             _runT += dt;
+            // Walked away mid-flight: ask once, then hand the booth to the next fan. Nothing is saved.
+            _idleT = _autopilot || AnyPressed || FlapHeld || Keyboard.current?.anyKey.isPressed == true || Gamepad.current?.leftStick.ReadValue().magnitude > 0.2f ? 0 : _idleT + dt;
+            if (_idleT > 8 && _idleT - dt <= 8) Banner("STILL THERE? TAP TO FLAP");
+            if (_idleT > 15) { Abort("walked away"); return; }
             if ((_skyT -= dt) <= 0) { _skyT = 0.2f; SendSky(); }
             if (_demoRun) foreach (var (id, lane, perfect) in _demo.Tick(dt, _player.transform.position, _player.Velocity, _crowd)) TakeDrop(id, lane, perfect);
             var (steer, flap, held) = _autopilot ? Bot(dt) : (Steer, FlapPressed, FlapHeld);
@@ -460,7 +510,7 @@ namespace Updraft
             if ((_directorT += dt) > 7)
             {
                 _directorT = 0;
-                var pace = _runT / Tuning.RunSeconds * Tuning.ParY;
+                var pace = _runT / Tuning.RunSeconds * _sky.ParY;
                 if (_player.transform.position.y < pace * 0.75f)
                     _world.AddRing(new Vector2(Mathf.Clamp(_player.transform.position.x + Random.Range(-2f, 2f), -6, 6), _player.transform.position.y + 9), false, null);
             }
@@ -475,6 +525,7 @@ namespace Updraft
                 _aheadOfGhost = ahead;
             }
 
+            TickChase();
             TickCallIt();
             UpdateHud();
             _sfx.SetIntensity(0.25f + Tuning.LayerOf(_player.transform.position.y) / (float)Tuning.Layers * 0.75f);
@@ -485,6 +536,21 @@ namespace Updraft
 
             if (_player.transform.position.y >= Tuning.SummitY) { _summit = true; Finish(); }
             else if (_runT >= Tuning.RunSeconds) Finish();
+        }
+
+        int LiveScore => Mathf.RoundToInt(Tuning.Meters(_player.MaxY) * _sky.AltitudeMult) + _stats.Style;
+        ScoreEntry NextToBeat(int score) => _duel == null ? _board.NextAbove(score)
+            : score < _duel.Ghost.score ? new ScoreEntry { name = _duel.Ghost.name, score = _duel.Ghost.score } : null;
+
+        // Climbing today's board live: the name just above you, called out as you pass it.
+        void TickChase()
+        {
+            var live = LiveScore;
+            ScoreEntry passed = null;
+            while (_chase != null && live >= _chase.score) { passed = _chase; _chase = NextToBeat(live); }
+            if (passed == null) return;
+            if (_chase == null) { Banner(_duel != null ? $"YOU PASSED {passed.name}!" : "YOU LEAD THE DAY!"); _sfx.Play("record", 0.7f); }
+            Say("passed", passed.name, force: _chase == null);
         }
 
         // CALL IT shows through the countdown and the first seconds of flight, then the panel steps aside.
@@ -508,14 +574,15 @@ namespace Updraft
             var maxY = _player.MaxY;
             var meters = Tuning.Meters(maxY);
             var timeLeft = Mathf.Max(0, Tuning.RunSeconds - _runT);
-            var score = Mathf.RoundToInt(meters * _sky.AltitudeMult) + _stats.Style + (_summit ? Mathf.RoundToInt(timeLeft * 100) : 0);
+            var score = LiveScore + (_summit ? Mathf.RoundToInt(timeLeft * 100) : 0);
             _finalOn = false;
             if (_summit) Say("summit", force: true);
             var layer = Tuning.LayerOf(maxY);
-            var rank = _board.Submit(new ScoreEntry { name = _playerName, score = score, meters = meters, layer = layer });
+            // A duel is flown on another day's sky, so it never goes on today's board.
+            var rank = _duel != null ? -1 : _board.Submit(new ScoreEntry { name = _playerName, score = score, meters = meters, layer = layer });
             if (rank == 0 && !_summit) _sfx.Play("record", 0.9f);
 
-            var verdict = Crowd.Verdict(maxY);
+            var verdict = Crowd.Verdict(maxY, _sky.ParY);
             _crowd.ClosePredictions();
             var prophets = _crowd.AwardPredictions(layer);
             _crowd.Award(verdict);
@@ -526,9 +593,10 @@ namespace Updraft
             var windRank = _windsToday.OrderByDescending(w => w.Value.total).Select(w => w.Key).ToList();
 
             _recording.score = score;
-            if (_recordPro) { _board.proGhost = _recording; _recordPro = false; }
-            else if (_board.bestGhost == null || _board.bestGhost.day != Leaderboard.Today || score > _board.bestGhost.score) _board.bestGhost = _recording;
-            try { _board.Save(); } catch (Exception ex) { Debug.LogError($"Could not save leaderboard: {ex.Message}"); }
+            if (_duel == null && _recordPro) { _board.proGhost = _recording; _recordPro = false; }
+            else if (_duel == null && (_board.bestGhost == null || _board.bestGhost.day != Leaderboard.Today || score > _board.bestGhost.score)) _board.bestGhost = _recording;
+            if (_duel == null && !Soak.On) try { _board.Save(); } catch (Exception ex) { Debug.LogError($"Could not save leaderboard: {ex.Message}"); }
+            if (Soak.On) Soak.Flight(score, meters, layer, verdict, _stats, _runT);
             Debug.Log($"UPDRAFT run: {_playerName} score={score} meters={meters} layer={layer} summit={_summit} feather={_stats.Feather} secret={_secret} verdict={verdict} crowd={_crowd.People.Count()}{(_demoRun ? $" spirits={string.Join("+", _demo.Sides)}" : "")}");
 
             _relay.Send(new RunEndMsg
@@ -544,7 +612,7 @@ namespace Updraft
             });
 
             // results card
-            _ui.ResultsKicker.text = _summit ? "YOU REACHED CLOUD NINE" : rank == 0 ? "NEW #1 OF THE DAY" : "FLIGHT COMPLETE";
+            _ui.ResultsKicker.text = _duel != null ? (score > _duel.Ghost.score ? $"YOU BEAT {_duel.Ghost.name}" : $"{_duel.Ghost.name} WINS THIS ONE") : _summit ? "YOU REACHED CLOUD NINE" : rank == 0 ? "NEW #1 OF THE DAY" : "FLIGHT COMPLETE";
             _ui.ResultsTitle.text = _summit ? "<color=#ffd15a>SUMMIT</color>" : $"{meters:N0} m";
             _ui.ResultsLayer.text = $"{_playerName}  ·  LAYER {layer}  ·  {Tuning.LayerNames[layer - 1]}";
             _badges = RunStats.Badges(_stats, layer, _summit, _racing != null && score > _racing.score);
@@ -555,7 +623,7 @@ namespace Updraft
             var ghostLine = _racing == null ? "" : score > _racing.score
                 ? $"\n<color=#5ee1ff>Beat {_racing.name}'s ghost by {score - _racing.score:N0}</color>"
                 : $"\n<color=#9aa6d6>{_racing.name}'s ghost leads by {_racing.score - score:N0}</color>";
-            _ui.ResultsStats.text = $"Score <color=#ffd15a>{score:N0}</color>   ·   <b>#{rank + 1}</b> today\n" +
+            _ui.ResultsStats.text = $"Score <color=#ffd15a>{score:N0}</color>{(rank < 0 ? "" : $"   ·   <b>#{rank + 1}</b> of {_board.CountToday} today")}\n" +
                                     $"<size=80%><color=#9aa6d6>{meters:N0} m climbed{(_sky.AltitudeMult != 1 ? $" x{_sky.AltitudeMult:0.##} {_sky.Name.ToLowerInvariant()}" : "")}  +  {_stats.Style:N0} style  ·  best combo x{_stats.MaxCombo}</color></size>{ghostLine}";
             var tail = verdict == Crowd.Tail;
             _ui.VerdictStrip.color = (tail ? Tuning.TailColor : Tuning.StormColor) * new Color(1, 1, 1, 0.2f);
@@ -580,9 +648,9 @@ namespace Updraft
             var body = JsonUtility.ToJson(new RunPost
             {
                 room = _room, name = _playerName, score = score, meters = meters, layer = layer, summit = _summit, verdict = verdict, mvp = mvp ?? "",
-                crowd = _crowd.People.Count(), rank = rank + 1, day = Leaderboard.Today, top = Tuning.Meters(Tuning.SummitY), par = Tuning.Meters(Tuning.ParY),
+                crowd = _crowd.People.Count(), rank = rank + 1, day = Leaderboard.Today, top = Tuning.Meters(Tuning.SummitY), par = Tuning.Meters(_sky.ParY),
                 path = path.ToArray(),
-                style = _stats.Style, badges = _badges.ToArray(), sky = _sky.Name, assist = _assist, token = _flightToken ?? "",
+                style = _stats.Style, badges = _badges.ToArray(), sky = _sky.Name, assist = _assist, token = _flightToken ?? "", secs = Mathf.RoundToInt(_runT),
                 winds = _crowd.People.Select(m => new WindPost { name = m.Name, team = m.Team, pts = m.Points, total = _windsToday.TryGetValue(m.Name, out var t) ? t.total : m.Points }).ToArray()
             });
             using var req = new UnityWebRequest($"{_relayBase}/api/run", "POST")
@@ -602,15 +670,16 @@ namespace Updraft
             tex.filterMode = FilterMode.Point;
             _ui.CardQr.texture = tex;
             _ui.CardQr.color = Color.white;
-            _ui.CardLabel.text = "SCAN FOR YOUR\n<color=#5ee1ff>FLIGHT CARD</color>";
+            _ui.CardLabel.text = "YOUR <color=#5ee1ff>FLIGHT CARD</color>\n<size=80%>scan it, dare a friend</size>";
         }
 
         void TickResults(float dt)
         {
             _world.Tick(dt, _camY, null);
-            _ui.ResultsPrompt.text = _stateT > 2 ? "FLAP to continue" : "";
+            _ui.ResultsPrompt.text = _stateT < 2 ? "" : _duel != null ? "SPACE or click for a rematch" : "SPACE or click: next flyer   ·   R: fly again";
             Shot("8-results", 2.5f);
-            if ((_stateT > 2 && FlapPressed) || _stateT > (_autopilot ? 9 : 15)) EnterAttract();
+            if (_stateT > 2 && ((_duel != null && FlapPressed) || Pressed(Key.R, gp => gp.buttonNorth))) EnterCountdown();   // same fan, same sky, again
+            else if ((_stateT > 2 && FlapPressed) || _stateT > (_autopilot ? 9 : 15)) EnterAttract();
         }
 
         // ------------------------------------------------------------------ crowd messages
@@ -791,6 +860,15 @@ namespace Updraft
             if (Pressed(Key.RightArrow, gp => gp.dpad.right)) { _skin = (_skin + 1) % Skins.Names.Length; _sfx.Play("ui_move"); }
             if (Pressed(Key.DownArrow, gp => gp.dpad.down)) { _assist = !_assist; _sfx.Play("ui_move"); }
             if (Pressed(Key.Backspace, gp => gp.buttonEast)) { ShowSkinStep(false); return; }
+            var go = false;
+            if (PointerDown)
+            {
+                for (var i = 0; i < Skins.Names.Length; i++)
+                    if (Over(_ui.SkinFrames[i].rectTransform, 5, out _)) { _skin = i; _sfx.Play("ui_move"); }
+                if (Over(_ui.AssistPill, 5, out _)) { _assist = !_assist; _sfx.Play("ui_move"); }
+                go = _stateT > 0.25f && Over(_ui.NextPill, 10, out _);
+                if (!go) _stateT = Mathf.Min(_stateT, 1);   // still choosing
+            }
             for (var i = 0; i < Skins.Names.Length; i++)
             {
                 var on = i == _skin;
@@ -801,7 +879,7 @@ namespace Updraft
             _ui.SkinName.color = Skins.Tints[_skin] == Color.white ? Tuning.TailColor : Skins.Tints[_skin];
             _ui.AssistChip.text = _assist ? "<color=#5ee1ff>ASSIST ON</color> · auto-steer, you just flap" : "Assist off · press ▼ for one-button play";
             Shot("2b-wisp", 0.8f);
-            if ((FlapPressed && _stateT > 0.25f) || _stateT > 8 || (_autopilot && _stateT > 1.6f)) EnterCountdown();
+            if (go || (FlapPressed && !PointerDown && _stateT > 0.25f) || _stateT > 8 || (_autopilot && _stateT > 1.6f)) EnterCountdown();
         }
 
         // CALL IT shows in the crowd-call card while it's open.
@@ -859,7 +937,7 @@ namespace Updraft
             // altimeter: track runs y=920 (ground) to y=120 (summit) inside the left panel
             float AltY(float wy) => -(920 - Mathf.Clamp01(wy / Tuning.SummitY) * 800);
             _ui.AltPlayer.anchoredPosition = new Vector2(352, AltY(y));
-            _ui.AltPar.anchoredPosition = new Vector2(352, AltY(Tuning.ParY));
+            _ui.AltPar.anchoredPosition = new Vector2(352, AltY(_sky.ParY));
             _ui.AltGhost.gameObject.SetActive(_racing != null);
             if (_racing != null)
             {
@@ -870,6 +948,8 @@ namespace Updraft
             }
             else _ui.GhostDelta.text = "<color=#9aa6d6>First flight of the day:\nyou set the ghost.</color>";
 
+            _ui.Chase.text = _chase != null ? $"<size=70%><color=#9aa6d6>NEXT TO BEAT</color></size>\n<color=#ffd15a>{_chase.name}  {_chase.score:N0}</color>"
+                : _state == State.Run ? "<size=70%><color=#9aa6d6>NOBODY AHEAD</color></size>\n<color=#ffd15a>YOU LEAD</color>" : "";
             _ui.ComboGroup.alpha = Mathf.MoveTowards(_ui.ComboGroup.alpha, _stats.Combo >= 2 ? 1 : 0, Time.deltaTime * 5);
             if (_stats.Combo >= 2)
             {
@@ -924,8 +1004,9 @@ namespace Updraft
                 time = Mathf.Max(0, Tuning.RunSeconds - _runT),
                 final = _finalOn,
                 crowd = _crowd.People.Count(),
-                par = Tuning.Meters(Tuning.ParY),
-                top = Tuning.Meters(Tuning.SummitY)
+                par = Tuning.Meters(_sky.ParY),
+                top = Tuning.Meters(Tuning.SummitY),
+                score = _state == State.Run ? LiveScore : 0
             });
         }
 
@@ -954,7 +1035,7 @@ namespace Updraft
         // ahead of the flyer. The phone judged its own timing; the game only keeps out impossible rates.
         void TakeDrop(int id, int lane, bool perfect)
         {
-            var d = _crowd.TryDrop(id, lane, perfect, Time.unscaledTime);   // unscaled: slow-mo must not refuse real drops
+            var d = _crowd.TryDrop(id, lane, perfect, _clock);   // real time: slow-mo must not refuse real drops
             if (d == null) return;
             var f = (Vector2)_player.transform.position;
             var at = new Vector2(Drops.LaneX(d.Lane) + Random.Range(-1.1f, 1.1f), f.y + Drops.Ahead(_player.Velocity.y));
@@ -1009,8 +1090,11 @@ namespace Updraft
         {
             _botCooldown -= dt;
             var flap = _player.Velocity.y < 2 && _player.Stamina >= 1 && _botCooldown <= 0;
-            if (flap) _botCooldown = 0.3f;
-            return (SteerToRing(), flap, true);
+            if (flap) _botCooldown = _casual ? Random.Range(0.3f, 1f) : 0.3f;
+            if (!_casual) return (SteerToRing(), flap, true);
+            // A first-timer: looks up twice a second, misjudges by up to two and a half units, flaps late.
+            if ((_aimT -= dt) <= 0) { _aimT = 0.5f; _aim = (_world.NearestRingAbove(_player.transform.position) ?? 0) + Random.Range(-2.5f, 2.5f); }
+            return (Mathf.Clamp((_aim - _player.transform.position.x) * 0.6f, -1, 1), flap, true);
         }
 
         float SteerToRing()
@@ -1022,25 +1106,42 @@ namespace Updraft
 
         static bool FlapPressed =>
             Keyboard.current is { } kb && (kb.spaceKey.wasPressedThisFrame || kb.wKey.wasPressedThisFrame || kb.upArrowKey.wasPressedThisFrame)
-            || Gamepad.current is { } gp && (gp.buttonSouth.wasPressedThisFrame || gp.rightTrigger.wasPressedThisFrame);
+            || Gamepad.current is { } gp && (gp.buttonSouth.wasPressedThisFrame || gp.rightTrigger.wasPressedThisFrame) || PointerDown;
+
+        // Mouse button or finger (Pointer.current is whichever was used last).
+        static bool PointerDown => Pointer.current?.press.wasPressedThisFrame == true;
+
+        // Is the pointer on this piece of UI (plus a margin)? at = position from its centre, in canvas pixels.
+        static bool Over(RectTransform rt, float margin, out Vector2 at)
+        {
+            at = default;
+            if (Pointer.current == null || !RectTransformUtility.ScreenPointToLocalPointInRectangle(rt, Pointer.current.position.ReadValue(), null, out at)) return false;
+            return Mathf.Abs(at.x) <= rt.rect.width / 2 + margin && Mathf.Abs(at.y) <= rt.rect.height / 2 + margin;
+        }
 
         static bool FlapHeld =>
             Keyboard.current is { } kb && (kb.spaceKey.isPressed || kb.wKey.isPressed || kb.upArrowKey.isPressed)
-            || Gamepad.current is { } gp && (gp.buttonSouth.isPressed || gp.rightTrigger.isPressed);
+            || Gamepad.current is { } gp && (gp.buttonSouth.isPressed || gp.rightTrigger.isPressed)
+            || Pointer.current?.press.isPressed == true;
 
-        static float Steer
+        float Steer
         {
             get
             {
                 float s = 0;
                 if (Keyboard.current is { } kb) s += (kb.dKey.isPressed || kb.rightArrowKey.isPressed ? 1 : 0) - (kb.aKey.isPressed || kb.leftArrowKey.isPressed ? 1 : 0);
                 if (Gamepad.current is { } gp) s += gp.leftStick.x.ReadValue() + gp.dpad.x.ReadValue();
+                // One-hand play: the wisp follows the mouse (or the finger while it touches). A key takes over again.
+                if (PointerDown) _pointer = true;
+                if (Mathf.Abs(s) > 0.1f) _pointer = false;
+                if (_pointer && Pointer.current is { } ptr && (ptr is Mouse || ptr.press.isPressed))
+                    s = (_cam.ScreenToWorldPoint(ptr.position.ReadValue()).x - _player.transform.position.x) * 0.6f;
                 return Mathf.Clamp(s, -1, 1);
             }
         }
 
         static bool AnyPressed =>
-            Keyboard.current?.anyKey.wasPressedThisFrame == true
+            Keyboard.current?.anyKey.wasPressedThisFrame == true || PointerDown
             || Gamepad.current is { } gp && gp.allControls.Any(c => c is UnityEngine.InputSystem.Controls.ButtonControl b && b.wasPressedThisFrame);
 
         static bool Pressed(Key key, Func<Gamepad, UnityEngine.InputSystem.Controls.ButtonControl> pad) =>

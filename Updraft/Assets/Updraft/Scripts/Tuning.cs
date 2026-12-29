@@ -39,9 +39,6 @@ namespace Updraft
         public const int DropsPerTeam = 6;                          // live drops ahead of the flyer; a 7th retires the oldest
         public const float SkyBelow = 4f, SkyAbove = 24f;                         // the slice of sky the phones see
 
-        // Tailwind wins the crowd bet if the flyer passes half the sky.
-        public const float ParY = SummitY * 0.5f;
-
         public static int LayerOf(float y) => Mathf.Clamp(Mathf.FloorToInt(y / LayerHeight) + 1, 1, Layers);
         public static int Meters(float y) => Mathf.Max(0, Mathf.RoundToInt(y * MetersPerUnit));
 

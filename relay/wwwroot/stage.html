@@ -21,11 +21,20 @@
   .panel h3 { margin:0; font-size:2.6vh; letter-spacing:.2em; color:var(--dim); text-transform:uppercase; }
   ol { margin:0; padding:0; list-style:none; display:grid; gap:1.3vh; align-content:start; counter-reset:n; }
   li { display:grid; grid-template-columns:5vh 1fr auto; align-items:baseline; gap:1.2vw; font-size:3.6vh; font-weight:800; counter-increment:n; }
-  li::before { content:counter(n); color:var(--dim); font-size:2.8vh; }
+  li::before { content:counter(n); }
+  li.empty::before { content:'' !important; }
+  #flyers li::before { content:attr(data-n); }
+  li::before { color:var(--dim); font-size:2.8vh; }
   li:first-child { color:var(--gold); font-size:4.6vh; }
   li span:last-child { font-variant-numeric:tabular-nums; }
   li small { display:block; font-size:2vh; color:var(--dim); font-weight:600; }
   .tail { color:#5ee1ff; } .storm { color:#c77dff; }
+  li.live { color:#fff; background:rgba(94,225,255,.16); border-radius:1.4vh; box-shadow:0 0 0 .3vh var(--cyan); padding:.4vh .8vw; margin:0 -.8vw; }
+  li.live::before { color:var(--cyan); }
+  #top1 { position:fixed; inset:38vh 0 auto; padding:4vh 0; text-align:center; font-size:9vh; font-weight:900; letter-spacing:.06em; color:#071026; background:var(--gold); transform:translateX(-101%); }
+  #top1.on { animation:cross 6s ease-in-out; }
+  @keyframes cross { 0% { transform:translateX(-101%); } 12%, 85% { transform:none; } 100% { transform:translateX(101%); } }
+  @media (prefers-reduced-motion: reduce) { #top1.on { animation-timing-function:steps(1); } }
   .empty { color:var(--dim); font-size:2.6vh; font-weight:600; }
   footer { grid-column:1 / -1; display:flex; justify-content:space-between; gap:3vw; font-size:2.6vh; font-weight:700; color:var(--dim); }
   footer b { color:var(--ink); }
@@ -47,6 +56,7 @@
   <section class="panel glass"><h3>Today's top winds</h3><ol id="winds"></ol></section>
   <footer><span id="live"></span><span id="last"></span></footer>
 </main>
+<div id="top1" role="status"></div>
 <script>
 const room = (new URLSearchParams(location.search).get('room') || 'BOOTH').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8) || 'BOOTH';
 const $ = id => document.getElementById(id);
@@ -56,15 +66,45 @@ const num = n => (n || 0).toLocaleString('en');
 $('qr').src = '/qr?room=' + room;
 fetch('/join-url?room=' + room).then(r => r.text()).then(u => $('url').textContent = u).catch(() => {});
 
+// The flight in the air climbs the board as its own row, live from the booth screen (a watcher socket, like the overlay).
+let flyers = [], leader = null, live = null;
+function renderFlyers() {
+  const rows = flyers.map(f => ({ ...f }));
+  if (live) { rows.push({ ...live, live: true }); rows.sort((a, b) => b.score - a.score || (a.live ? -1 : 1)); }
+  let shown = rows.slice(0, 6).map((r, i) => ({ ...r, place: i + 1 }));
+  const at = rows.findIndex(r => r.live);
+  if (at >= 6) shown[5] = { ...rows[at], place: flyers.length >= 10 && at === rows.length - 1 ? '·' : at + 1 };   // the board sends ten names
+  $('flyers').innerHTML = shown.map(f =>
+    `<li data-n="${f.place}"${f.live ? ' class="live"' : ''}><span>${esc(f.name)}<small>${f.live ? 'FLYING NOW · ' : ''}layer ${f.layer} · ${num(f.meters)} m</small></span><span>${num(f.score)}</span></li>`).join('')
+    || '<li class="empty">No flights yet. Be the first legend of the day.</li>';
+}
+function connect() {
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/ws?role=watch&room=${room}`);
+  ws.onclose = () => { live = null; renderFlyers(); setTimeout(connect, 2000); };
+  ws.onmessage = e => {
+    let m; try { m = JSON.parse(e.data); } catch { return; }
+    if (m.t === 'state') {
+      const next = m.phase === 'run' && m.score !== undefined ? { name: m.player, layer: m.layer, meters: m.alt, score: m.score } : null;
+      if (next || live) { live = next; renderFlyers(); }
+    } else if (m.t === 'run_end') { live = null; setTimeout(refresh, 1500); }   // the score is posted just after landing
+  };
+}
+connect();
+
 async function refresh() {
   try {
     const [top, stats, last] = await Promise.all([
       fetch(`/api/top?room=${room}&day=${today()}`).then(r => r.json()),
       fetch('/stats').then(r => r.json()),
       fetch(`/api/runs?room=${room}&limit=1`).then(r => r.json())]);
-    $('flyers').innerHTML = top.flyers.slice(0, 6).map(f =>
-      `<li><span>${esc(f.name)}<small>layer ${f.layer} · ${num(f.meters)} m</small></span><span>${num(f.score)}</span></li>`).join('')
-      || '<li class="empty">No flights yet. Be the first legend of the day.</li>';
+    flyers = top.flyers;
+    renderFlyers();
+    const best = flyers[0]?.score || 0;
+    if (leader !== null && best > leader) {
+      $('top1').textContent = `NEW #1 · ${flyers[0].name} · ${num(best)}`;
+      $('top1').classList.remove('on'); void $('top1').offsetWidth; $('top1').classList.add('on');
+    }
+    leader = best;
     $('winds').innerHTML = top.winds.slice(0, 6).map(w =>
       `<li><span class="${w.team === 'storm' ? 'storm' : 'tail'}">${esc(w.name)}<small>${w.team === 'storm' ? 'Storm' : 'Tailwind'}</small></span><span>${num(w.total)}</span></li>`).join('')
       || '<li class="empty">No winds yet. Scan the code and be the first.</li>';

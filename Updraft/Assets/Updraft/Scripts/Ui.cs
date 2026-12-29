@@ -26,11 +26,12 @@ namespace Updraft
         public Image[] SlotFrames = new Image[3];
         public TextMeshProUGUI SlotUp, SlotDown, InitialsTitle, SkinName, AssistChip;
         public CanvasGroup LettersGroup, SkinsGroup;
+        public RectTransform NextPill, AssistPill;
         public Image[] SkinFrames = new Image[4];
         public Image[] SkinWisps = new Image[4];
         public TextMeshProUGUI SkyChip, HudSky;
         // hud: flyer
-        public TextMeshProUGUI Time, Altitude, LayerName, GhostDelta, Combo, Ticker;
+        public TextMeshProUGUI Time, Altitude, LayerName, GhostDelta, Chase, Combo, Ticker;
         public Image ComboBar;
         public CanvasGroup ComboGroup;
         public Image TimeRing;
@@ -72,6 +73,10 @@ namespace Updraft
 
             ui.CountdownRoot = Group(root, "Countdown");
             ui.Countdown = Txt(ui.CountdownRoot.transform, 960, 520, 600, 320, 280, Art.Display);
+            // The whole tutorial: one line while the numbers count.
+            Pill(ui.CountdownRoot.transform, 960, 780, 860, 120, new Color(0.04f, 0.06f, 0.16f, 0.78f));
+            Fit(Txt(ui.CountdownRoot.transform, 960, 780, 800, 100, 30, Art.Display)).text =
+                "<color=#5ee1ff>TAP</color> to flap   ·   <color=#5ee1ff>HOLD</color> to glide\n<size=75%><color=#c9d4ff>Steer into the rings, stay out of the dark clouds</color></size>";
 
             var banner = Group(root, "Banner");
             ui.BannerGroup = banner;
@@ -113,8 +118,9 @@ namespace Updraft
             ComboBar = Bar(combo.transform, 150, 58, 200, 8, Tuning.Gold);
             ComboGroup.alpha = 0;
             GhostDelta = Txt(left, 170, 660, 320, 80, 24, Art.Body);
+            Chase = Fit(Txt(left, 170, 760, 300, 80, 26, Art.Display));
             HudSky = Txt(left, 170, 860, 320, 50, 17, Art.Display, Tuning.Gold);
-            Txt(left, 170, 930, 320, 70, 19, Art.Body, Dim).text = "TAP  flap  ·  HOLD  glide\n◄ ►  steer";
+            Txt(left, 170, 930, 320, 70, 19, Art.Body, Dim).text = "TAP  flap  ·  HOLD  glide\n◄ ► or mouse  steer";
 
             // altimeter: the whole climb at a glance, with the crowd's bet line
             AltTrack = Img(left, "AltTrack", Art.Get("ui_pill"), 352, 520, 12, 800, new Color(1, 1, 1, 0.12f), sliced: true).rectTransform;
@@ -191,11 +197,11 @@ namespace Updraft
             Pill(a, 960, 640, 760, 54, new Color(1f, 0.82f, 0.35f, 0.16f));
             SkyChip = Fit(Txt(a, 960, 640, 720, 50, 22, Art.Body, Tuning.Gold));
             PromptPill = Img(a, "PromptPill", Art.Get("ui_pill"), 960, 860, 520, 92, Tuning.TailColor, sliced: true).rectTransform;
-            Prompt = Txt(PromptPill, 0, 0, 500, 80, 36, Art.Display, Navy);
+            Prompt = Fit(Txt(PromptPill, 0, 0, 470, 80, 36, Art.Display, Navy));
             Prompt.rectTransform.anchorMin = Prompt.rectTransform.anchorMax = new Vector2(0.5f, 0.5f);
             Prompt.rectTransform.anchoredPosition = Vector2.zero;
-            Prompt.text = "PRESS FLAP TO FLY";
-            Prompt.characterSpacing = 6;
+            Prompt.text = "SPACE OR CLICK TO FLY";
+            Prompt.characterSpacing = 4;
             Ghost = Txt(a, 960, 950, 900, 40, 22, Art.Body, Dim);
 
             var board = Panel(a, 230, 540, 400, 780);
@@ -222,7 +228,7 @@ namespace Updraft
             Initials = Group(root, "Initials");
             var t = Initials.transform;
             Fill(t, "Dim", new Color(0.02f, 0.03f, 0.1f, 0.7f));
-            var card = Panel(t, 960, 540, 780, 560);
+            var card = Panel(t, 960, 540, 780, 660);
             InitialsTitle = Txt(card, 390, 80, 700, 50, 34, Art.Display);
             LettersGroup = SubGroup(card, "Letters");
             var lg = LettersGroup.transform;
@@ -236,7 +242,11 @@ namespace Updraft
             SlotUp.text = "▲";
             SlotDown = Txt(lg, 390, 418, 60, 40, 30, Art.Body, Tuning.TailColor);
             SlotDown.text = "▼";
-            Txt(lg, 390, 498, 700, 40, 21, Art.Body, Dim).text = "▲ ▼ letter   ·   ◄ ► move   ·   type A–Z   ·   FLAP to confirm";
+            Txt(lg, 390, 498, 700, 40, 21, Art.Body, Dim).text = "type A–Z   ·   ▲ ▼ ◄ ►   ·   or click a letter";
+
+            // Works for both steps, so the whole start can be done with one mouse button or a finger.
+            NextPill = Img(card, "Next", Art.Get("ui_pill"), 390, 585, 340, 76, Tuning.TailColor, sliced: true).rectTransform;
+            Txt(NextPill, 170, 38, 320, 60, 28, Art.Display, Navy).text = "NEXT";
 
             SkinsGroup = SubGroup(card, "Skins");
             var sg = SkinsGroup.transform;
@@ -249,7 +259,8 @@ namespace Updraft
             }
             SkinName = Txt(sg, 390, 380, 700, 44, 30, Art.Display, Tuning.TailColor);
             AssistChip = Txt(sg, 390, 432, 700, 40, 22, Art.Body, Dim);
-            Txt(sg, 390, 498, 700, 40, 21, Art.Body, Dim).text = "◄ ► colour   ·   ▼ assist   ·   FLAP to take off";
+            AssistPill = AssistChip.rectTransform;
+            Txt(sg, 390, 498, 700, 40, 21, Art.Body, Dim).text = "◄ ► colour   ·   ▼ assist   ·   or click";
         }
 
         void BuildResults(RectTransform root)

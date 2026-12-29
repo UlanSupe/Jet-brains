@@ -86,9 +86,9 @@ public class LogicTests
         var b = c.TryDrop(1, 1, false, now: 0);
         c.Credit(b, Drops.Points(b));
         c.TryDrop(2, 0, false, now: 0);
-        var verdict = Crowd.Verdict(Tuning.ParY);
+        var verdict = Crowd.Verdict(300, 300);
         Assert.AreEqual("tail", verdict);
-        Assert.AreEqual("storm", Crowd.Verdict(Tuning.ParY - 0.01f));
+        Assert.AreEqual("storm", Crowd.Verdict(299.99f, 300));
         c.Award(verdict);
         Assert.AreEqual(Drops.Points(b) + 10, c.Members[1].Points, "the drop that worked + 10 for the side that won");
         Assert.AreEqual(0, c.Members[2].Points, "dropped but lost, and nothing it threw landed");
@@ -109,6 +109,36 @@ public class LogicTests
         Assert.AreEqual(0, b.Submit(new ScoreEntry { name = "BBB", score = 900 }));
         Assert.AreEqual(2, b.Submit(new ScoreEntry { name = "CCC", score = 100 }));
         CollectionAssert.AreEqual(new[] { "BBB", "AAA", "CCC" }, System.Linq.Enumerable.Select(b.Top(10), e => e.name));
+    }
+
+    [Test]
+    public void TheNextNameToBeatIsTheLowestScoreStillAhead()
+    {
+        var b = new Leaderboard();
+        b.entries.Add(new ScoreEntry { name = "OLD", score = 700, day = "2000-01-01" });
+        Assert.IsNull(b.NextAbove(0), "yesterday's flyers are nobody to beat");
+        foreach (var (n, s) in new[] { ("AAA", 500), ("BBB", 900), ("CCC", 100) }) b.Submit(new ScoreEntry { name = n, score = s });
+        Assert.AreEqual("CCC", b.NextAbove(0).name);
+        Assert.AreEqual("AAA", b.NextAbove(100).name, "level with CCC: CCC is passed");
+        Assert.AreEqual("BBB", b.NextAbove(500).name);
+        Assert.IsNull(b.NextAbove(900), "nobody left");
+        Assert.AreEqual(3, b.CountToday);
+    }
+
+    [Test]
+    public void ADuelLinkIsAFriendsClimbOnTheirSkyAndABrokenOneIsNothing()
+    {
+        var d = Duel.Parse("KAI.1840.20261229.1.60.0-600-1200");
+        Assert.AreEqual("KAI", d.Ghost.name);
+        Assert.AreEqual(1840, d.Ghost.score);
+        Assert.AreEqual(20261229, d.Seed);
+        Assert.AreEqual("STORM SEASON", d.Sky.Name);
+        Assert.AreEqual(60, d.Ghost.At(30).y, 0.5, "600 m half way through the flight");
+        Assert.AreEqual(120, d.Ghost.At(60).y, 0.5);
+        foreach (var bad in new[] { null, "", "KAI", "KAIX.1840.20261229.1.60.0-600", "<b>.1840.20261229.1.60.0-600", "KAI.99999.20261229.1.60.0-600",
+                     "KAI.1840.20261399.1.60.0-600", "KAI.1840.20261229.9.60.0-600", "KAI.1840.20261229.1.600.0-600", "KAI.1840.20261229.1.60.0",
+                     "KAI.1840.20261229.1.60.0-99999", "KAI.1840.20261229.1.60.0-x" })
+            Assert.IsNull(Duel.Parse(bad), bad);
     }
 
     [Test]

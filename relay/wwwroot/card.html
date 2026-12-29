@@ -11,6 +11,8 @@
   h1 { margin:0; text-align:center; font-size:14px; letter-spacing:.24em; color:var(--dim); }
   img { width:100%; border-radius:24px; box-shadow:0 30px 80px -30px rgba(94,225,255,.5); -webkit-user-select:auto; user-select:auto; }
   .row { display:grid; grid-template-columns:repeat(3, 1fr); gap:10px; }
+  .row.two { grid-template-columns:repeat(2, 1fr); }
+  a.btn { text-align:center; text-decoration:none; }
   .hint { text-align:center; color:var(--dim); font-size:13px; font-weight:500; }
   #err { text-align:center; color:var(--dim); padding:40px 0; }
 </style>
@@ -25,6 +27,11 @@
     <button class="btn" id="save">Save image</button>
     <button class="btn ghost" id="share">Share</button>
     <button class="btn ghost" id="clip">Clip</button>
+  </div>
+  <div class="row two" id="duel" hidden>
+    <a class="btn" id="beat">Beat this flight</a>
+    <button class="btn ghost" id="dare">Dare a friend</button>
+    <div class="hint" style="grid-column:1 / -1">Same sky, this climb as the ghost. Opens the full game in the browser (about 22 MB), on a phone or a computer.</div>
   </div>
   <div class="hint">On iPhone you can also press and hold the card to save it.</div>
 </main>
@@ -45,7 +52,7 @@ function fromLink() {
     const r = JSON.parse(b64url.dec(location.hash.slice(1))), n = v => Math.max(0, Math.min(1e7, Number(v) || 0)), s = (v, k) => String(v ?? '').slice(0, k);
     return { name: s(r.name, 12), score: n(r.score), meters: n(r.meters), layer: n(r.layer), summit: !!r.summit, day: s(r.day, 10), sky: s(r.sky, 20),
       style: n(r.style), rank: n(r.rank) || '', crowd: n(r.crowd), verdict: r.verdict === 'storm' ? 'storm' : 'tail', mvp: s(r.mvp, 12),
-      top: n(r.top) || 5400, par: n(r.par) || 2700, badges: (Array.isArray(r.badges) ? r.badges : []).slice(0, 4).map(b => s(b, 24)),
+      top: n(r.top) || 5400, par: n(r.par) || 2700, secs: n(r.secs), badges: (Array.isArray(r.badges) ? r.badges : []).slice(0, 4).map(b => s(b, 24)),
       path: (Array.isArray(r.path) ? r.path : []).slice(0, 60).map(n) };
   } catch { return null; }
 }
@@ -54,6 +61,16 @@ if (linked) draw(linked);
 else fetch('/api/run/' + encodeURIComponent(id)).then(r => r.ok ? r.json() : Promise.reject()).then(draw).catch(() => $('err').textContent = 'This flight card could not be found.');
 function $(x) { return document.getElementById(x); }
 if (!window.MediaRecorder || !HTMLCanvasElement.prototype.captureStream) $('clip').hidden = true;
+
+// The duel link: this flight's callsign, score, sky and climb, read by Duel.Parse in the game. Null for a flight that
+// can't be raced (a blocked callsign, a card from before skies were stored).
+function duelUrl(run) {
+  const sky = ['GOLDEN HOUR', 'STORM SEASON', 'FEATHER DAY'].indexOf(run.sky), day = String(run.day || '').replace(/-/g, '');
+  const all = run.path || [], pts = Array.from({ length: 20 }, (_, i) => Math.round(all[Math.round(i * (all.length - 1) / 19)]));
+  if (!/^[A-Z]{3}$/.test(run.name) || sky < 0 || !/^\d{8}$/.test(day) || !(run.score > 0) || all.length < 2) return null;
+  const site = ['localhost', '127.0.0.1'].includes(location.hostname) ? location.origin : PUBLIC;
+  return `${site}/play/?duel=${[run.name, run.score, day, sky, Math.max(5, Math.min(75, run.secs || 75)), pts.join('-')].join('.')}`;
+}
 
 function draw(run) {
   const c = $('c'), g = c.getContext('2d'), W = 1080, H = 1350, layer = Math.max(1, Math.min(9, run.layer || 1));
@@ -133,6 +150,18 @@ function draw(run) {
     else { navigator.clipboard?.writeText(shareUrl); $('share').textContent = 'Link copied'; }
   };
   $('clip').onclick = () => recordClip(run);
+  const duel = duelUrl(run);
+  if (!duel) return;
+  $('duel').hidden = false;
+  $('beat').href = duel;
+  $('beat').textContent = `Beat ${run.name}'s flight`;
+  $('dare').onclick = async () => {
+    const text = `Beat ${run.name}: ${run.score.toLocaleString('en')} in UPDRAFT`;
+    try {
+      if (navigator.share) await navigator.share({ url: duel, title: text, text });
+      else { await navigator.clipboard.writeText(duel); $('dare').textContent = 'Link copied'; }
+    } catch (error) { if (error.name !== 'AbortError') prompt('Copy the link', duel); }
+  };
 }
 
 async function recordClip(run) {

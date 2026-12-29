@@ -1,5 +1,5 @@
 @echo off
-rem UPDRAFT booth mode: relay + booth screen + dashboard on this PC. Phones join over the booth's own Wi-Fi router
+rem UPDRAFT booth mode: relay + booth screen + dashboard on this PC, and the stage screen on a second monitor. Phones join over the booth's own Wi-Fi router
 rem or a phone hotspot; nothing goes to the internet. Only the very first start may download the game (if this
 rem folder has no build); after that it runs offline.
 rem   start-booth.bat               the booth, room BOOTH (the printed QR / join link stays valid across restarts)
@@ -50,7 +50,10 @@ rem 3. The events team's dashboard for this screen.
 start "" "%RELAY%/dashboard?room=%ROOM%"
 echo.
 echo   UPDRAFT booth is up: room %ROOM%. Phones scan the QR on the game screen.
-echo   Second monitor for the line: %RELAY%/stage?room=%ROOM%
+
+rem 4. The stage screen (join QR, live board) full screen on the second monitor, if there is one.
+powershell -NoProfile -ExecutionPolicy Bypass -File tools\open-stage.ps1 "%RELAY%/stage?room=%ROOM%"
+echo   Staff guide, one page: docs\BOOTH.md
 if defined ONLINE (
   echo   Online sky: anyone can play this flight at %RELAY%/?room=%ROOM%
   echo   Stream overlay for OBS ^(browser source, 1920x1080^): %RELAY%/overlay?room=%ROOM%

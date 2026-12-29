@@ -106,7 +106,7 @@ namespace Updraft
 
         public void Leave(int id) => Members.Remove(id);
 
-        public static string Verdict(float maxY) => maxY >= Tuning.ParY ? Tail : Storm;
+        public static string Verdict(float maxY, float parY) => maxY >= parY ? Tail : Storm;
 
         // Winning side gets a flat bonus; everyone keeps what their drops earned.
         public void Award(string verdict)
